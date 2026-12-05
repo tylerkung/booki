@@ -109,11 +109,12 @@ Applied. `supabase/migrations/061_enable_rls_agreements_and_idempotency.sql`
 turns RLS on for both tables and revokes anon/authenticated grants. It does
 not deploy any function. Rollback and the post-apply checks are in the pull
 request. `scripts/test-061-rls.sh` repeats them on a throwaway local Postgres
-17 database. Pending work after this is 064, then 062, then 063.
+17 database. Migrations 064, 063, and 062 are applied on prod (applied 2026-12-04).
 
 > **Note:** this file records migrations narratively and stopped being updated
 > around 030. The repo's `supabase/migrations/` directory is the authoritative
-> list — it runs through 064. 061 is applied. 064, then 062, then 063 are not applied yet — and `scripts/check-migrations.py` verifies numbering.
+> list — it runs through 068. 061–064 are applied. 065–068 are not yet applied.
+> `scripts/check-migrations.py` verifies numbering.
 > The entries below cover the most recent work; older gaps are not backfilled.
 
 ### 2026-08-28: MLB Player Props (056–058)

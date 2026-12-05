@@ -404,6 +404,11 @@ The app is **local-first** with cloud sync:
 - **Game row is one definition** expanded into both the Games page and the sport page, which had drifted: the sport page was missing "More lines" and the lock overlay entirely
 - **Odds buttons** stack line over price, price in the accent, no parentheses; all bet CTAs standardised at `--odds-height: 40px`
 
+**Moneyline board (November 20, 2026, migration 066 — not applied)**
+- College moneylines whose bookmaker names did not exactly match the event (Loyola (MD), E. Illinois, MVSU, Le Moyne, Ole Miss, and the rest of that slate) are stored again. DraftKings is preferred, then Fanatics, then the other books, and both sides come from the same book. The bookmaker key is `markets.bookmaker`.
+- A missing moneyline, one older than 18 hours, or either side worse than -10000 shows "Off the board" and cannot be picked. A pick'em stays. The league header counts games; championship futures still show under the league.
+- Apply migration 066 before deploying `sync_games`, `auto_refresh_games`, `submit_bet`, `submit_bets`, and `submit_parlay`.
+
 **Futures settlement (November 20, 2026, migration 067 — not applied)**
 - A future has no score. The score jobs leave it alone, and `sync_games` no longer marks it final three hours after the start time. Betting still closes at the start time. The event becomes final when a result is recorded
 - A Booki admin records one winner at `/admin/` → Futures, or voids the whole event. Organizers cannot. The pick matches on the selection name, including a pick whose market row was deleted
