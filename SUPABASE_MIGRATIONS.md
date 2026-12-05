@@ -24,19 +24,47 @@ Migrations 061–064 are **already applied** on prod. The release adds:
 2026-12-04). REVOKE EXECUTE FROM PUBLIC, anon, authenticated + GRANT to
 service_role on the 21 internal functions. 068 is idempotent after it.
 
-**Step 1:** Apply `supabase/migrations/066_market_bookmaker.sql`.
-Then deploy `sync_games` and `auto_refresh_games`.
-Then deploy `submit_bet`, `submit_bets`, `submit_parlay`.
+Apply each file by pasting it into the Supabase SQL editor one at a time, in this exact order. Run the verify query before moving on. **Do not use `supabase db push` or `supabase migration up`** — `schema_migrations` is empty on prod and either command would attempt to re-run every prior migration.
 
-**Step 2:** Apply `supabase/migrations/067_outright_results.sql`.
-Then deploy `settle_outright` and `grade_bet` (grade_bet must be after 067
-or it cannot call grade_and_settle_bet_tx).
+**Step 1:** Apply `supabase/migrations/065_submit_idempotency.sql`.
+Verify: `SELECT count(*) FROM bet_submissions;`
 
-**Step 3:** Apply `supabase/migrations/068_lock_settlement_rpcs.sql`.
-Verify with `scripts/sql/068_verify.sql` (all checks passed = no RAISE).
-No edge-function deploy required; every caller already uses service_role.
+**Step 2:** Apply `supabase/migrations/066_market_bookmaker.sql`.
+Verify: `SELECT bookmaker FROM markets LIMIT 1;`
 
-**Step 4:** Apply 065, 069, 070+ (see commits 5–7 in this PR).
+**Step 3:** Apply `supabase/migrations/067_outright_results.sql`.
+Verify: `SELECT proname FROM pg_proc WHERE proname IN ('settle_outright_tx','grade_and_settle_bet_tx','reverse_outright_tx');` — 3 rows.
+
+Deploy after 067 (`outright.ts` / `settle_tx.ts` / `grading.ts` need `grade_and_settle_bet_tx`):
+```bash
+supabase functions deploy grade_bet --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy settle_outright --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy settle_parlay --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy refresh_live_scores --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+```
+
+Deploy after 065 and 066 (`submit_claim.ts` needs 065 `claim_bet_submission` RPC; `h2h.ts` reads 066 `markets.bookmaker`):
+```bash
+supabase functions deploy submit_bet --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy submit_bets --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy submit_parlay --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+```
+
+**Step 4:** Apply `supabase/migrations/068_lock_settlement_rpcs.sql`.
+Verify: run `scripts/sql/068_verify.sql` (no RAISE).
+Rollback: `scripts/sql/068_rollback.sql`.
+No edge-function deploy required; all callers already use service_role.
+
+**Step 5:** Apply `supabase/migrations/069_events_no_odds_since.sql`.
+Verify: `SELECT no_odds_since FROM events LIMIT 1;`
+
+**Step 6:** Apply `supabase/migrations/070_superseded_main_lines_only.sql`.
+
+Deploy after 066 and 069 (`sync_games` and `auto_refresh_games` both need 066 and 069 first; `auto_refresh_games` also needs 067):
+```bash
+supabase functions deploy sync_games --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy auto_refresh_games --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+```
 
 **New function rule**: after 068 is applied, every new function in `public`
 that is a client RPC or RLS helper needs an explicit
@@ -120,7 +148,7 @@ request. `scripts/test-061-rls.sh` repeats them on a throwaway local Postgres
 
 > **Note:** this file records migrations narratively and stopped being updated
 > around 030. The repo's `supabase/migrations/` directory is the authoritative
-> list — it runs through 068. 061–064 are applied. 065–068 are not yet applied.
+> list — it runs through 070. 061–064 are applied. 065–070 are pending this release.
 > `scripts/check-migrations.py` verifies numbering.
 > The entries below cover the most recent work; older gaps are not backfilled.
 
