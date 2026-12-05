@@ -2139,6 +2139,17 @@ input, button, select, textarea { font: inherit; }
     padding: var(--s-md);
 }
 
+.bs-card--failed {
+    border-color: var(--danger, #e53e3e);
+}
+
+.bs-card-error {
+    font-size: var(--fs-caption);
+    color: var(--danger, #e53e3e);
+    margin-top: var(--s-xs);
+    line-height: 1.4;
+}
+
 .bs-card-header {
     display: flex;
     align-items: flex-start;

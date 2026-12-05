@@ -370,7 +370,7 @@ Deno.serve(async (req) => {
     // One RPC covering every leg, resolved before the validation loop.
     const superseded = await supersededMarketIds(
       client,
-      (markets ?? []).map(m => m.id),
+      markets ?? [],
     );
 
     // Price guardrails, validated BEFORE building the inserts.

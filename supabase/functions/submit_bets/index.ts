@@ -305,7 +305,7 @@ Deno.serve(async (req) => {
     // deliberately free of DB calls.
     const superseded = await supersededMarketIds(
       client,
-      (markets ?? []).map(m => m.id),
+      markets ?? [],
     );
 
     // 8. Per-bet validation loop — no DB calls, uses cached lookups

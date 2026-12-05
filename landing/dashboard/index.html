@@ -3755,7 +3755,7 @@
                         <!-- Selection Cards -->
                         <div class="bs-selections" style="margin-bottom:0;">
                             <template x-for="(sel, idx) in betSlipSelections" :key="sel.event_id + sel.market_id + sel.side_indicator">
-                                <div class="bs-card">
+                                <div class="bs-card" :class="betSlipFailedReasons[idx] ? 'bs-card--failed' : ''">
                                     <div class="bs-card-header">
                                         <div style="flex:1;min-width: 0;">
                                             <div class="bs-card-side" x-text="sel.side"></div>
@@ -3768,6 +3768,7 @@
                                             </button>
                                         </div>
                                     </div>
+                                    <div class="bs-card-error" x-show="betSlipFailedReasons[idx]" x-text="betSlipFailedReasons[idx]"></div>
 
                                     <!-- Stake / Potential inputs (singles mode only) -->
                                     <template x-if="betSlipMode === 'singles'">
@@ -3970,7 +3971,7 @@
                         <!-- Selection Cards -->
                         <div class="bs-selections">
                             <template x-for="(sel, idx) in betSlipSelections" :key="sel.event_id + sel.market_id + sel.side_indicator">
-                                <div class="bs-card">
+                                <div class="bs-card" :class="betSlipFailedReasons[idx] ? 'bs-card--failed' : ''">
                                     <div class="bs-card-header">
                                         <div style="flex:1;min-width: 0;">
                                             <div class="bs-card-side" x-text="sel.side"></div>
@@ -3983,6 +3984,7 @@
                                             </button>
                                         </div>
                                     </div>
+                                    <div class="bs-card-error" x-show="betSlipFailedReasons[idx]" x-text="betSlipFailedReasons[idx]"></div>
 
                                     <!-- Stake / Potential inputs (singles mode only) -->
                                     <template x-if="betSlipMode === 'singles'">

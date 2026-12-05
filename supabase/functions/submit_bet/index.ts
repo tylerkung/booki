@@ -295,7 +295,7 @@ Deno.serve(async (req) => {
     }
     const resolvedSide = stored.side;
 
-    const superseded = await supersededMarketIds(client, [market.id]);
+    const superseded = await supersededMarketIds(client, [market]);
     if (superseded.has(String(market.id).toLowerCase())) {
       console.warn('Superseded line rejected');
       return new Response(

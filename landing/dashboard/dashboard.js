@@ -949,6 +949,7 @@ function dashboardApp() {
         ladderExpanded: {},
         isLoadingGameDetail: true,
         betSlipSelections: [],
+        betSlipFailedReasons: {},
         isLoadingPlayerEvents: true,
         playerEventSearch: '',
         playerSportFilter: '',
@@ -3143,10 +3144,18 @@ function dashboardApp() {
             );
 
             if (idx >= 0) {
-                // Remove
+                // Remove — also clear its failure reason
                 this.betSlipSelections.splice(idx, 1);
+                const newReasons = {};
+                Object.keys(this.betSlipFailedReasons).forEach(k => {
+                    const ki = Number(k);
+                    if (ki > idx) newReasons[ki - 1] = this.betSlipFailedReasons[k];
+                    else if (ki < idx) newReasons[ki] = this.betSlipFailedReasons[k];
+                });
+                this.betSlipFailedReasons = newReasons;
             } else {
-                // Add
+                // Add — clear all previous failure reasons (the slip changed)
+                this.betSlipFailedReasons = {};
                 this.betSlipSelections.push({
                     event_id: event.id,
                     market_id: market.id,
@@ -3163,14 +3172,22 @@ function dashboardApp() {
         removeSelection(index) {
             this.betSlipSelections.splice(index, 1);
             delete this.betSlipStakes[index];
-            // Re-key stakes
+            // Re-key stakes and failure reasons
             const newStakes = {};
+            const newReasons = {};
             Object.keys(this.betSlipStakes).forEach(k => {
                 const ki = Number(k);
                 if (ki > index) newStakes[ki - 1] = this.betSlipStakes[k];
                 else newStakes[ki] = this.betSlipStakes[k];
             });
+            Object.keys(this.betSlipFailedReasons).forEach(k => {
+                const ki = Number(k);
+                if (ki > index) newReasons[ki - 1] = this.betSlipFailedReasons[k];
+                else if (ki < index) newReasons[ki] = this.betSlipFailedReasons[k];
+                // ki === index: removed, don't copy
+            });
             this.betSlipStakes = newStakes;
+            this.betSlipFailedReasons = newReasons;
             if (this.betSlipSelections.length < 2 && this.betSlipMode === 'multi') {
                 this.betSlipMode = 'singles';
             }
@@ -3405,12 +3422,16 @@ function dashboardApp() {
 
             try {
                 if (this.betSlipMode === 'singles') {
-                    // Build bets array — only selections with stakes
+                    // Build bets array — only selections with stakes.
+                    // betIndexToSlipIndex[j] = i means bets[j] came from
+                    // betSlipSelections[i]; used to map per-bet errors back.
                     const bets = [];
+                    const betIndexToSlipIndex = [];
                     for (let i = 0; i < this.betSlipSelections.length; i++) {
                         const stake = Number(this.betSlipStakes[i]) || 0;
                         if (stake <= 0) continue;
                         const sel = this.betSlipSelections[i];
+                        betIndexToSlipIndex.push(i);
                         bets.push(BookiSlip.singleBetPayload(sel, stake));
                     }
 
@@ -3458,9 +3479,19 @@ function dashboardApp() {
                     // When every single in the batch fails, the server wraps the
                     // real reasons in a generic 'All bets failed validation'.
                     // Surface the first actual reason instead, so the member gets
-                    // the same specific copy a parlay would give them.
+                    // the same specific copy a parlay would give them. Also mark
+                    // each failing bet's card with its own reason so the member
+                    // can see which pick rejected and why without reading a toast.
                     if (response.error === 'All bets failed validation' &&
                         (response.failed || []).length > 0) {
+                        const reasons = {};
+                        for (const f of response.failed) {
+                            const slipIdx = betIndexToSlipIndex[f.index];
+                            if (slipIdx != null) {
+                                reasons[slipIdx] = this.humanizeBetError(f.error);
+                            }
+                        }
+                        this.betSlipFailedReasons = reasons;
                         throw new Error(response.failed[0].error || response.error);
                     }
                     if (response.error) throw new Error(response.error);
@@ -3500,6 +3531,7 @@ function dashboardApp() {
                 this.betSlipSelections = [];
                 this.betSlipStakes = {};
                 this.betSlipMultiStake = '';
+                this.betSlipFailedReasons = {};
 
                 // Show success
                 const msgs = this.betSlipConfirmationMessages;

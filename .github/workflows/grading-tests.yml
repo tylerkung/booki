@@ -15,6 +15,8 @@ jobs:
           node-version: '22'
       - name: Prop and parlay grading
         run: node --experimental-strip-types --test supabase/functions/_shared/grading_rules.test.mts supabase/functions/_shared/h2h.test.mts supabase/functions/_shared/submit_idempotency.test.mts
+      - name: Alt-line submit regression
+        run: node tests/alt-line-submit.test.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
