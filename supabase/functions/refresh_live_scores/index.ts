@@ -5,6 +5,7 @@ import { settleReadyParlays } from '../_shared/parlay_apply.ts';
 import { settleBetTx } from '../_shared/settle_tx.ts';
 import { emitAuditEvent } from '../_shared/audit.ts';
 import { recordQuota, resetQuota, getQuotaSnapshot } from '../_shared/odds_quota.ts';
+import { implausibleFinalScore } from '../_shared/score_sanity.ts';
 
 /**
  * refresh_live_scores Edge Function
@@ -244,10 +245,16 @@ Deno.serve(async (req) => {
             if (homeScore !== null) updateData.home_score = homeScore;
             if (awayScore !== null) updateData.away_score = awayScore;
 
-            const justFinalized = scoreEvent.completed && homeScore !== null && awayScore !== null;
+            let justFinalized = scoreEvent.completed && homeScore !== null && awayScore !== null;
             if (justFinalized) {
-              updateData.status = 'final';
-              updateData.final_score = `${awayScore}-${homeScore}`;
+              const badScore = implausibleFinalScore(game.sport, homeScore, awayScore);
+              if (badScore) {
+                console.warn(`[score-sanity] ${game.home_team} vs ${game.away_team} (${game.id}): ${badScore}`);
+                justFinalized = false;
+              } else {
+                updateData.status = 'final';
+                updateData.final_score = `${awayScore}-${homeScore}`;
+              }
             }
 
             await client.from('events').update(updateData).eq('id', game.id);

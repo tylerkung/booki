@@ -14,6 +14,7 @@ import {
 } from '../_shared/main_line.ts';
 import { bettableSharedIds, pairTeamOutcomes, selectMoneyline } from '../_shared/h2h.ts';
 import { oddsRefreshSkip } from '../_shared/odds_refresh.ts';
+import { implausibleFinalScore } from '../_shared/score_sanity.ts';
 
 /**
  * Generates an idempotency key for auto-refresh operations.
@@ -1795,11 +1796,18 @@ Deno.serve(async (req) => {
                 updateData.away_score = awayScore;
               }
 
-              // If game is completed, set status to final and build final_score string
+              // If game is completed, set status to final and build final_score string.
+              // Guard against `completed: true` arriving with a partial score
+              // (observed: basketball game finalized at 22-21, real final 97-70).
               if (scoreEvent.completed && homeScore !== null && awayScore !== null) {
-                updateData.status = 'final';
-                // Format: away-home (matches Swift convention)
-                updateData.final_score = `${awayScore}-${homeScore}`;
+                const badScore = implausibleFinalScore(game.sport, homeScore, awayScore);
+                if (badScore) {
+                  console.warn(`[score-sanity] ${game.home_team} vs ${game.away_team} (${game.id}): ${badScore}`);
+                } else {
+                  updateData.status = 'final';
+                  // Format: away-home (matches Swift convention)
+                  updateData.final_score = `${awayScore}-${homeScore}`;
+                }
               }
 
               // Update the event

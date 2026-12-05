@@ -1114,6 +1114,20 @@ Deno.serve(async (req) => {
           continue;
         }
 
+        // For NFL, a start_time shift of >30 min means either the Odds API has
+        // a flex-schedule update or something is mismatched. Log it so it can
+        // be caught during the season without blocking the update.
+        const startTimeDeltaMs = Math.abs(
+          Date.parse(eventRecord.start_time) - Date.parse(existing.start_time),
+        );
+        if (existing.league === 'NFL' && startTimeDeltaMs > 30 * 60 * 1000) {
+          console.warn(
+            `[nfl-time] ${existing.home_team} vs ${existing.away_team}: ` +
+            `start time shift ${Math.round(startTimeDeltaMs / 60000)} min ` +
+            `(was ${existing.start_time}, now ${eventRecord.start_time})`,
+          );
+        }
+
         // Event exists - update it (don't overwrite id or status if already final)
         eventsToUpdate.push({
           id: existing.id,
@@ -1266,6 +1280,10 @@ Deno.serve(async (req) => {
     // a pick's market_id points here, and PR #9's prune keeps rows that
     // still have a pick for the same reason.
     const retireIds: string[] = [];
+    // Events for which we write at least one market in this run. After all
+    // writes complete, events.last_odds_update is stamped so the board can
+    // show "Updated X ago" and the moneyline age guard has a stable anchor.
+    const eventsWithMarketsWritten = new Set<string>();
 
     let marketsSkippedFarOut = 0;
 
@@ -1302,6 +1320,9 @@ Deno.serve(async (req) => {
         stats.events_skipped++;
         continue;
       }
+
+      // At least one market will be written for this event.
+      eventsWithMarketsWritten.add(eventId);
 
       const seenMain = new Set<string>();
       for (const market of extractedMarkets) {
@@ -1505,6 +1526,25 @@ Deno.serve(async (req) => {
     }
 
     console.log(`Markets: ${stats.markets_inserted} inserted, ${stats.markets_updated} updated`);
+
+    // Stamp last_odds_update on every event for which we wrote at least one
+    // market. The board uses this for "Updated X ago" headers. auto_refresh_games
+    // already stamps it after every odds fetch; sync_games was the one gap.
+    if (eventsWithMarketsWritten.size > 0) {
+      const eventIdsArr = Array.from(eventsWithMarketsWritten);
+      const nowTs = new Date().toISOString();
+      for (let i = 0; i < eventIdsArr.length; i += 200) {
+        const chunk = eventIdsArr.slice(i, i + 200);
+        const { error: stampErr } = await client
+          .from('events')
+          .update({ last_odds_update: nowTs })
+          .in('id', chunk);
+        if (stampErr) {
+          console.error('Error stamping last_odds_update:', stampErr);
+        }
+      }
+      console.log(`Stamped last_odds_update on ${eventIdsArr.length} events`);
+    }
 
     // ========================================
     // Absent-event housekeeping: retire markets on games the API no longer

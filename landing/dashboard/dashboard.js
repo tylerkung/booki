@@ -3553,14 +3553,12 @@ function dashboardApp() {
                 if (raw === 'idempotency_payload_mismatch') releaseKey = true;
 
                 // A stale board means sync_games rewrote event/market ids.
-                // Drop the dead selections, reload, and release the slip key.
+                // Release the slip key and reload the board, but keep the pick
+                // in the slip so the member can explicitly remove it and re-add
+                // the current line. The human copy says "Your pick is still here".
                 const disposition = submitFailureDisposition(raw);
                 if (disposition.refreshBoard) {
                     releaseKey = true;
-                    this.betSlipSelections = [];
-                    this.betSlipStakes = {};
-                    this.betSlipMultiStake = '';
-                    this.showBetSlip = false;
                     this.loadPlayerGames();
                     if (this.route === 'player-game' && this.selectedGameId) {
                         this.loadGameDetail(this.selectedGameId);
