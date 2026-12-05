@@ -1720,6 +1720,12 @@ Deno.serve(async (req) => {
           continue;
         }
 
+        // Skip games that haven't started — no score exists yet and each call
+        // costs a credit. refresh_live_scores covers the finishing window.
+        if (new Date(game.start_time).getTime() > Date.now()) {
+          continue;
+        }
+
         // Only fetch scores for games that have an external_id (imported from API)
         if (!game.external_id) {
           console.log(`Skipping score refresh for ${game.id} - no external_id`);

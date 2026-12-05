@@ -69,6 +69,13 @@ Adds `outright_results` table, `settle_outright_tx`,
 locked to service_role. 067 does not replace any of the five legacy
 settlement functions. Apply before 068.
 
+### 069 — events.no_odds_since (from this PR, commit 4)
+
+Additive. Adds nullable `events.no_odds_since TIMESTAMPTZ`. Tracks the
+first run sync_games found an upcoming event absent from the API feed.
+After 2+ run cycles (~8h) the event's non-bet markets are set bettable=false.
+Apply before deploying the new `sync_games`. No new RPCs or policies.
+
 ### 066 — markets.bookmaker column (from this PR, commit 3)
 
 Additive. Adds nullable `markets.bookmaker`. Apply before deploying the

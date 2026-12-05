@@ -168,7 +168,7 @@ interface OddsEvent {
  * with modest concurrency; the cap exists to stay polite rather than to
  * satisfy a documented limit.
  */
-const ODDS_FETCH_CONCURRENCY = 5;
+const ODDS_FETCH_CONCURRENCY = 2;
 
 /**
  * How far ahead odds are stored. Members see odds 48h ahead; storing a wider
@@ -218,7 +218,7 @@ const DEEP_MARKETS = ['alternate_spreads', 'alternate_totals', 'team_totals', 'o
  * inside the 7-day storage window would multiply the markets table by an order
  * of magnitude for lines nobody is looking at yet.
  */
-const DEEP_MARKET_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+const DEEP_MARKET_WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
 
 /**
  * Runs `fn` over `items` with at most `limit` promises in flight, preserving
@@ -262,6 +262,7 @@ interface ExistingEventRow {
   away_team: string;
   start_time: string;
   status: string;
+  no_odds_since: string | null;
 }
 
 /**
@@ -284,6 +285,25 @@ interface ScoreEvent {
 }
 
 /**
+ * Wraps fetch with up to maxRetries retries on HTTP 429, using exponential
+ * back-off (1 s, 2 s, 4 s).  Other error codes are returned as-is.
+ */
+async function fetchWithBackoff(
+  url: string,
+  maxRetries = 3,
+): Promise<Response> {
+  let delay = 1000;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const response = await fetch(url);
+    if (response.status !== 429 || attempt === maxRetries) return response;
+    console.warn(`Odds API 429 rate-limit on attempt ${attempt + 1}; retrying in ${delay}ms`);
+    await new Promise((r) => setTimeout(r, delay));
+    delay *= 2;
+  }
+  /* unreachable – the loop always returns, satisfying TypeScript */ throw new Error('fetchWithBackoff: unreachable');
+}
+
+/**
  * Fetches scores from The Odds API for a given sport.
  */
 async function fetchScoresFromApi(
@@ -297,7 +317,7 @@ async function fetchScoresFromApi(
 
   console.log(`Fetching scores for ${sportKey}...`);
 
-  const response = await fetch(url.toString());
+  const response = await fetchWithBackoff(url.toString());
   // Read as text first so the payload can be measured. Egress is billed on
   // these bytes, and response.json() discards the length.
   // A response body can only be consumed once, so read it here and reuse it
@@ -328,7 +348,7 @@ async function fetchOddsFromApi(
   url.searchParams.set('markets', 'h2h,spreads,totals');
   url.searchParams.set('oddsFormat', 'american');
 
-  const response = await fetch(url.toString());
+  const response = await fetchWithBackoff(url.toString());
   // Read as text first so the payload can be measured. Egress is billed on
   // these bytes, and response.json() discards the length.
   const body = await response.text();
@@ -366,7 +386,7 @@ async function fetchEventMarketsFromApi(
   url.searchParams.set('oddsFormat', 'american');
 
   try {
-    const response = await fetch(url.toString());
+    const response = await fetchWithBackoff(url.toString());
     const body = await response.text();
     recordQuota(response, `deep:${sportKey}`, body.length);
 
@@ -399,13 +419,18 @@ async function fetchOutrightsFromApi(
   url.searchParams.set('markets', 'outrights');
   url.searchParams.set('oddsFormat', 'american');
 
-  const response = await fetch(url.toString());
+  const response = await fetchWithBackoff(url.toString());
   // Read as text first so the payload can be measured. Egress is billed on
   // these bytes, and response.json() discards the length.
   const body = await response.text();
   recordQuota(response, `outrights:${sportKey}`, body.length);
 
   if (!response.ok) {
+    if (response.status === 404) {
+      // Sport is off-season or not covered on this plan — normal, not an error.
+      console.log(`Outrights ${sportKey}: 404 (off-season or not covered)`);
+      return [];
+    }
     throw new Error(`Outrights API error: ${response.status} ${response.statusText}`);
   }
 
@@ -841,6 +866,17 @@ function generateIdempotencyKey(): string {
 }
 
 /**
+ * Key for the once-daily futures sync. Futures feeds are expensive (one
+ * credit per championship) and slow-moving — syncing on every 4-hour run
+ * burns ~10 credits/day for data that changes only once a day at most.
+ */
+function generateDailyFuturesKey(): string {
+  const now = new Date();
+  const dateStr = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}-${String(now.getUTCDate()).padStart(2, '0')}`;
+  return `sync_futures_${dateStr}`;
+}
+
+/**
  * sync_games Edge Function
  *
  * Automatically fetches games from the Odds API and stores them in the events table.
@@ -1023,7 +1059,7 @@ Deno.serve(async (req) => {
     const { data: existingEvents, error: existingEventsError } =
       await selectAllPaged<ExistingEventRow>(
         () => client.from('events').select(
-          'id, external_id, name, sport, league, home_team, away_team, start_time, status'));
+          'id, external_id, name, sport, league, home_team, away_team, start_time, status, no_odds_since'));
 
     if (existingEventsError) {
       console.error('Error querying existing events:', existingEventsError);
@@ -1471,12 +1507,73 @@ Deno.serve(async (req) => {
     console.log(`Markets: ${stats.markets_inserted} inserted, ${stats.markets_updated} updated`);
 
     // ========================================
+    // Absent-event housekeeping: retire markets on games the API no longer
+    // prices after 2+ runs (~8 hours).
+    // ========================================
+    // Events missing from the feed for one run might just be a blip. After
+    // two run cycles the game is likely not being offered any more and we
+    // should stop showing a stale line.
+    const NO_ODDS_RETIRE_MS = 8 * 60 * 60 * 1000;
+    const fetchedExternalIds = new Set(allFetchedEvents.map((e) => e.id));
+    const nowIso = new Date().toISOString();
+
+    for (const [extId, row] of existingEventsMap) {
+      // Only check upcoming non-outright events (outrights go off-season, not off-board).
+      if (
+        row.status === 'final' || row.status === 'canceled' ||
+        row.away_team === 'Outright' ||
+        new Date(row.start_time).getTime() < Date.now()
+      ) continue;
+
+      if (fetchedExternalIds.has(extId)) {
+        // Event is back in the feed. Clear the absent marker if set.
+        if (row.no_odds_since !== null) {
+          await client.from('events').update({ no_odds_since: null }).eq('id', row.id);
+        }
+        continue;
+      }
+
+      // Event is absent from this run's feed.
+      if (row.no_odds_since === null) {
+        // First absence — record the timestamp.
+        await client.from('events').update({ no_odds_since: nowIso }).eq('id', row.id);
+        console.log(`[no-odds] First absence for event ${row.id} (${row.name})`);
+      } else {
+        // Persistent absence.
+        const absentMs = Date.now() - new Date(row.no_odds_since).getTime();
+        if (absentMs >= NO_ODDS_RETIRE_MS) {
+          // Retire markets. Setting bettable=false does not delete the row —
+          // existing picks still reference the market_id. New picks cannot be
+          // placed on a bettable=false market.
+          const { error: retireErr } = await client
+            .from('markets')
+            .update({ bettable: false })
+            .eq('event_id', row.id)
+            .neq('bettable', false); // skip already-retired rows
+          if (retireErr) {
+            console.error(`[no-odds] Failed to retire markets for ${row.id}:`, retireErr);
+          } else {
+            console.log(`[no-odds] Retired markets for event ${row.id} (absent ${Math.round(absentMs / 3600000)}h)`);
+          }
+        }
+      }
+    }
+
+    // ========================================
     // Futures / Outright Markets Sync
     // ========================================
-    console.log('Starting futures sync...');
+    // Futures feeds are slow-moving; skip them when already synced today.
+    const futuresTodayKey = generateDailyFuturesKey();
+    const futuresAlreadySynced = !force && !!(await checkIdempotency(client, futuresTodayKey, 'sync_futures'));
+    if (futuresAlreadySynced) {
+      console.log(`Futures already synced today (${futuresTodayKey}), skipping.`);
+    } else {
+      console.log('Starting futures sync...');
+    }
     let futuresEventsInserted = 0;
     let futuresMarketsInserted = 0;
 
+    if (!futuresAlreadySynced) {
     // Prefetch every futures feed concurrently, then process sequentially.
     // Only the API calls are parallelised — the per-event database work below
     // is left serial, since interleaving those writes has no latency benefit
@@ -1611,6 +1708,11 @@ Deno.serve(async (req) => {
     console.log(`Futures: ${futuresEventsInserted} events inserted, ${futuresMarketsInserted} markets inserted`);
     (stats as any).futures_events_inserted = futuresEventsInserted;
     (stats as any).futures_markets_inserted = futuresMarketsInserted;
+
+    // Store the daily futures key so later runs today skip the fetch.
+    await storeIdempotency(client, futuresTodayKey, 'sync_futures', 'system', JSON.stringify({ futures_events_inserted: futuresEventsInserted }));
+
+    } // End of !futuresAlreadySynced block
 
     } // End of !skipOddsSync block
 
