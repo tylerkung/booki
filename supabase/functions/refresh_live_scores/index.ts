@@ -5,6 +5,7 @@ import { settleReadyParlays } from '../_shared/parlay_apply.ts';
 import { settleBetTx } from '../_shared/settle_tx.ts';
 import { emitAuditEvent } from '../_shared/audit.ts';
 import { recordQuota, resetQuota, getQuotaSnapshot } from '../_shared/odds_quota.ts';
+import { implausibleFinalScore } from '../_shared/score_sanity.ts';
 
 /**
  * refresh_live_scores Edge Function
@@ -244,10 +245,16 @@ Deno.serve(async (req) => {
             if (homeScore !== null) updateData.home_score = homeScore;
             if (awayScore !== null) updateData.away_score = awayScore;
 
-            const justFinalized = scoreEvent.completed && homeScore !== null && awayScore !== null;
+            let justFinalized = scoreEvent.completed && homeScore !== null && awayScore !== null;
             if (justFinalized) {
-              updateData.status = 'final';
-              updateData.final_score = `${awayScore}-${homeScore}`;
+              const badScore = implausibleFinalScore(game.sport, homeScore, awayScore);
+              if (badScore) {
+                console.warn(`[score-sanity] ${game.home_team} vs ${game.away_team} (${game.id}): ${badScore}`);
+                justFinalized = false;
+              } else {
+                updateData.status = 'final';
+                updateData.final_score = `${awayScore}-${homeScore}`;
+              }
             }
 
             await client.from('events').update(updateData).eq('id', game.id);
@@ -275,16 +282,23 @@ Deno.serve(async (req) => {
                   try {
                     // Props and futures are not score markets. Grading them
                     // here settled props as a push before grade_player_props
-                    // could see them. Leave the row exactly as it is.
+                    // could see them. A future is settle_outright's, after an
+                    // admin records the winner. Leave the row exactly as it is.
                     if (isDeferredMarket(bet.market)) {
-                      console.log(`Live scores: leaving ${bet.market} bet ${bet.id} open`);
+                      const owner = bet.market === 'outright' || bet.market === 'futures'
+                        ? 'settle_outright'
+                        : 'grade_player_props';
+                      console.log(`Live scores: leaving ${bet.market} bet ${bet.id} for ${owner}`);
                       continue;
                     }
 
                     const betInfo: BetInfo = { id: bet.id, market: bet.market, side: bet.side };
                     const gradeOutcome = gradeBet(betInfo, eventScores);
                     if (leaveOpen(gradeOutcome.result)) {
-                      console.log(`Live scores: leaving ${bet.market} bet ${bet.id} open`);
+                      const owner = bet.market === 'outright' || bet.market === 'futures'
+                        ? 'settle_outright'
+                        : 'manual review';
+                      console.log(`Live scores: leaving ${bet.market} bet ${bet.id} for ${owner}`);
                       continue;
                     }
 

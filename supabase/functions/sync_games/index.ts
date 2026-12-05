@@ -9,6 +9,12 @@ import {
   isSharedMainLineConflict,
   type SharedMainLineRow,
 } from '../_shared/main_line.ts';
+import {
+  bettableSharedIds,
+  pairTeamOutcomes,
+  sameTeam,
+  selectMoneyline,
+} from '../_shared/h2h.ts';
 
 /**
  * Sports to sync from the Odds API.
@@ -136,6 +142,8 @@ interface OddsMarket {
   key: string;
   last_update: string;
   outcomes: OddsOutcome[];
+  /** Set when a deep market was copied off a book other than the featured one. */
+  bookmaker?: string;
 }
 
 interface OddsBookmaker {
@@ -160,7 +168,7 @@ interface OddsEvent {
  * with modest concurrency; the cap exists to stay polite rather than to
  * satisfy a documented limit.
  */
-const ODDS_FETCH_CONCURRENCY = 5;
+const ODDS_FETCH_CONCURRENCY = 2;
 
 /**
  * How far ahead odds are stored. Members see odds 48h ahead; storing a wider
@@ -210,7 +218,7 @@ const DEEP_MARKETS = ['alternate_spreads', 'alternate_totals', 'team_totals', 'o
  * inside the 7-day storage window would multiply the markets table by an order
  * of magnitude for lines nobody is looking at yet.
  */
-const DEEP_MARKET_WINDOW_MS = 3 * 24 * 60 * 60 * 1000;
+const DEEP_MARKET_WINDOW_MS = 2 * 24 * 60 * 60 * 1000;
 
 /**
  * Runs `fn` over `items` with at most `limit` promises in flight, preserving
@@ -254,6 +262,7 @@ interface ExistingEventRow {
   away_team: string;
   start_time: string;
   status: string;
+  no_odds_since: string | null;
 }
 
 /**
@@ -276,6 +285,25 @@ interface ScoreEvent {
 }
 
 /**
+ * Wraps fetch with up to maxRetries retries on HTTP 429, using exponential
+ * back-off (1 s, 2 s, 4 s).  Other error codes are returned as-is.
+ */
+async function fetchWithBackoff(
+  url: string,
+  maxRetries = 3,
+): Promise<Response> {
+  let delay = 1000;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const response = await fetch(url);
+    if (response.status !== 429 || attempt === maxRetries) return response;
+    console.warn(`Odds API 429 rate-limit on attempt ${attempt + 1}; retrying in ${delay}ms`);
+    await new Promise((r) => setTimeout(r, delay));
+    delay *= 2;
+  }
+  /* unreachable – the loop always returns, satisfying TypeScript */ throw new Error('fetchWithBackoff: unreachable');
+}
+
+/**
  * Fetches scores from The Odds API for a given sport.
  */
 async function fetchScoresFromApi(
@@ -289,7 +317,7 @@ async function fetchScoresFromApi(
 
   console.log(`Fetching scores for ${sportKey}...`);
 
-  const response = await fetch(url.toString());
+  const response = await fetchWithBackoff(url.toString());
   // Read as text first so the payload can be measured. Egress is billed on
   // these bytes, and response.json() discards the length.
   // A response body can only be consumed once, so read it here and reuse it
@@ -320,7 +348,7 @@ async function fetchOddsFromApi(
   url.searchParams.set('markets', 'h2h,spreads,totals');
   url.searchParams.set('oddsFormat', 'american');
 
-  const response = await fetch(url.toString());
+  const response = await fetchWithBackoff(url.toString());
   // Read as text first so the payload can be measured. Egress is billed on
   // these bytes, and response.json() discards the length.
   const body = await response.text();
@@ -358,7 +386,7 @@ async function fetchEventMarketsFromApi(
   url.searchParams.set('oddsFormat', 'american');
 
   try {
-    const response = await fetch(url.toString());
+    const response = await fetchWithBackoff(url.toString());
     const body = await response.text();
     recordQuota(response, `deep:${sportKey}`, body.length);
 
@@ -391,13 +419,18 @@ async function fetchOutrightsFromApi(
   url.searchParams.set('markets', 'outrights');
   url.searchParams.set('oddsFormat', 'american');
 
-  const response = await fetch(url.toString());
+  const response = await fetchWithBackoff(url.toString());
   // Read as text first so the payload can be measured. Egress is billed on
   // these bytes, and response.json() discards the length.
   const body = await response.text();
   recordQuota(response, `outrights:${sportKey}`, body.length);
 
   if (!response.ok) {
+    if (response.status === 404) {
+      // Sport is off-season or not covered on this plan — normal, not an error.
+      console.log(`Outrights ${sportKey}: 404 (off-season or not covered)`);
+      return [];
+    }
     throw new Error(`Outrights API error: ${response.status} ${response.statusText}`);
   }
 
@@ -411,7 +444,7 @@ async function fetchOutrightsFromApi(
 function extractOutrightMarkets(
   oddsEvent: OddsEvent,
   preferredBookmaker: string = 'draftkings'
-): { type: string; side_a: string; side_b: string; odds_a: number; odds_b: number }[] {
+): { type: string; side_a: string; side_b: string; odds_a: number; odds_b: number; bookmaker: string }[] {
   const bookmakers = oddsEvent.bookmakers;
   if (!bookmakers || bookmakers.length === 0) {
     return [];
@@ -431,6 +464,7 @@ function extractOutrightMarkets(
     side_b: oddsEvent.sport_title,
     odds_a: outcome.price,
     odds_b: 0,
+    bookmaker: selectedBookmaker.key,
   }));
 }
 
@@ -468,6 +502,8 @@ interface MarketRecord {
   // so an upsert of those does not clear a flag they never had.
   bettable?: boolean;
   main_line?: boolean;
+  /** Odds API bookmaker key. Null only when the source book is unknown. */
+  bookmaker?: string | null;
 }
 
 /**
@@ -506,48 +542,52 @@ function extractLineValue(sideA: string): string {
 export function extractMarketsFromOddsEvent(
   oddsEvent: OddsEvent,
   preferredBookmaker: string = 'draftkings'
-): { type: string; side_a: string; side_b: string; odds_a: number; odds_b: number }[] {
+): { type: string; side_a: string; side_b: string; odds_a: number; odds_b: number; bookmaker: string }[] {
   const bookmakers = oddsEvent.bookmakers;
   if (!bookmakers || bookmakers.length === 0) {
     return [];
   }
 
-  // Find preferred bookmaker or fall back to first available
+  // Spreads and totals stay on DraftKings, or the first book if it has
+  // none. The moneyline is chosen separately: DraftKings, then Fanatics,
+  // then the rest, and both of its prices come from that one book.
   const selectedBookmaker =
     bookmakers.find((b) => b.key === preferredBookmaker) || bookmakers[0];
 
-  const markets: { type: string; side_a: string; side_b: string; odds_a: number; odds_b: number }[] = [];
+  const markets: { type: string; side_a: string; side_b: string; odds_a: number; odds_b: number; bookmaker?: string }[] = [];
+
+  const moneyline = selectMoneyline(bookmakers, oddsEvent.home_team, oddsEvent.away_team);
+  if (moneyline && oddsEvent.home_team && oddsEvent.away_team) {
+    markets.push({
+      type: 'moneyline',
+      side_a: oddsEvent.away_team,
+      side_b: oddsEvent.home_team,
+      odds_a: moneyline.awayPrice,
+      odds_b: moneyline.homePrice,
+      bookmaker: moneyline.bookmaker,
+    });
+  }
 
   for (const market of selectedBookmaker.markets) {
+    const bookmaker = market.bookmaker || selectedBookmaker.key;
     switch (market.key) {
-      case 'h2h': {
-        // Moneyline
-        const homeOutcome = market.outcomes.find((o) => o.name === oddsEvent.home_team);
-        const awayOutcome = market.outcomes.find((o) => o.name === oddsEvent.away_team);
-        if (homeOutcome && awayOutcome) {
-          markets.push({
-            type: 'moneyline',
-            side_a: oddsEvent.away_team ?? '',
-            side_b: oddsEvent.home_team ?? '',
-            odds_a: awayOutcome.price,
-            odds_b: homeOutcome.price,
-          });
-        }
+      case 'h2h':
+        // Priced above, across books. The selected book's h2h is not read
+        // again here, or a DraftKings line that failed the name match would
+        // be written beside the Fanatics line that succeeded.
         break;
-      }
       case 'spreads': {
-        // Spread
-        const homeOutcome = market.outcomes.find((o) => o.name === oddsEvent.home_team);
-        const awayOutcome = market.outcomes.find((o) => o.name === oddsEvent.away_team);
-        if (homeOutcome && awayOutcome) {
-          const awaySpread = formatSpread(awayOutcome.point ?? 0);
-          const homeSpread = formatSpread(homeOutcome.point ?? 0);
+        const paired = pairTeamOutcomes(market.outcomes, oddsEvent.home_team, oddsEvent.away_team);
+        if (paired) {
+          const awaySpread = formatSpread(paired.away.point ?? 0);
+          const homeSpread = formatSpread(paired.home.point ?? 0);
           markets.push({
             type: 'spread',
             side_a: `${oddsEvent.away_team} ${awaySpread}`,
             side_b: `${oddsEvent.home_team} ${homeSpread}`,
-            odds_a: awayOutcome.price,
-            odds_b: homeOutcome.price,
+            odds_a: paired.away.price,
+            odds_b: paired.home.price,
+            bookmaker,
           });
         }
         break;
@@ -564,6 +604,7 @@ export function extractMarketsFromOddsEvent(
             side_b: `Under ${formatNumber(totalValue)}`,
             odds_a: overOutcome.price,
             odds_b: underOutcome.price,
+            bookmaker,
           });
         }
         break;
@@ -575,9 +616,9 @@ export function extractMarketsFromOddsEvent(
           if (outcome.point === undefined) continue;
           const key = Math.abs(outcome.point);
           const pair = byPoint.get(key) || {};
-          if (outcome.name === oddsEvent.home_team) {
+          if (sameTeam(outcome.name, oddsEvent.home_team)) {
             pair.home = outcome;
-          } else {
+          } else if (sameTeam(outcome.name, oddsEvent.away_team)) {
             pair.away = outcome;
           }
           byPoint.set(key, pair);
@@ -592,6 +633,7 @@ export function extractMarketsFromOddsEvent(
               side_b: `${oddsEvent.home_team} ${homeSpread}`,
               odds_a: pair.away.price,
               odds_b: pair.home.price,
+              bookmaker,
             });
           }
         }
@@ -618,6 +660,7 @@ export function extractMarketsFromOddsEvent(
               side_b: `Under ${formatNumber(pointVal)}`,
               odds_a: pair.over.price,
               odds_b: pair.under.price,
+              bookmaker,
             });
           }
         }
@@ -650,6 +693,7 @@ export function extractMarketsFromOddsEvent(
               side_b: `${entry.team} Under ${formatNumber(entry.point)}`,
               odds_a: entry.over.price,
               odds_b: entry.under.price,
+              bookmaker,
             });
           }
         }
@@ -668,6 +712,7 @@ export function extractMarketsFromOddsEvent(
             side_b: 'Even',
             odds_a: odd.price,
             odds_b: even.price,
+            bookmaker,
           });
         }
         break;
@@ -675,7 +720,10 @@ export function extractMarketsFromOddsEvent(
     }
   }
 
-  return markets;
+  return markets.map((m) => ({
+    ...m,
+    bookmaker: m.bookmaker || selectedBookmaker.key,
+  }));
 }
 
 
@@ -735,11 +783,13 @@ export function mergeDeepMarkets(
 
   // First pass: the selected book's own deep markets.
   const sameBook = deepBooks.find((b) => b.key === selected.key);
-  for (const market of sameBook?.markets ?? []) {
-    if (present.has(market.key)) continue;
-    selected.markets.push(market);
-    present.add(market.key);
-    added++;
+  if (sameBook) {
+    for (const market of sameBook.markets ?? []) {
+      if (present.has(market.key)) continue;
+      selected.markets.push({ ...market, bookmaker: sameBook.key });
+      present.add(market.key);
+      added++;
+    }
   }
 
   // Second pass: fill what is still missing from a single other book.
@@ -750,11 +800,14 @@ export function mergeDeepMarkets(
       .map((b) => ({ book: b, hits: (b.markets ?? []).filter((m) => missing.includes(m.key)).length }))
       .sort((a, b) => b.hits - a.hits)[0];
 
-    for (const market of fallback?.book.markets ?? []) {
-      if (present.has(market.key) || !missing.includes(market.key)) continue;
-      selected.markets.push(market);
-      present.add(market.key);
-      added++;
+    const fallbackBook = fallback?.book;
+    if (fallbackBook) {
+      for (const market of fallbackBook.markets ?? []) {
+        if (present.has(market.key) || !missing.includes(market.key)) continue;
+        selected.markets.push({ ...market, bookmaker: fallbackBook.key });
+        present.add(market.key);
+        added++;
+      }
     }
   }
 
@@ -810,6 +863,17 @@ function generateIdempotencyKey(): string {
   // If the cron in migration 035 changes, change this to match.
   const bucket = String(Math.floor(now.getUTCHours() / 4) * 4).padStart(2, '0');
   return `sync_games_${dateStr}_h${bucket}`;
+}
+
+/**
+ * Key for the once-daily futures sync. Futures feeds are expensive (one
+ * credit per championship) and slow-moving — syncing on every 4-hour run
+ * burns ~10 credits/day for data that changes only once a day at most.
+ */
+function generateDailyFuturesKey(): string {
+  const now = new Date();
+  const dateStr = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}-${String(now.getUTCDate()).padStart(2, '0')}`;
+  return `sync_futures_${dateStr}`;
 }
 
 /**
@@ -995,7 +1059,7 @@ Deno.serve(async (req) => {
     const { data: existingEvents, error: existingEventsError } =
       await selectAllPaged<ExistingEventRow>(
         () => client.from('events').select(
-          'id, external_id, name, sport, league, home_team, away_team, start_time, status'));
+          'id, external_id, name, sport, league, home_team, away_team, start_time, status, no_odds_since'));
 
     if (existingEventsError) {
       console.error('Error querying existing events:', existingEventsError);
@@ -1048,6 +1112,20 @@ Deno.serve(async (req) => {
         if (same || existing.status === 'final') {
           unchanged++;
           continue;
+        }
+
+        // For NFL, a start_time shift of >30 min means either the Odds API has
+        // a flex-schedule update or something is mismatched. Log it so it can
+        // be caught during the season without blocking the update.
+        const startTimeDeltaMs = Math.abs(
+          Date.parse(eventRecord.start_time) - Date.parse(existing.start_time),
+        );
+        if (existing.league === 'NFL' && startTimeDeltaMs > 30 * 60 * 1000) {
+          console.warn(
+            `[nfl-time] ${existing.home_team} vs ${existing.away_team}: ` +
+            `start time shift ${Math.round(startTimeDeltaMs / 60000)} min ` +
+            `(was ${existing.start_time}, now ${eventRecord.start_time})`,
+          );
         }
 
         // Event exists - update it (don't overwrite id or status if already final)
@@ -1202,6 +1280,10 @@ Deno.serve(async (req) => {
     // a pick's market_id points here, and PR #9's prune keeps rows that
     // still have a pick for the same reason.
     const retireIds: string[] = [];
+    // Events for which we write at least one market in this run. After all
+    // writes complete, events.last_odds_update is stamped so the board can
+    // show "Updated X ago" and the moneyline age guard has a stable anchor.
+    const eventsWithMarketsWritten = new Set<string>();
 
     let marketsSkippedFarOut = 0;
 
@@ -1227,11 +1309,20 @@ Deno.serve(async (req) => {
 
       // Extract markets from the odds event
       const extractedMarkets = extractMarketsFromOddsEvent(oddsEvent);
+      // No acceptable moneyline in this feed: the one we stored is off the
+      // board. Retire it. Do not delete it — a pick may still point at it.
+      if (!extractedMarkets.some((m) => m.type === 'moneyline')) {
+        const staleMl = mainLineGroups.get(`${eventId}|moneyline`) ?? [];
+        for (const id of bettableSharedIds(staleMl)) retireIds.push(id);
+      }
       if (extractedMarkets.length === 0) {
         // No odds data available for this event - skip
         stats.events_skipped++;
         continue;
       }
+
+      // At least one market will be written for this event.
+      eventsWithMarketsWritten.add(eventId);
 
       const seenMain = new Set<string>();
       for (const market of extractedMarkets) {
@@ -1254,6 +1345,7 @@ Deno.serve(async (req) => {
             odds_b: market.odds_b,
             bettable: true,
             main_line: true,
+            bookmaker: market.bookmaker,
           };
           if (plan.canonicalId) {
             marketsToUpdate.push({ ...record, id: plan.canonicalId });
@@ -1280,6 +1372,7 @@ Deno.serve(async (req) => {
             side_b: market.side_b,
             odds_a: market.odds_a,
             odds_b: market.odds_b,
+            bookmaker: market.bookmaker,
           });
         } else {
           // New market - insert it
@@ -1291,6 +1384,7 @@ Deno.serve(async (req) => {
             side_b: market.side_b,
             odds_a: market.odds_a,
             odds_b: market.odds_b,
+            bookmaker: market.bookmaker,
           });
         }
       }
@@ -1381,6 +1475,7 @@ Deno.serve(async (req) => {
               odds_b: row.odds_b,
               bettable: true,
               main_line: true,
+              bookmaker: row.bookmaker ?? null,
             })
             .eq('id', winner.id);
           if (adoptError) {
@@ -1432,13 +1527,93 @@ Deno.serve(async (req) => {
 
     console.log(`Markets: ${stats.markets_inserted} inserted, ${stats.markets_updated} updated`);
 
+    // Stamp last_odds_update on every event for which we wrote at least one
+    // market. The board uses this for "Updated X ago" headers. auto_refresh_games
+    // already stamps it after every odds fetch; sync_games was the one gap.
+    if (eventsWithMarketsWritten.size > 0) {
+      const eventIdsArr = Array.from(eventsWithMarketsWritten);
+      const nowTs = new Date().toISOString();
+      for (let i = 0; i < eventIdsArr.length; i += 200) {
+        const chunk = eventIdsArr.slice(i, i + 200);
+        const { error: stampErr } = await client
+          .from('events')
+          .update({ last_odds_update: nowTs })
+          .in('id', chunk);
+        if (stampErr) {
+          console.error('Error stamping last_odds_update:', stampErr);
+        }
+      }
+      console.log(`Stamped last_odds_update on ${eventIdsArr.length} events`);
+    }
+
+    // ========================================
+    // Absent-event housekeeping: retire markets on games the API no longer
+    // prices after 2+ runs (~8 hours).
+    // ========================================
+    // Events missing from the feed for one run might just be a blip. After
+    // two run cycles the game is likely not being offered any more and we
+    // should stop showing a stale line.
+    const NO_ODDS_RETIRE_MS = 8 * 60 * 60 * 1000;
+    const fetchedExternalIds = new Set(allFetchedEvents.map((e) => e.id));
+    const nowIso = new Date().toISOString();
+
+    for (const [extId, row] of existingEventsMap) {
+      // Only check upcoming non-outright events (outrights go off-season, not off-board).
+      if (
+        row.status === 'final' || row.status === 'canceled' ||
+        row.away_team === 'Outright' ||
+        new Date(row.start_time).getTime() < Date.now()
+      ) continue;
+
+      if (fetchedExternalIds.has(extId)) {
+        // Event is back in the feed. Clear the absent marker if set.
+        if (row.no_odds_since !== null) {
+          await client.from('events').update({ no_odds_since: null }).eq('id', row.id);
+        }
+        continue;
+      }
+
+      // Event is absent from this run's feed.
+      if (row.no_odds_since === null) {
+        // First absence — record the timestamp.
+        await client.from('events').update({ no_odds_since: nowIso }).eq('id', row.id);
+        console.log(`[no-odds] First absence for event ${row.id} (${row.name})`);
+      } else {
+        // Persistent absence.
+        const absentMs = Date.now() - new Date(row.no_odds_since).getTime();
+        if (absentMs >= NO_ODDS_RETIRE_MS) {
+          // Retire markets. Setting bettable=false does not delete the row —
+          // existing picks still reference the market_id. New picks cannot be
+          // placed on a bettable=false market.
+          const { error: retireErr } = await client
+            .from('markets')
+            .update({ bettable: false })
+            .eq('event_id', row.id)
+            .neq('bettable', false); // skip already-retired rows
+          if (retireErr) {
+            console.error(`[no-odds] Failed to retire markets for ${row.id}:`, retireErr);
+          } else {
+            console.log(`[no-odds] Retired markets for event ${row.id} (absent ${Math.round(absentMs / 3600000)}h)`);
+          }
+        }
+      }
+    }
+
     // ========================================
     // Futures / Outright Markets Sync
     // ========================================
-    console.log('Starting futures sync...');
+    // Futures feeds are slow-moving; skip them when already synced today.
+    const futuresTodayKey = generateDailyFuturesKey();
+    const futuresAlreadySynced = !force && !!(await checkIdempotency(client, futuresTodayKey, 'sync_futures'));
+    if (futuresAlreadySynced) {
+      console.log(`Futures already synced today (${futuresTodayKey}), skipping.`);
+    } else {
+      console.log('Starting futures sync...');
+    }
     let futuresEventsInserted = 0;
     let futuresMarketsInserted = 0;
 
+    if (!futuresAlreadySynced) {
     // Prefetch every futures feed concurrently, then process sequentially.
     // Only the API calls are parallelised — the per-event database work below
     // is left serial, since interleaving those writes has no latency benefit
@@ -1535,7 +1710,7 @@ Deno.serve(async (req) => {
               // Update existing market odds
               await client
                 .from('markets')
-                .update({ odds_a: market.odds_a })
+                .update({ odds_a: market.odds_a, bookmaker: market.bookmaker ?? null })
                 .eq('id', existingId);
             } else {
               outrightToInsert.push({
@@ -1546,6 +1721,7 @@ Deno.serve(async (req) => {
                 side_b: market.side_b,
                 odds_a: market.odds_a,
                 odds_b: 0,
+                bookmaker: market.bookmaker ?? null,
               });
             }
           }
@@ -1573,10 +1749,18 @@ Deno.serve(async (req) => {
     (stats as any).futures_events_inserted = futuresEventsInserted;
     (stats as any).futures_markets_inserted = futuresMarketsInserted;
 
+    // Store the daily futures key so later runs today skip the fetch.
+    await storeIdempotency(client, futuresTodayKey, 'sync_futures', 'system', JSON.stringify({ futures_events_inserted: futuresEventsInserted }));
+
+    } // End of !futuresAlreadySynced block
+
     } // End of !skipOddsSync block
 
-    // US-005: Mark past events as final
-    // Any event with start_time in the past that's still 'scheduled' should be 'final'
+    // Mark a game final 3 hours after it started. A future is not a game:
+    // it has no score, and marking it final here is what stopped the odds
+    // refresh on the 2026 NBA Championship in the middle of the Finals.
+    // Betting is already closed at start_time. The event becomes final only
+    // when settle_outright records a result. shouldClockFinalize is the same rule.
     const cutoffTime = new Date();
     cutoffTime.setHours(cutoffTime.getHours() - 3); // 3 hours after start time
 
@@ -1584,6 +1768,7 @@ Deno.serve(async (req) => {
       .from('events')
       .update({ status: 'final', updated_at: new Date().toISOString() })
       .eq('status', 'scheduled')
+      .neq('away_team', 'Outright')
       .lt('start_time', cutoffTime.toISOString())
       .select('id');
 
