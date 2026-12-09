@@ -15,10 +15,15 @@
  * Returns null when the score looks fine. Returns a human-readable
  * warning string when finalization should be deferred.
  */
+/** A sub-40 basketball "final" that is still sitting there after this long is accepted. */
+export const LOW_SCORE_ACCEPT_AFTER_MS = 6 * 60 * 60 * 1000;
+
 export function implausibleFinalScore(
   sport: string | null | undefined,
   homeScore: number | null,
   awayScore: number | null,
+  startedAt?: string | number | null,
+  nowMs: number = Date.now(),
 ): string | null {
   if (homeScore === null || awayScore === null) return null;
   const s = (sport ?? '').toLowerCase();
@@ -27,8 +32,15 @@ export function implausibleFinalScore(
   // A final where EITHER team is below 40 is basically impossible unless
   // the game was stopped before halftime (injury, postponement). Partial
   // scores reach that range every first quarter and are never final.
+  // After six hours from the start, accept it. A real forfeit or a feed
+  // that never replaces the partial score must not leave the picks open
+  // forever. Hockey is not covered here.
   if (s === 'basketball') {
     if (homeScore < 40 || awayScore < 40) {
+      const started = typeof startedAt === 'number' ? startedAt : Date.parse(startedAt ?? '');
+      if (Number.isFinite(started) && nowMs - started >= LOW_SCORE_ACCEPT_AFTER_MS) {
+        return null;
+      }
       return (
         `basketball final ${homeScore}-${awayScore} is implausibly low ` +
         `(looks like a partial score); deferring finalization`

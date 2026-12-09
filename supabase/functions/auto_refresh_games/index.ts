@@ -1800,7 +1800,7 @@ Deno.serve(async (req) => {
               // Guard against `completed: true` arriving with a partial score
               // (observed: basketball game finalized at 22-21, real final 97-70).
               if (scoreEvent.completed && homeScore !== null && awayScore !== null) {
-                const badScore = implausibleFinalScore(game.sport, homeScore, awayScore);
+                const badScore = implausibleFinalScore(game.sport, homeScore, awayScore, game.start_time);
                 if (badScore) {
                   console.warn(`[score-sanity] ${game.home_team} vs ${game.away_team} (${game.id}): ${badScore}`);
                 } else {

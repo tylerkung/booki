@@ -247,7 +247,7 @@ Deno.serve(async (req) => {
 
             let justFinalized = scoreEvent.completed && homeScore !== null && awayScore !== null;
             if (justFinalized) {
-              const badScore = implausibleFinalScore(game.sport, homeScore, awayScore);
+              const badScore = implausibleFinalScore(game.sport, homeScore, awayScore, game.start_time);
               if (badScore) {
                 console.warn(`[score-sanity] ${game.home_team} vs ${game.away_team} (${game.id}): ${badScore}`);
                 justFinalized = false;
