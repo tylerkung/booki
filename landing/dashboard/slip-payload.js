@@ -204,6 +204,37 @@
     return { selections: nextSelections, stakes: nextStakes, placed: drop.length };
   }
 
+  // Partial success: both backends return { success: true, bets, failed }.
+  // Neither returns `results`. Drop the picks that landed and keep a reason
+  // on each pick that did not, keyed to the slip after the drop.
+  function reasonsAfterPartialPlace(selections, stakes, failed, humanize) {
+    var submitted = [];
+    var i;
+    for (i = 0; i < selections.length; i++) {
+      if ((Number(stakes[i]) || 0) > 0) submitted.push(i);
+    }
+    var before = {};
+    (failed || []).forEach(function (row) {
+      if (!row || typeof row.index !== 'number') return;
+      var slipIdx = submitted[row.index];
+      if (slipIdx == null) return;
+      var text = typeof humanize === 'function'
+        ? humanize(row.error, selections[slipIdx])
+        : String(row.error || '');
+      if (text) before[slipIdx] = text;
+    });
+    var kept = slipAfterPartialPlace(selections, stakes, failed);
+    var reasons = {};
+    var cursor = 0;
+    for (i = 0; i < selections.length; i++) {
+      if (kept.selections[cursor] !== selections[i]) continue;
+      if (Object.prototype.hasOwnProperty.call(before, i)) reasons[cursor] = before[i];
+      cursor++;
+      if (cursor >= kept.selections.length) break;
+    }
+    return { kept: kept, reasons: reasons };
+  }
+
   root.BookiSlip = {
     singleBetPayload: singleBetPayload,
     parlayLegPayload: parlayLegPayload,
@@ -211,5 +242,6 @@
     claimSlipKey: claimSlipKey,
     releaseSlipKey: releaseSlipKey,
     slipAfterPartialPlace: slipAfterPartialPlace,
+    reasonsAfterPartialPlace: reasonsAfterPartialPlace,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

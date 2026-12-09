@@ -128,6 +128,36 @@ const afterSlip = fresh.slipFingerprint({
 assert.notEqual(beforeSlip, afterSlip);
 assert.equal(afterSlip.includes('m-placed'), false);
 
+// Six singles, two of them refused (team total and alt total). The four that
+// landed leave the slip. The two that failed stay, with a reason, and the
+// reason does not tell the member to re-add a line that is already current.
+const six = [0, 1, 2, 3, 4, 5].map((i) => ({
+  event_id: `e${i}`,
+  market_id: `m${i}`,
+  market_type: i === 2 ? 'team_total' : i === 4 ? 'alternate_total' : 'spread',
+  side: `Side ${i}`,
+  side_indicator: 'a',
+  odds: -110,
+}));
+const sixStakes = { 0: '1', 1: '1', 2: '1', 3: '1', 4: '1', 5: '1' };
+const sixFailed = [
+  { index: 2, error: 'line_no_longer_offered', market_id: 'm2' },
+  { index: 4, error: 'line_no_longer_offered', market_id: 'm4' },
+];
+function humanize(error, sel) {
+  if (error === 'line_no_longer_offered' &&
+      (sel.market_type === 'team_total' || sel.market_type === 'alternate_total' || sel.market_type === 'alternate_spread')) {
+    return 'That line is still on the board. It could not be placed — your pick is still here.';
+  }
+  return 'That line is no longer offered. Your pick is still here — remove it and add the current line.';
+}
+const sixPartial = fresh.reasonsAfterPartialPlace(six, sixStakes, sixFailed, humanize);
+assert.equal(sixPartial.kept.placed, 4);
+assert.deepEqual(sixPartial.kept.selections.map((s) => s.market_id), ['m2', 'm4']);
+assert.equal(sixPartial.reasons[0].includes('still on the board'), true);
+assert.equal(sixPartial.reasons[1].includes('re-add'), false);
+assert.equal(sixPartial.reasons[0].includes('remove it and add the current line'), false);
+
 const dashboard = fs.readFileSync(new URL('../landing/dashboard/dashboard.js', import.meta.url), 'utf8');
 const start = dashboard.indexOf('async submitBetSlip()');
 const end = dashboard.indexOf('closeBetSlipSuccess', start);
@@ -135,6 +165,9 @@ const fn = dashboard.slice(start, end);
 assert.match(fn, /claimSlipKey/);
 assert.match(fn, /releaseSlipKey/);
 assert.match(fn, /slipAfterPartialPlace/);
+assert.match(fn, /reasonsAfterPartialPlace/);
+assert.match(fn, /parlayFailureReasons/);
+assert.doesNotMatch(fn, /response\.results/);
 assert.doesNotMatch(fn, /crypto\.randomUUID/);
 assert.match(fn, /idempotency_payload_mismatch/);
 

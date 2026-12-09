@@ -3488,7 +3488,10 @@ function dashboardApp() {
                         for (const f of response.failed) {
                             const slipIdx = betIndexToSlipIndex[f.index];
                             if (slipIdx != null) {
-                                reasons[slipIdx] = this.humanizeBetError(f.error);
+                                reasons[slipIdx] = this.humanizeBetError(
+                                    f.error,
+                                    this.betSlipSelections[slipIdx] && this.betSlipSelections[slipIdx].market_type,
+                                );
                             }
                         }
                         this.betSlipFailedReasons = reasons;
@@ -3496,12 +3499,36 @@ function dashboardApp() {
                     }
                     if (response.error) throw new Error(response.error);
 
-                    // Check partial success
-                    if (response.results) {
-                        const failed = response.results.filter(r => !r.success);
-                        if (failed.length > 0 && failed.length < bets.length) {
-                            this.toast(`${bets.length - failed.length} of ${bets.length} picks placed`, 'success');
+                    // Partial success is { success: true, bets, failed } on
+                    // both the deployed submit_bets and the one in this
+                    // release. There is no results array on either. The picks
+                    // that failed stay on the slip with a reason; the ones
+                    // that landed come off so a retry does not place them twice.
+                    if (Array.isArray(response.failed) && response.failed.length > 0) {
+                        const partial = BookiSlip.reasonsAfterPartialPlace(
+                            this.betSlipSelections,
+                            this.betSlipStakes,
+                            response.failed,
+                            (error, sel) => this.humanizeBetError(error, sel && sel.market_type),
+                        );
+                        this.betSlipSelections = partial.kept.selections;
+                        this.betSlipStakes = partial.kept.stakes;
+                        this.betSlipFailedReasons = partial.reasons;
+                        if (partial.kept.placed > 0) {
+                            BookiSlip.releaseSlipKey(window.sessionStorage, slipFingerprint);
+                            this.toast(
+                                partial.kept.placed + (partial.kept.placed === 1 ? ' pick placed' : ' picks placed'),
+                                'success',
+                            );
+                            this.loadPlayerHome();
                         }
+                        const held = Object.values(partial.reasons);
+                        if (held.length > 0) this.toast(held[0], 'error');
+                        if (slipLegsToMarkOffBoard(betIndexToSlipIndex, response.failed).length > 0) {
+                            this.loadPlayerGames();
+                        }
+                        this.isSubmittingBets = false;
+                        return;
                     }
                 } else {
                     // Multi-pick / parlay
@@ -3522,7 +3549,10 @@ function dashboardApp() {
                         this.isSubmittingBets = false;
                         return;
                     }
-                    if (response.error) throw new Error(response.error);
+                    if (response.error) {
+                        this.betSlipFailedReasons = this.parlayFailureReasons(response);
+                        throw new Error(response.error);
+                    }
                 }
 
                 // Save selections for re-use, then clear slip
@@ -3547,7 +3577,8 @@ function dashboardApp() {
                 // away — a 404 looked identical to a network drop.
                 console.error('Submit bet slip error:', err);
                 const raw = err && err.message;
-                const message = this.humanizeBetError(raw);
+                const held = Object.values(this.betSlipFailedReasons || {});
+                const message = held[0] || this.humanizeBetError(raw);
                 this.toast(message || 'Failed to place pick', 'error');
 
                 if (raw === 'idempotency_payload_mismatch') releaseKey = true;
@@ -3583,13 +3614,41 @@ function dashboardApp() {
          * actually hit onto copy that says what to do next, and pass anything
          * unrecognised through so a new server error is never swallowed.
          */
-        humanizeBetError(raw) {
+        parlayFailureReasons(response) {
+            const reasons = {};
+            const marketId = response && response.market_id
+                ? String(response.market_id).toLowerCase()
+                : '';
+            let matched = false;
+            this.betSlipSelections.forEach((sel, i) => {
+                const selId = sel.market_id ? String(sel.market_id).toLowerCase() : '';
+                if (marketId && selId === marketId) {
+                    reasons[i] = this.humanizeBetError(response.error, sel.market_type);
+                    matched = true;
+                }
+            });
+            if (!matched) {
+                this.betSlipSelections.forEach((sel, i) => {
+                    reasons[i] = this.humanizeBetError(response.error, sel.market_type);
+                });
+            }
+            return reasons;
+        },
+
+        humanizeBetError(raw, marketType) {
             const msg = String(raw || '');
             if (msg === 'off_the_board' || msg === 'market_not_bettable' ||
                 msg === 'This market is not available to bet') {
                 return 'That line is off the board.';
             }
             if (this.isStaleBoardError(msg)) {
+                // An alternate line or team total that the old superseded
+                // check refused is still the current price. Telling the
+                // member to remove it and re-add the same line fails again.
+                if (marketType === 'alternate_spread' || marketType === 'alternate_total' ||
+                    marketType === 'team_total') {
+                    return 'That line is still on the board. It could not be placed — your pick is still here.';
+                }
                 return 'That line is no longer offered. Your pick is still here — remove it and add the current line.';
             }
             if (/^Events locked/.test(msg) || msg === 'Event is locked for betting') {
