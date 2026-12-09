@@ -9,6 +9,7 @@ import {
   canonicalTeamName,
   MONEYLINE_MAX_AGE_MS,
   moneylineOffBoardError,
+  isOffBoardAmerican,
   OFF_BOARD_AMERICAN,
   pairAlternateSpreadOutcomes,
   selectMoneyline,
@@ -140,7 +141,7 @@ test('another book is used when DraftKings and Fanatics have no moneyline', () =
   assert.equal(pick.awayPrice, 120);
 });
 
-test('a price worse than -10000 is off the board, and the next sane book is used', () => {
+test('DraftKings past -10000 is off the board, even when another book is in bounds', () => {
   const extreme = selectMoneyline(
     [book('draftkings', h2h('Tennessee', -20000, 'Coastal Carolina', 3500))],
     'Tennessee',
@@ -148,7 +149,7 @@ test('a price worse than -10000 is off the board, and the next sane book is used
   );
   assert.equal(extreme, null);
 
-  const fallback = selectMoneyline(
+  const doNotShop = selectMoneyline(
     [
       book('draftkings', h2h('Tennessee', -20000, 'Coastal Carolina', 3500)),
       book('fanatics', h2h('Tennessee', -450, 'Coastal Carolina', 360)),
@@ -156,9 +157,19 @@ test('a price worse than -10000 is off the board, and the next sane book is used
     'Tennessee',
     'Coastal Carolina',
   );
+  assert.equal(doNotShop, null);
+
+  // Fall through only when DraftKings does not have the market.
+  const fallback = selectMoneyline(
+    [
+      book('draftkings', [], 'spreads'),
+      book('fanatics', h2h('Tennessee Volunteers', -450, 'Coastal Carolina Chanticleers', 360)),
+    ],
+    'Tennessee',
+    'Coastal Carolina',
+  );
   assert.equal(fallback.bookmaker, 'fanatics');
   assert.equal(fallback.homePrice, -450);
-  assert.equal(fallback.awayPrice, 360);
 
   assert.equal(moneylineOffBoardError(
     { type: 'moneyline', odds_a: 3500, odds_b: -20000, updated_at: '2026-11-20T22:00:00Z' },
@@ -239,6 +250,24 @@ test('a retired moneyline refreshes the board and marks the slip leg', () => {
     ]),
     [1],
   );
+});
+
+test('a null price is off the board on the server and the client', () => {
+  const fresh = '2026-11-20T22:00:00Z';
+  assert.equal(isOffBoardAmerican(null), true);
+  assert.equal(isOffBoardAmerican(undefined), true);
+  assert.equal(moneylineOffBoardError(
+    { type: 'moneyline', odds_a: null, odds_b: -110, updated_at: fresh },
+    -110,
+    NOW,
+  ), 'off_the_board');
+  assert.equal(board.moneylineMarketOnBoard(
+    { odds_a: null, odds_b: -110, bettable: true, updated_at: fresh },
+    NOW,
+  ), false);
+  assert.equal(board.moneylinePriceOffBoard(null), isOffBoardAmerican(null));
+  assert.equal(board.moneylinePriceOffBoard(-110), isOffBoardAmerican(-110));
+  assert.equal(board.moneylinePriceOffBoard(-20000), isOffBoardAmerican(-20000));
 });
 
 test('Campbell @ K-State: writing the new moneyline retires the older one', () => {
@@ -339,6 +368,8 @@ test('the ingest, the submits, and the board are wired to this', () => {
   }
   assert.match(refresh, /oddsRefreshSkip/);
   assert.match(refresh, /last_auto_odds_refresh/);
+  const missed = refresh.slice(refresh.indexOf('No odds found for event'));
+  assert.match(missed.slice(0, 900), /last_auto_odds_refresh/);
   assert.match(sync, /pairAlternateSpreadOutcomes/);
   assert.match(boardJs, /Off the board/);
   assert.match(boardJs, /isOffBoardSlipError/);

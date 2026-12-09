@@ -118,7 +118,9 @@ var MONEYLINE_MAX_AGE_MS = 18 * 60 * 60 * 1000;
 var OFF_BOARD_LABEL = 'Off the board';
 
 function moneylinePriceOffBoard(price) {
-    return typeof price === 'number' && isFinite(price) && price < OFF_BOARD_AMERICAN;
+    // Null, missing, and NaN are off the board, same as a number worse than
+    // -10000. Matches isOffBoardAmerican in h2h.ts.
+    return typeof price !== 'number' || !isFinite(price) || price < OFF_BOARD_AMERICAN;
 }
 
 function moneylineMarketOnBoard(market, nowMs) {
@@ -154,6 +156,7 @@ if (typeof module !== 'undefined' && module.exports) {
         OFF_BOARD_AMERICAN: OFF_BOARD_AMERICAN,
         MONEYLINE_MAX_AGE_MS: MONEYLINE_MAX_AGE_MS,
         OFF_BOARD_LABEL: OFF_BOARD_LABEL,
+        moneylinePriceOffBoard: moneylinePriceOffBoard,
         moneylineMarketOnBoard: moneylineMarketOnBoard,
         leagueHeaderCount: leagueHeaderCount,
     };

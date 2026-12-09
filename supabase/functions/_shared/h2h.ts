@@ -391,10 +391,15 @@ export function orderBookmakers<T extends { key: string }>(books: readonly T[]):
 
 /**
  * One moneyline, both sides from the same book.
- * DraftKings, then Fanatics, then the rest. A book whose names do not map
- * onto both teams is skipped. A book with either side worse than -10000 is
- * skipped so a sane book behind it can still price the game. Null means off
- * the board: do not insert, and retire the one we had.
+ *
+ * DraftKings, then Fanatics, then the rest. Most missing moneylines are
+ * DraftKings not offering the market at all, which is why the later books
+ * exist. Fall through only when this book lacks the market (no h2h, or the
+ * outcomes do not name both teams).
+ *
+ * When the book does have both teams and either price is worse than -10000,
+ * the moneyline is off the board. Do not shop the next book for a milder
+ * number. Null means off the board: do not insert, and retire the one we had.
  */
 export function selectMoneyline(
   books: readonly H2HBook[] | null | undefined,
@@ -407,7 +412,9 @@ export function selectMoneyline(
     if (!market?.outcomes?.length) continue;
     const paired = pairTeamOutcomes(market.outcomes, home, away);
     if (!paired) continue;
-    if (isOffBoardAmerican(paired.home.price) || isOffBoardAmerican(paired.away.price)) continue;
+    if (isOffBoardAmerican(paired.home.price) || isOffBoardAmerican(paired.away.price)) {
+      return null;
+    }
     return {
       bookmaker: book.key,
       awayPrice: paired.away.price,

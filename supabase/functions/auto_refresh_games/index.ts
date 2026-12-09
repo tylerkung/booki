@@ -1272,6 +1272,17 @@ Deno.serve(async (req) => {
               const oddsEvent = oddsEvents.find((e) => e.id === game.external_id);
               if (!oddsEvent) {
                 console.log(`No odds found for event ${game.id} (external_id: ${game.external_id})`);
+                // Stamp the lookup even when this sport's payload has no row
+                // for the game. A null last_auto_odds_refresh skips the tier
+                // clock, so the sport would be fetched again every 30 minutes.
+                const { error: stampError } = await client
+                  .from('events')
+                  .update({ last_auto_odds_refresh: now.toISOString() })
+                  .eq('id', game.id);
+                if (stampError) {
+                  console.error(`Error stamping missed odds lookup for ${game.id}:`, stampError);
+                  oddsErrors.push({ eventId: game.id, error: 'Failed to stamp missed odds lookup' });
+                }
                 continue;
               }
 
