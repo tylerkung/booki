@@ -75,11 +75,33 @@ BEGIN
         END LOOP;
     END LOOP;
 
-    -- Snapshot table must exist.
-    IF NOT EXISTS (SELECT 1 FROM information_schema.tables
-                   WHERE table_schema = 'public'
-                     AND table_name = '_migration_068_snapshot') THEN
-        RAISE EXCEPTION 'FAIL: _migration_068_snapshot table missing';
+    -- Snapshot lives outside public, with RLS on and no client grants.
+    IF to_regclass('public._migration_068_snapshot') IS NOT NULL THEN
+        RAISE EXCEPTION 'FAIL: _migration_068_snapshot is still in public';
+    END IF;
+    IF to_regclass('booki_internal._migration_068_snapshot') IS NULL THEN
+        RAISE EXCEPTION 'FAIL: booki_internal._migration_068_snapshot is missing';
+    END IF;
+    IF NOT (
+        SELECT c.relrowsecurity
+          FROM pg_class c
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE n.nspname = 'booki_internal'
+           AND c.relname = '_migration_068_snapshot'
+    ) THEN
+        RAISE EXCEPTION 'FAIL: snapshot table does not have RLS enabled';
+    END IF;
+    IF has_schema_privilege('anon', 'booki_internal', 'USAGE')
+       OR has_schema_privilege('authenticated', 'booki_internal', 'USAGE') THEN
+        RAISE EXCEPTION 'FAIL: anon or authenticated can use schema booki_internal';
+    END IF;
+    IF has_table_privilege('anon', 'booki_internal._migration_068_snapshot', 'SELECT')
+       OR has_table_privilege('anon', 'booki_internal._migration_068_snapshot', 'INSERT')
+       OR has_table_privilege('anon', 'booki_internal._migration_068_snapshot', 'UPDATE')
+       OR has_table_privilege('anon', 'booki_internal._migration_068_snapshot', 'DELETE')
+       OR has_table_privilege('authenticated', 'booki_internal._migration_068_snapshot', 'SELECT')
+       OR has_table_privilege('authenticated', 'booki_internal._migration_068_snapshot', 'UPDATE') THEN
+        RAISE EXCEPTION 'FAIL: anon or authenticated can access the snapshot table';
     END IF;
 
     RAISE NOTICE '068_verify: all checks passed — settlement RPCs are locked to service_role';

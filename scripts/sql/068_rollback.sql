@@ -62,18 +62,16 @@ $rb$;
 -- ---------------------------------------------------------------------------
 DO $rb$
 DECLARE
-    v_row  _migration_068_snapshot%ROWTYPE;
+    v_row  booki_internal._migration_068_snapshot%ROWTYPE;
     v_sig  text;
     v_acl  text;
     v_role text;
 BEGIN
-    IF NOT EXISTS (SELECT 1 FROM information_schema.tables
-                   WHERE table_schema = 'public'
-                     AND table_name = '_migration_068_snapshot') THEN
-        RAISE EXCEPTION '068 rollback: snapshot table _migration_068_snapshot not found';
+    IF to_regclass('booki_internal._migration_068_snapshot') IS NULL THEN
+        RAISE EXCEPTION '068 rollback: snapshot table booki_internal._migration_068_snapshot not found';
     END IF;
 
-    FOR v_row IN SELECT * FROM _migration_068_snapshot LOOP
+    FOR v_row IN SELECT * FROM booki_internal._migration_068_snapshot LOOP
         v_sig := format('public.%I(%s)', v_row.funcname, v_row.argtypes);
 
         -- Revoke all current grants.
@@ -122,6 +120,6 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres
 -- ---------------------------------------------------------------------------
 DROP FUNCTION IF EXISTS public.assert_settlement_service_role();
 
--- Leave _migration_068_snapshot in place so a subsequent re-apply of 068
--- does not need to re-snapshot. If you want a clean slate:
--- DROP TABLE IF EXISTS _migration_068_snapshot;
+-- Leave booki_internal._migration_068_snapshot in place so a subsequent
+-- re-apply of 068 does not need to re-snapshot. If you want a clean slate:
+-- DROP TABLE IF EXISTS booki_internal._migration_068_snapshot;

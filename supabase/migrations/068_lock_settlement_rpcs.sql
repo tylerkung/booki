@@ -36,8 +36,12 @@
 -- 4. The 6 client-callable functions (STAY list) get SET search_path only;
 --    their anon/authenticated grants are preserved.
 --
--- 5. A snapshot of pre-migration ACLs is written to _migration_068_snapshot
---    so the rollback script can restore them exactly (S4).
+-- 5. A snapshot of pre-migration ACLs is written to
+--    booki_internal._migration_068_snapshot so the rollback can restore
+--    them exactly. The table is not in public: PostgREST exposes public,
+--    and the default table ACL would let the anon key rewrite proacl.
+--    booki_internal is not an exposed schema. RLS is on, and PUBLIC, anon,
+--    and authenticated have no privileges on the schema or the table.
 --
 -- Migration ordering
 -- ------------------
@@ -100,8 +104,19 @@ $pre$;
 -- Snapshot table: captures current proacl + proconfig for every target
 -- function so the rollback can restore them exactly (S4). The INSERT is
 -- skipped on a re-run (snapshot already exists).
+--
+-- Not in public. A public table with no RLS inherits
+-- anon=arwdDxtm, authenticated=arwdDxtm, and the rollback grants from the
+-- stored proacl text. booki_internal is not in the exposed API schemas.
+-- RLS with no policy denies every non-owner; the REVOKEs deny the grants
+-- even if a later config exposes the schema.
 -- ---------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS _migration_068_snapshot (
+CREATE SCHEMA IF NOT EXISTS booki_internal;
+
+REVOKE ALL ON SCHEMA booki_internal FROM PUBLIC, anon, authenticated;
+GRANT USAGE ON SCHEMA booki_internal TO postgres, service_role;
+
+CREATE TABLE IF NOT EXISTS booki_internal._migration_068_snapshot (
     funcoid       OID      PRIMARY KEY,
     funcname      TEXT     NOT NULL,
     argtypes      TEXT     NOT NULL,
@@ -109,7 +124,30 @@ CREATE TABLE IF NOT EXISTS _migration_068_snapshot (
     proconfig     TEXT[]
 );
 
-INSERT INTO _migration_068_snapshot (funcoid, funcname, argtypes, proacl, proconfig)
+-- A draft of this migration created the table in public. Move those rows
+-- once, then drop the exposed copy. Prod has not applied 068, so this is
+-- a no-op there.
+DO $move$
+BEGIN
+    IF to_regclass('public._migration_068_snapshot') IS NOT NULL THEN
+        INSERT INTO booki_internal._migration_068_snapshot
+            (funcoid, funcname, argtypes, proacl, proconfig)
+        SELECT funcoid, funcname, argtypes, proacl, proconfig
+          FROM public._migration_068_snapshot
+        ON CONFLICT (funcoid) DO NOTHING;
+        DROP TABLE public._migration_068_snapshot;
+    END IF;
+END
+$move$;
+
+ALTER TABLE booki_internal._migration_068_snapshot ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON TABLE booki_internal._migration_068_snapshot
+    FROM PUBLIC, anon, authenticated;
+GRANT ALL ON TABLE booki_internal._migration_068_snapshot
+    TO postgres, service_role;
+
+INSERT INTO booki_internal._migration_068_snapshot (funcoid, funcname, argtypes, proacl, proconfig)
 SELECT
     p.oid,
     p.proname,
