@@ -474,8 +474,5 @@ run_psql -d postgres -v ON_ERROR_STOP=0 -c "
 
 echo
 echo "Dropped ${DB}."
-
-pass_count=$(grep -c '^ok ' <(grep '^ok ' /dev/stdin <<< "$(grep '^ok \|^FAIL ' /dev/stdout 2>/dev/null || true)") 2>/dev/null || true)
-
 echo
 echo "ALL CHECKS PASSED"
