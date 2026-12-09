@@ -1,16 +1,22 @@
 -- ============================================================================
--- 068_rollback.sql — Exact restore of pre-migration 068 state.
+-- 068_rollback.sql — Restore the ACLs 068 snapshotted, and nothing broader.
 --
--- Reads the _migration_068_snapshot table that 068 created before making any
--- changes, and restores each function's proacl and proconfig exactly (S4).
--- Then removes the guard from function bodies, reverses the global ADP
--- change, and drops the helper objects.
+-- On prod the snapshot is the Dec 4 stopgap: 21 internal functions locked to
+-- service_role, 6 client functions (get_invite and the other STAY names)
+-- still open to anon and authenticated. This script puts those ACLs back.
+-- It does not grant PUBLIC. The previous matcher treated every
+-- `postgres=X/postgres` entry as PUBLIC, which would have reopened
+-- delete_bookie_data and the settlement RPCs.
 --
--- Run this ONLY to undo migration 068. After it, the anon key can call the
--- settlement RPCs again (which is insecure).
+-- It also does not grant default privileges back to anon or authenticated.
+-- 068's revoke on future functions stays in place. A new function created
+-- after this rollback is closed until a migration grants it on purpose.
 --
--- Run in one transaction: psql --single-transaction or paste the whole file
--- into the SQL editor.
+-- search_path (and any other proconfig) is restored from the snapshot.
+-- A null proconfig is RESET ALL, which is what the function had before 068
+-- set search_path.
+--
+-- Run this ONLY to undo migration 068. Run it in one transaction.
 -- ============================================================================
 
 -- ---------------------------------------------------------------------------
@@ -62,10 +68,13 @@ $rb$;
 -- ---------------------------------------------------------------------------
 DO $rb$
 DECLARE
-    v_row  booki_internal._migration_068_snapshot%ROWTYPE;
-    v_sig  text;
-    v_acl  text;
-    v_role text;
+    v_row     booki_internal._migration_068_snapshot%ROWTYPE;
+    v_sig     text;
+    v_body    text;
+    v_entry   text;
+    v_grantee text;
+    v_privs   text;
+    v_cfg     text;
 BEGIN
     IF to_regclass('booki_internal._migration_068_snapshot') IS NULL THEN
         RAISE EXCEPTION '068 rollback: snapshot table booki_internal._migration_068_snapshot not found';
@@ -74,46 +83,62 @@ BEGIN
     FOR v_row IN SELECT * FROM booki_internal._migration_068_snapshot LOOP
         v_sig := format('public.%I(%s)', v_row.funcname, v_row.argtypes);
 
-        -- Revoke all current grants.
-        EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated, service_role', v_sig);
+        -- Drop whatever 068 granted, then put the snapshot's named grants
+        -- back. PUBLIC is never re-granted: an empty grantee (`=X/...`) is
+        -- the PUBLIC entry, and `postgres=X/postgres` must not be read as one.
+        EXECUTE format(
+            'REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated, service_role',
+            v_sig
+        );
 
-        -- Restore from snapshot: NULL proacl means only owner has access;
-        -- non-null means parse and re-grant each ACL entry.
-        IF v_row.proacl IS NULL THEN
-            -- Only owner; nothing to grant back.
-            NULL;
-        ELSE
-            -- Re-grant: snapshot stores proacl as an aclitem[] text.
-            -- Grant back to service_role if it was in the original.
-            IF v_row.proacl LIKE '%service_role=X%' THEN
-                EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO service_role', v_sig);
-            END IF;
-            IF v_row.proacl LIKE '%anon=X%' THEN
-                EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO anon', v_sig);
-            END IF;
-            IF v_row.proacl LIKE '%authenticated=X%' THEN
-                EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO authenticated', v_sig);
-            END IF;
-            IF v_row.proacl LIKE '={X%' OR v_row.proacl LIKE '%=X/%' THEN
-                -- PUBLIC was executable
-                EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO PUBLIC', v_sig);
-            END IF;
+        v_body := btrim(COALESCE(v_row.proacl, ''), '{}');
+        IF v_body <> '' THEN
+            FOREACH v_entry IN ARRAY string_to_array(v_body, ',') LOOP
+                v_grantee := split_part(v_entry, '=', 1);
+                v_privs := split_part(split_part(v_entry, '=', 2), '/', 1);
+                IF position('X' IN v_privs) = 0 THEN
+                    CONTINUE;
+                END IF;
+                IF v_grantee = '' THEN
+                    RAISE NOTICE
+                        '068 rollback: leaving PUBLIC without EXECUTE on %',
+                        v_sig;
+                    CONTINUE;
+                END IF;
+                EXECUTE format(
+                    'GRANT EXECUTE ON FUNCTION %s TO %I',
+                    v_sig, v_grantee
+                );
+            END LOOP;
         END IF;
 
-        -- Restore proconfig (search_path etc.).
-        IF v_row.proconfig IS NULL THEN
-            EXECUTE format('ALTER FUNCTION %s RESET ALL', v_sig);
+        -- proconfig is text[] of name=value. search_path's value contains a
+        -- comma (`public, pg_temp`); it is one element, not two.
+        EXECUTE format('ALTER FUNCTION %s RESET ALL', v_sig);
+        IF v_row.proconfig IS NOT NULL THEN
+            FOREACH v_cfg IN ARRAY v_row.proconfig LOOP
+                IF position('=' IN v_cfg) = 0 THEN
+                    RAISE EXCEPTION
+                        '068 rollback: proconfig % on % has no value',
+                        v_cfg, v_sig;
+                END IF;
+                EXECUTE format('ALTER FUNCTION %s SET %s', v_sig, v_cfg);
+            END LOOP;
         END IF;
-        -- Individual config vars could be restored here if needed.
     END LOOP;
 END
 $rb$;
 
 -- ---------------------------------------------------------------------------
--- Step 3: Reverse the global ALTER DEFAULT PRIVILEGES.
+-- Step 3: Leave the default-privilege revoke in place.
+--
+-- The previous rollback ran
+--   ALTER DEFAULT PRIVILEGES FOR ROLE postgres
+--       GRANT EXECUTE ON FUNCTIONS TO PUBLIC, anon, authenticated;
+-- which this database never had at the global level. That reopened every
+-- function created afterwards. 068's revoke stays. Client RPCs still get
+-- an explicit GRANT in their own migration.
 -- ---------------------------------------------------------------------------
-ALTER DEFAULT PRIVILEGES FOR ROLE postgres
-    GRANT EXECUTE ON FUNCTIONS TO PUBLIC, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Step 4: Drop helper objects.

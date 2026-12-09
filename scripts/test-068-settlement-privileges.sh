@@ -301,13 +301,152 @@ fi
 echo "ok no ledger or bet rows written ($ledger_after ledger, $bets_after bets)"
 
 echo
-echo "===== rollback, then hole is back, then 068 again ====="
+echo "===== rollback of the open snapshot restores named grants, not PUBLIC ====="
 run_psql -d "$DB" --single-transaction -f "$SQL_DIR/068_rollback.sql"
-expect_ok "anon can call settle_bet_tx after rollback" "Bet not found" \
+expect_ok "anon can call settle_bet_tx after rollback of an open snapshot" "Bet not found" \
     "$(as_role anon anon "SELECT settle_bet_tx(${NIL}, NULL, '068-probe', 'manual');")"
+expect_ok "rollback did not grant PUBLIC execute on settle_bet_tx" "^f$" "
+    SELECT COALESCE((
+        SELECT proacl::text ~ '(^\\{|\\,)=X'
+          FROM pg_proc p
+          JOIN pg_namespace n ON n.oid = p.pronamespace
+         WHERE n.nspname = 'public' AND p.proname = 'settle_bet_tx'
+    ), false);
+"
 expect_ok "new function after rollback is executable by anon" "^t$" "
     CREATE FUNCTION public._068_after_rollback() RETURNS integer LANGUAGE sql AS 'SELECT 1';
     SELECT has_function_privilege('anon', 'public._068_after_rollback()', 'EXECUTE');
+"
+
+# The open snapshot above is not prod. Prod's snapshot is the Dec 4 stopgap:
+# the 21 internal functions are service_role only, and the 6 STAY functions
+# stay open. Re-snapshot that shape and prove the rollback leaves it intact.
+echo
+echo "===== rollback leaves the Dec 4 stopgap ACLs intact ====="
+run_psql -d "$DB" -v ON_ERROR_STOP=1 <<'SQL'
+DELETE FROM booki_internal._migration_068_snapshot;
+
+DO $stubs$
+DECLARE
+    v_fn text;
+    v_locked text[] := ARRAY[
+        'settle_bet_tx', 'settle_parlay_tx', 'override_grade_tx',
+        'reverse_settlement_tx', 'mark_ticket_settled',
+        'settlement_ticket_lock', 'active_settlement_count',
+        'reject_duplicate_active_settlement', 'delete_bookie_data',
+        'call_auto_refresh_games', 'call_grade_player_props',
+        'call_refresh_live_scores', 'call_send_followup_email',
+        'call_sync_games', 'call_sync_player_props',
+        'call_sync_player_props_mlb', 'get_dormant_organizers',
+        'get_player_balance', 'validate_ledger_chain',
+        'superseded_market_ids', 'enforce_player_self_update_columns'
+    ];
+    v_stay text[] := ARRAY[
+        'get_event_player_props', 'get_invite', 'get_player_bookie_id',
+        'get_player_id', 'get_user_bookie_id', 'is_bookie'
+    ];
+    v_oid oid;
+    v_sig text;
+BEGIN
+    FOREACH v_fn IN ARRAY v_locked || v_stay LOOP
+        IF NOT EXISTS (
+            SELECT 1 FROM pg_proc p
+            JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = 'public' AND p.proname = v_fn
+        ) THEN
+            EXECUTE format(
+                'CREATE FUNCTION public.%I() RETURNS integer LANGUAGE sql AS ''SELECT 1''',
+                v_fn
+            );
+        END IF;
+    END LOOP;
+
+    FOREACH v_fn IN ARRAY v_locked LOOP
+        FOR v_oid IN
+            SELECT p.oid FROM pg_proc p
+            JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = 'public' AND p.proname = v_fn
+        LOOP
+            v_sig := v_oid::regprocedure::text;
+            EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, anon, authenticated', v_sig);
+            EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO service_role', v_sig);
+        END LOOP;
+    END LOOP;
+
+    FOREACH v_fn IN ARRAY v_stay LOOP
+        FOR v_oid IN
+            SELECT p.oid FROM pg_proc p
+            JOIN pg_namespace n ON n.oid = p.pronamespace
+            WHERE n.nspname = 'public' AND p.proname = v_fn
+        LOOP
+            v_sig := v_oid::regprocedure::text;
+            -- Stopgap leaves these callable by name, not via PUBLIC.
+            EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', v_sig);
+            EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO anon, authenticated, service_role', v_sig);
+        END LOOP;
+    END LOOP;
+END
+$stubs$;
+
+-- A search_path 068 will overwrite and the rollback must put back.
+ALTER FUNCTION public.settle_bet_tx(uuid, uuid, text, text)
+    SET search_path = pg_catalog, public;
+SQL
+
+run_psql -d "$DB" --single-transaction -f "$MIGRATION"
+run_psql -d "$DB" --single-transaction -f "$SQL_DIR/068_rollback.sql"
+
+expect_fail "stopgap rollback: anon still denied settle_bet_tx" \
+    "permission denied for function settle_bet_tx" \
+    "$(as_role anon anon "SELECT settle_bet_tx(${NIL}, NULL, '068-probe', 'manual');")"
+expect_ok "stopgap rollback: service_role still runs settle_bet_tx" "Bet not found" \
+    "$(as_role service_role service_role "SELECT settle_bet_tx(${NIL}, NULL, '068-probe', 'manual');")"
+expect_ok "stopgap rollback: get_invite stays open to anon" "^t$" "
+    SELECT has_function_privilege('anon', 'public.get_invite(text)', 'EXECUTE');
+"
+expect_ok "stopgap rollback: get_user_bookie_id stays open to authenticated" "^t$" "
+    SELECT has_function_privilege('authenticated', 'public.get_user_bookie_id()', 'EXECUTE');
+"
+expect_ok "stopgap rollback: no locked function is executable by anon" "^0$" "
+    SELECT count(*)
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public'
+       AND p.proname IN (
+           'settle_bet_tx', 'settle_parlay_tx', 'override_grade_tx',
+           'reverse_settlement_tx', 'mark_ticket_settled',
+           'settlement_ticket_lock', 'active_settlement_count',
+           'reject_duplicate_active_settlement', 'delete_bookie_data',
+           'call_auto_refresh_games', 'call_grade_player_props',
+           'call_refresh_live_scores', 'call_send_followup_email',
+           'call_sync_games', 'call_sync_player_props',
+           'call_sync_player_props_mlb', 'get_dormant_organizers',
+           'get_player_balance', 'validate_ledger_chain',
+           'superseded_market_ids', 'enforce_player_self_update_columns'
+       )
+       AND (
+           has_function_privilege('anon', p.oid, 'EXECUTE')
+           OR has_function_privilege('authenticated', p.oid, 'EXECUTE')
+           OR proacl::text ~ '(^\\{|\\,)=X'
+       );
+"
+expect_ok "stopgap rollback: all six STAY functions stay open to authenticated" "^6$" "
+    SELECT count(DISTINCT p.proname)
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public'
+       AND p.proname IN (
+           'get_event_player_props', 'get_invite', 'get_player_bookie_id',
+           'get_player_id', 'get_user_bookie_id', 'is_bookie'
+       )
+       AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
+       AND NOT (proacl::text ~ '(^\\{|\\,)=X');
+"
+expect_ok "stopgap rollback: settle_bet_tx search_path is the pre-068 value" "pg_catalog, public" "
+    SELECT proconfig::text
+      FROM pg_proc p
+      JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND p.proname = 'settle_bet_tx';
 "
 
 run_psql -d "$DB" -f "$MIGRATION"
