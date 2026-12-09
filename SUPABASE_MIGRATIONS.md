@@ -27,7 +27,8 @@ service_role on the 21 internal functions. 068 is idempotent after it.
 Apply each file by pasting it into the Supabase SQL editor one at a time, in this exact order. Run the verify query before moving on. **Do not use `supabase db push` or `supabase migration up`** — `schema_migrations` is empty on prod and either command would attempt to re-run every prior migration.
 
 **Step 1:** Apply `supabase/migrations/065_submit_idempotency.sql`.
-Verify: `SELECT count(*) FROM bet_submissions;`
+065 does not create a `bet_submissions` table. It adds columns on `idempotency_keys` and creates `claim_bet_submission` / `peek_bet_submission`.
+Verify: `SELECT proname FROM pg_proc WHERE proname IN ('claim_bet_submission','peek_bet_submission');` — 2 rows. Then `SELECT player_id FROM idempotency_keys LIMIT 1;` — must not error.
 
 **Step 2:** Apply `supabase/migrations/066_market_bookmaker.sql`.
 Verify: `SELECT bookmaker FROM markets LIMIT 1;`
@@ -69,26 +70,40 @@ supabase functions deploy auto_refresh_games --no-verify-jwt --project-ref vstfa
 **New function rule**: after 068 is applied, every new function in `public`
 that is a client RPC or RLS helper needs an explicit
 `GRANT EXECUTE ON FUNCTION <name>(<args>) TO anon, authenticated;`.
-The global `ALTER DEFAULT PRIVILEGES` from 068 strips those grants from
-new functions. Forgetting fails closed: PostgREST returns 401.
+068 revokes default EXECUTE both globally and `IN SCHEMA public`. The
+global form alone does not stick: prod's schema-level default adds anon
+and authenticated back. Forgetting the explicit grant fails closed:
+PostgREST returns 401.
 
 ### 068 — function-execute lockdown (from this PR, commit 1)
 
 Revokes EXECUTE from PUBLIC, anon, and authenticated for all 21 internal
 functions and re-asserts service_role grants. Injects
-`assert_settlement_service_role()` into the 6 write-path RPCs as a
-defense-in-depth guard. Sets `search_path = public, pg_temp` on every
-guarded function. Uses `ALTER DEFAULT PRIVILEGES FOR ROLE postgres REVOKE
-EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated` (global form; no
-IN SCHEMA; no supabase_admin). The 6 client-callable STAY functions are
-untouched by the revoke.
+`assert_settlement_service_role()` into six functions: `settle_bet_tx`,
+`settle_parlay_tx`, `override_grade_tx`, `reverse_settlement_tx`,
+`mark_ticket_settled`, and `delete_bookie_data`. Outright settlement uses
+067's `assert_futures_settler`, not this guard. Sets
+`search_path = public, pg_temp` on the locked functions. Revokes default
+EXECUTE globally and `IN SCHEMA public` (the global form alone leaves
+prod's schema-level default in place). Does not alter `supabase_admin`
+default privileges. The 6 client-callable STAY functions are untouched
+by the revoke.
+
+The ACL snapshot is `booki_internal._migration_068_snapshot` (not public),
+with RLS on and no privileges for anon or authenticated.
 
 Apply after 067. Safe to apply on a database that already has the Dec 4
 stopgap applied — the migration is idempotent.
 
-Rollback: `scripts/sql/068_rollback.sql` reads the pre-migration snapshot
-from `_migration_068_snapshot` and restores each function's ACL exactly.
-Verify: `scripts/sql/068_verify.sql` raises on any regression.
+Rollback: `scripts/sql/068_rollback.sql` restores the snapshotted ACLs.
+On prod that snapshot is the Dec 4 stopgap (21 locked, 6 STAY open), not
+the pre-stopgap state, and it does not grant PUBLIC. `search_path` is
+restored from the snapshot. Verify with `scripts/sql/068_verify.sql`
+(it raises on any regression). Do not probe the guard with
+`SET ROLE anon; SELECT assert_settlement_service_role();` and expect
+`P0001`: anon has no EXECUTE, so Postgres raises `42501 permission denied
+for function` before the body runs. In the SQL editor, `session_user` is
+postgres, and the guard returns without error for postgres.
 
 ### 067 — outright/futures settlement (from this PR, commit 2)
 
