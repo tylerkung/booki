@@ -49,8 +49,11 @@ fi
 if grep -Eq 'supabase_admin' "$MIGRATION"; then
     echo "068 must not reference supabase_admin (B1)" >&2; exit 1
 fi
-if grep -Eq 'IN SCHEMA public REVOKE EXECUTE' "$MIGRATION"; then
-    echo "068 must use the global ADP form, not IN SCHEMA (S1)" >&2; exit 1
+if ! grep -Eq 'ALTER DEFAULT PRIVILEGES FOR ROLE postgres$' "$MIGRATION"; then
+    echo "068 must keep the global ALTER DEFAULT PRIVILEGES revoke" >&2; exit 1
+fi
+if ! grep -Eq 'IN SCHEMA public$' "$MIGRATION"; then
+    echo "068 must also revoke schema-level default EXECUTE in public (S1)" >&2; exit 1
 fi
 echo "ok static checks"
 
@@ -313,9 +316,12 @@ expect_ok "rollback did not grant PUBLIC execute on settle_bet_tx" "^f$" "
          WHERE n.nspname = 'public' AND p.proname = 'settle_bet_tx'
     ), false);
 "
-expect_ok "new function after rollback is executable by anon" "^t$" "
+expect_ok "new function after rollback stays closed to anon" "^f$" "
     CREATE FUNCTION public._068_after_rollback() RETURNS integer LANGUAGE sql AS 'SELECT 1';
     SELECT has_function_privilege('anon', 'public._068_after_rollback()', 'EXECUTE');
+"
+expect_ok "new function after rollback stays closed to PUBLIC" "^f$" "
+    SELECT has_function_privilege('public', 'public._068_after_rollback()', 'EXECUTE');
 "
 
 # The open snapshot above is not prod. Prod's snapshot is the Dec 4 stopgap:

@@ -14,10 +14,12 @@
 -- What this file does
 -- -------------------
 -- 1. ALTER DEFAULT PRIVILEGES FOR ROLE postgres REVOKE EXECUTE ON FUNCTIONS
---    FROM PUBLIC, anon, authenticated — GLOBAL (not IN SCHEMA). This sticks
---    as a non-superuser postgres: new functions in any schema get only
---    service_role by default. supabase_admin is not touched (postgres is not
---    a member; changing its default privileges would fail on prod).
+--    FROM PUBLIC, anon, authenticated — both the global form and
+--    IN SCHEMA public. The global form alone does not stick on prod: a
+--    schema-level default (postgres / public / functions = anon,
+--    authenticated, service_role) is added on top, so a new public function
+--    was still executable by anon. supabase_admin is not touched (postgres
+--    is not a member; changing its default privileges would fail on prod).
 --
 -- 2. Every new function in public created after 068 is applied needs an
 --    explicit GRANT EXECUTE if it is a client RPC or RLS helper. Forgetting
@@ -177,12 +179,17 @@ ON CONFLICT (funcoid) DO NOTHING;
 -- Global default privileges: strip PUBLIC, anon, authenticated from every
 -- future function created by postgres in any schema.
 --
--- This uses the GLOBAL form (no IN SCHEMA clause), which works as a
--- non-superuser postgres. The IN SCHEMA form also works but is narrower.
--- supabase_admin is NOT listed here: postgres is not a member of that role
--- and would get ERROR: permission denied to change default privileges.
+-- Both forms. The global revoke covers schemas that have no default of
+-- their own. Prod also has a schema-level default on public that grants
+-- anon and authenticated, and that one is applied in addition to the
+-- global default — so the global revoke alone leaves new public functions
+-- executable by anon. supabase_admin is NOT listed here: postgres is not a
+-- member of that role and would get permission denied.
 -- ---------------------------------------------------------------------------
 ALTER DEFAULT PRIVILEGES FOR ROLE postgres
+    REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
+
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
     REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, anon, authenticated;
 
 -- ---------------------------------------------------------------------------
