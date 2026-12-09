@@ -10,6 +10,10 @@ import {
   type SharedMainLineRow,
 } from '../_shared/main_line.ts';
 import {
+  ABSENT_RESTORE_TYPES,
+  absentEventAction,
+} from '../_shared/absent_events.ts';
+import {
   bettableSharedIds,
   pairAlternateSpreadOutcomes,
   pairTeamOutcomes,
@@ -58,6 +62,13 @@ const FUTURES_TO_SYNC = [
  * Maps API sport keys to app-friendly sport and league names.
  * This is the same mapping as OddsAPIMapper.swift in the iOS app.
  */
+function sportKeyForStoredEvent(sport: string, league: string | null): string | null {
+  for (const [key, mapped] of Object.entries(SPORT_KEY_MAPPING)) {
+    if (mapped.sport === sport && mapped.league === league) return key;
+  }
+  return null;
+}
+
 const SPORT_KEY_MAPPING: Record<string, { sport: string; league: string }> = {
   'americanfootball_nfl': { sport: 'Football', league: 'NFL' },
   'americanfootball_ncaaf': { sport: 'Football', league: 'NCAAF' },
@@ -1545,52 +1556,78 @@ Deno.serve(async (req) => {
     // Absent-event housekeeping: retire markets on games the API no longer
     // prices after 2+ runs (~8 hours).
     // ========================================
-    // Events missing from the feed for one run might just be a blip. After
-    // two run cycles the game is likely not being offered any more and we
-    // should stop showing a stale line.
-    const NO_ODDS_RETIRE_MS = 8 * 60 * 60 * 1000;
+    // A sport that 429'd or timed out is not in successfulSports, so its
+    // events are skipped. An empty-but-successful payload is a real absence.
+    // Player props are not retired: they have their own feed.
     const fetchedExternalIds = new Set(allFetchedEvents.map((e) => e.id));
+    const successfulSports = new Set(
+      sportResults.filter((result) => !result.error).map((result) => result.sportKey),
+    );
     const nowIso = new Date().toISOString();
+    const nowMs = Date.now();
+    const returnedEventIds: string[] = [];
 
     for (const [extId, row] of existingEventsMap) {
-      // Only check upcoming non-outright events (outrights go off-season, not off-board).
-      if (
-        row.status === 'final' || row.status === 'canceled' ||
-        row.away_team === 'Outright' ||
-        new Date(row.start_time).getTime() < Date.now()
-      ) continue;
+      const action = absentEventAction({
+        sportKey: sportKeyForStoredEvent(row.sport, row.league),
+        successfulSports,
+        externalId: extId,
+        fetchedExternalIds,
+        status: row.status,
+        awayTeam: row.away_team,
+        startTimeMs: new Date(row.start_time).getTime(),
+        nowMs,
+        noOddsSince: row.no_odds_since,
+      });
+      if (action === 'skip') continue;
 
-      if (fetchedExternalIds.has(extId)) {
-        // Event is back in the feed. Clear the absent marker if set.
+      if (action === 'present') {
+        // Back in a successful feed. Clear the marker and, below, turn the
+        // alternate lines back on. Main lines are rewritten bettable by
+        // planSharedMainLine in this same run.
+        returnedEventIds.push(row.id);
         if (row.no_odds_since !== null) {
           await client.from('events').update({ no_odds_since: null }).eq('id', row.id);
         }
         continue;
       }
 
-      // Event is absent from this run's feed.
-      if (row.no_odds_since === null) {
-        // First absence — record the timestamp.
+      if (action === 'mark') {
         await client.from('events').update({ no_odds_since: nowIso }).eq('id', row.id);
         console.log(`[no-odds] First absence for event ${row.id} (${row.name})`);
+        continue;
+      }
+
+      // Persistent absence. Do not delete the row — a pick's market_id
+      // points here. Player props stay as they are.
+      const { error: retireErr } = await client
+        .from('markets')
+        .update({ bettable: false })
+        .eq('event_id', row.id)
+        .neq('type', 'player_prop')
+        .neq('bettable', false);
+      if (retireErr) {
+        console.error(`[no-odds] Failed to retire markets for ${row.id}:`, retireErr);
       } else {
-        // Persistent absence.
-        const absentMs = Date.now() - new Date(row.no_odds_since).getTime();
-        if (absentMs >= NO_ODDS_RETIRE_MS) {
-          // Retire markets. Setting bettable=false does not delete the row —
-          // existing picks still reference the market_id. New picks cannot be
-          // placed on a bettable=false market.
-          const { error: retireErr } = await client
-            .from('markets')
-            .update({ bettable: false })
-            .eq('event_id', row.id)
-            .neq('bettable', false); // skip already-retired rows
-          if (retireErr) {
-            console.error(`[no-odds] Failed to retire markets for ${row.id}:`, retireErr);
-          } else {
-            console.log(`[no-odds] Retired markets for event ${row.id} (absent ${Math.round(absentMs / 3600000)}h)`);
-          }
-        }
+        const absentMs = nowMs - new Date(row.no_odds_since ?? nowIso).getTime();
+        console.log(`[no-odds] Retired markets for event ${row.id} (absent ${Math.round(absentMs / 3600000)}h)`);
+      }
+    }
+
+    // Alternate spreads, alternate totals, team totals and odd/even do not
+    // get bettable:true from the market upsert. Without this they stay off
+    // the board after the event returns.
+    for (let i = 0; i < returnedEventIds.length; i += 200) {
+      const chunk = returnedEventIds.slice(i, i + 200);
+      const { error: restoreErr } = await client
+        .from('markets')
+        .update({ bettable: true })
+        .in('event_id', chunk)
+        .in('type', [...ABSENT_RESTORE_TYPES])
+        .eq('bettable', false);
+      if (restoreErr) {
+        console.error('[no-odds] Failed to restore returned markets:', restoreErr);
+        stats.errors.push(`Restore returned markets: ${restoreErr.message}`);
       }
     }
 
