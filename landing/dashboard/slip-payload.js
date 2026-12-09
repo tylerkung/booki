@@ -238,6 +238,24 @@
     return { kept: kept, reasons: reasons };
   }
 
+  // A singles submit only posts picks that have a stake. The ones left blank
+  // stay on the slip with a reason instead of vanishing when the rest succeed.
+  function unstakedLeftOnSlip(selections, stakes) {
+    var kept = [];
+    var i;
+    for (i = 0; i < selections.length; i++) {
+      if ((Number(stakes[i]) || 0) > 0) continue;
+      kept.push(selections[i]);
+    }
+    var reasons = {};
+    for (i = 0; i < kept.length; i++) reasons[i] = 'Enter a stake for this pick.';
+    return {
+      selections: kept,
+      reasons: reasons,
+      placed: selections.length - kept.length,
+    };
+  }
+
   root.BookiSlip = {
     singleBetPayload: singleBetPayload,
     parlayLegPayload: parlayLegPayload,
@@ -246,5 +264,6 @@
     releaseSlipKey: releaseSlipKey,
     slipAfterPartialPlace: slipAfterPartialPlace,
     reasonsAfterPartialPlace: reasonsAfterPartialPlace,
+    unstakedLeftOnSlip: unstakedLeftOnSlip,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

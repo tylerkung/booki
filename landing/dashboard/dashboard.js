@@ -3562,6 +3562,29 @@ function dashboardApp() {
                     }
                 }
 
+                // A blank stake was not sent. Keep that pick, with a reason,
+                // instead of wiping it when the staked picks succeed.
+                if (this.betSlipMode === 'singles') {
+                    const left = BookiSlip.unstakedLeftOnSlip(this.betSlipSelections, this.betSlipStakes);
+                    if (left.selections.length > 0) {
+                        this.betSlipLastSelections = JSON.parse(JSON.stringify(this.betSlipSelections));
+                        this.betSlipLastMode = this.betSlipMode;
+                        this.betSlipSelections = left.selections;
+                        this.betSlipStakes = {};
+                        this.betSlipMultiStake = '';
+                        this.betSlipFailedReasons = left.reasons;
+                        this.toast(
+                            left.placed + (left.placed === 1 ? ' pick placed. ' : ' picks placed. ') +
+                            'Enter a stake for the picks still here.',
+                            'success',
+                        );
+                        this.loadPlayerHome();
+                        releaseKey = true;
+                        this.isSubmittingBets = false;
+                        return;
+                    }
+                }
+
                 // Save selections for re-use, then clear slip
                 this.betSlipLastSelections = JSON.parse(JSON.stringify(this.betSlipSelections));
                 this.betSlipLastMode = this.betSlipMode;

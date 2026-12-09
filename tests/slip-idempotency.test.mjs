@@ -186,7 +186,21 @@ assert.ok(
 );
 assert.match(fn, /claimSlipKey/);
 assert.match(fn, /releaseSlipKey/);
+const blankStake = fresh.unstakedLeftOnSlip(
+  [
+    { market_id: 'staked' },
+    { market_id: 'blank' },
+    { market_id: 'also-staked' },
+  ],
+  { 0: '5', 1: '', 2: '1' },
+);
+assert.equal(blankStake.placed, 2);
+assert.equal(blankStake.selections.length, 1);
+assert.equal(blankStake.selections[0].market_id, 'blank');
+assert.equal(blankStake.reasons[0], 'Enter a stake for this pick.');
+
 assert.match(fn, /reasonsAfterPartialPlace/);
+assert.match(fn, /unstakedLeftOnSlip/);
 assert.match(fn, /parlayFailureReasons/);
 assert.doesNotMatch(fn, /response\.results/);
 assert.doesNotMatch(fn, /crypto\.randomUUID/);
