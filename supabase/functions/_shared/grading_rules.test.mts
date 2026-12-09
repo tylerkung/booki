@@ -86,6 +86,54 @@ test('a zero row is a played game, not a did-not-play', () => {
   assert.equal(out.result, 'loss');
 });
 
+test('spread grading uses the line, not a number in the team name', () => {
+  const hawks = { homeScore: 107, awayScore: 98, homeTeam: 'Atlanta Hawks', awayTeam: 'Philadelphia 76ers' };
+  // PHI @ ATL, 76ers -1.5. Away favorite lost. This was graded a win.
+  const awayFavorite = gradeBet(
+    { id: '663829af', market: 'spread', side: 'Philadelphia 76ers -1.5' },
+    hawks,
+  );
+  assert.equal(awayFavorite.result, 'loss');
+
+  const homeFavorite = gradeBet(
+    { id: 'home-fav', market: 'spread', side: 'Atlanta Hawks -1.5' },
+    hawks,
+  );
+  assert.equal(homeFavorite.result, 'win');
+
+  const awayDog = gradeBet(
+    { id: 'away-dog', market: 'spread', side: 'Philadelphia 76ers +12.5' },
+    hawks,
+  );
+  assert.equal(awayDog.result, 'win');
+
+  const homeDog = gradeBet(
+    { id: 'home-dog', market: 'spread', side: 'Atlanta Hawks +3.5' },
+    { homeScore: 100, awayScore: 107, homeTeam: 'Atlanta Hawks', awayTeam: 'Philadelphia 76ers' },
+  );
+  assert.equal(homeDog.result, 'loss');
+
+  // Covered for real. The bad parser also called this a win, so the stored
+  // result happens to be right and must not be "corrected".
+  const covered = gradeBet(
+    { id: 'covered', market: 'alternate_spread', side: 'Philadelphia 76ers -10.5' },
+    { homeScore: 114, awayScore: 135, homeTeam: 'Indiana Pacers', awayTeam: 'Philadelphia 76ers' },
+  );
+  assert.equal(covered.result, 'win');
+
+  const niners = gradeBet(
+    { id: 'niners', market: 'spread', side: 'San Francisco 49ers +3.5' },
+    { homeScore: 24, awayScore: 20, homeTeam: 'Seahawks', awayTeam: 'San Francisco 49ers' },
+  );
+  assert.equal(niners.result, 'loss');
+
+  const teamTotal = gradeBet(
+    { id: 'tt', market: 'team_total', side: 'Philadelphia 76ers Over 110.5' },
+    hawks,
+  );
+  assert.equal(teamTotal.result, 'loss');
+});
+
 test('gradeBet skips props and futures instead of pushing them', () => {
   const scores = { homeScore: 24, awayScore: 17, homeTeam: 'Eagles', awayTeam: 'Cowboys' };
   const prop = gradeBet({ id: '1', market: 'player_prop', side: 'Mark Andrews Over 2.5' }, scores);

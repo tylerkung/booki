@@ -54,15 +54,14 @@ export interface GradeOutcome {
  * Returns null if no number found.
  */
 function extractNumericValue(str: string): number | null {
-  // Match optional sign followed by number (integer or decimal)
-  const match = str.match(/-?\d+\.?\d*/);
-  if (match) {
-    const value = parseFloat(match[0]);
-    if (!isNaN(value)) {
-      return value;
-    }
-  }
-  return null;
+  // The line is the last number. The first number is often the team:
+  // "Philadelphia 76ers -1.5" and "San Francisco 49ers +3.5". Reading the
+  // first one graded the 76ers -1.5 (lost 98-107) as a win, because 76 was
+  // used as the spread.
+  const matches = str.match(/-?\d+\.?\d*/g);
+  if (!matches || matches.length === 0) return null;
+  const value = parseFloat(matches[matches.length - 1]);
+  return Number.isNaN(value) ? null : value;
 }
 
 /**
