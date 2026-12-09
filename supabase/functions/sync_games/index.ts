@@ -1666,6 +1666,7 @@ Deno.serve(async (req) => {
       },
     );
 
+    let futuresFetchFailed = futuresFetched.some((row) => row.error);
     for (const { futuresKey, events: futuresEvents, error: fetchError } of futuresFetched) {
       if (fetchError) {
         stats.errors.push(`futures ${futuresKey}: ${fetchError}`);
@@ -1774,6 +1775,7 @@ Deno.serve(async (req) => {
         const errorMessage = error instanceof Error ? error.message : 'Unknown error';
         console.error(`Error fetching futures ${futuresKey}: ${errorMessage}`);
         stats.errors.push(`futures_${futuresKey}: ${errorMessage}`);
+        futuresFetchFailed = true;
       }
     }
 
@@ -1781,8 +1783,13 @@ Deno.serve(async (req) => {
     (stats as any).futures_events_inserted = futuresEventsInserted;
     (stats as any).futures_markets_inserted = futuresMarketsInserted;
 
-    // Store the daily futures key so later runs today skip the fetch.
-    await storeIdempotency(client, futuresTodayKey, 'sync_futures', 'system', JSON.stringify({ futures_events_inserted: futuresEventsInserted }));
+    // A failed fetch must not burn the daily key. The next run would skip
+    // futures until tomorrow and leave the board on yesterday's prices.
+    if (futuresFetchFailed) {
+      console.log('Futures fetch failed; not storing the daily key so the next run retries.');
+    } else {
+      await storeIdempotency(client, futuresTodayKey, 'sync_futures', 'system', JSON.stringify({ futures_events_inserted: futuresEventsInserted }));
+    }
 
     } // End of !futuresAlreadySynced block
 
