@@ -11,8 +11,8 @@ import {
 } from '../_shared/main_line.ts';
 import {
   bettableSharedIds,
+  pairAlternateSpreadOutcomes,
   pairTeamOutcomes,
-  sameTeam,
   selectMoneyline,
 } from '../_shared/h2h.ts';
 
@@ -610,19 +610,14 @@ export function extractMarketsFromOddsEvent(
         break;
       }
       case 'alternate_spreads': {
-        // Alternate spreads: group outcomes by |point| into home/away pairs
-        const byPoint = new Map<number, { home?: OddsOutcome; away?: OddsOutcome }>();
-        for (const outcome of market.outcomes) {
-          if (outcome.point === undefined) continue;
-          const key = Math.abs(outcome.point);
-          const pair = byPoint.get(key) || {};
-          if (sameTeam(outcome.name, oddsEvent.home_team)) {
-            pair.home = outcome;
-          } else if (sameTeam(outcome.name, oddsEvent.away_team)) {
-            pair.away = outcome;
-          }
-          byPoint.set(key, pair);
-        }
+        // sameSchool, not sameTeam. sameTeam("Houston", "Houston Christian")
+        // is true, so the Christian outcome was tagged home and the real
+        // Houston outcome was dropped. Each outcome is paired on its own.
+        const byPoint = pairAlternateSpreadOutcomes(
+          market.outcomes,
+          oddsEvent.home_team,
+          oddsEvent.away_team,
+        );
         for (const [_, pair] of byPoint) {
           if (pair.home && pair.away) {
             const awaySpread = formatSpread(pair.away.point ?? 0);

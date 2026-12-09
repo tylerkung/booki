@@ -71,11 +71,37 @@ function isStaleBoardErrorMessage(raw) {
         msg === 'Market has no price';
 }
 
+// A retired or off-board line. Prod says "This market is not available to
+// bet"; the new submits say market_not_bettable or off_the_board.
+function isOffBoardSlipError(raw) {
+    var msg = String(raw || '');
+    return msg === 'off_the_board' ||
+        msg === 'market_not_bettable' ||
+        msg === 'This market is not available to bet';
+}
+
+// submittedSlipIndexes[failed.index] is the slip index of that posted pick.
+// Only off-board failures are marked. A moved line is a confirmation, not this.
+function slipLegsToMarkOffBoard(submittedSlipIndexes, failed) {
+    var out = [];
+    var rows = failed || [];
+    for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        if (!row || !isOffBoardSlipError(row.error)) continue;
+        if (typeof row.index !== 'number') continue;
+        var slipIndex = submittedSlipIndexes[row.index];
+        if (slipIndex != null) out.push(slipIndex);
+    }
+    return out;
+}
+
 function submitFailureDisposition(raw) {
     var msg = String(raw || '');
+    var offBoard = isOffBoardSlipError(msg);
     return {
         clearSlip: false,
-        refreshBoard: isStaleBoardErrorMessage(msg) || msg === 'off_the_board',
+        refreshBoard: isStaleBoardErrorMessage(msg) || offBoard,
+        markOffBoard: offBoard,
     };
 }
 
@@ -122,6 +148,8 @@ if (typeof module !== 'undefined' && module.exports) {
         preferBoardMarket: preferBoardMarket,
         featuredMainList: featuredMainList,
         isStaleBoardErrorMessage: isStaleBoardErrorMessage,
+        isOffBoardSlipError: isOffBoardSlipError,
+        slipLegsToMarkOffBoard: slipLegsToMarkOffBoard,
         submitFailureDisposition: submitFailureDisposition,
         OFF_BOARD_AMERICAN: OFF_BOARD_AMERICAN,
         MONEYLINE_MAX_AGE_MS: MONEYLINE_MAX_AGE_MS,

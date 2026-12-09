@@ -3585,7 +3585,8 @@ function dashboardApp() {
          */
         humanizeBetError(raw) {
             const msg = String(raw || '');
-            if (msg === 'off_the_board' || msg === 'market_not_bettable') {
+            if (msg === 'off_the_board' || msg === 'market_not_bettable' ||
+                msg === 'This market is not available to bet') {
                 return 'That line is off the board.';
             }
             if (this.isStaleBoardError(msg)) {

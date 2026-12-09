@@ -10,7 +10,9 @@ import {
   MONEYLINE_MAX_AGE_MS,
   moneylineOffBoardError,
   OFF_BOARD_AMERICAN,
+  pairAlternateSpreadOutcomes,
   selectMoneyline,
+  sameSchool,
   sameTeam,
 } from './h2h.ts';
 import { oddsRefreshSkip } from './odds_refresh.ts';
@@ -53,6 +55,28 @@ test('Nov 20 names that the exact match dropped', () => {
   for (const [eventName, bookName] of pairs) {
     assert.equal(sameTeam(eventName, bookName), true, `${eventName} vs ${bookName}`);
   }
+});
+
+test('Odds API spellings that are actually stored on events', () => {
+  const pairs = [
+    ['Miss Valley St Delta Devils', 'MVSU'],
+    ['Miss Valley St Delta Devils', 'Mississippi Valley State'],
+    ['Miss Valley St Delta Devils', 'Mississippi Valley State Delta Devils'],
+    ['Loyola (MD) Greyhounds', 'Loyola Maryland'],
+    ['Eastern Illinois Panthers', 'E. Illinois'],
+    ['Le Moyne Dolphins', 'LeMoyne'],
+    ['Ole Miss Rebels', 'Mississippi'],
+    ['Wofford Terriers', 'Wofford'],
+    ['Coastal Carolina Chanticleers', 'Coastal Carolina'],
+    ['Mississippi St Bulldogs', 'Mississippi State'],
+  ];
+  for (const [stored, bookName] of pairs) {
+    assert.equal(sameTeam(stored, bookName), true, `${stored} vs ${bookName}`);
+  }
+  assert.equal(sameTeam('Ole Miss Rebels', 'Mississippi St Bulldogs'), false);
+  assert.equal(sameTeam('Ole Miss Rebels', 'Mississippi State Bulldogs'), false);
+  assert.equal(canonicalTeamName('Łódź'), canonicalTeamName('Lodz'));
+  assert.equal(canonicalTeamName('Ørland'), canonicalTeamName('Orland'));
 });
 
 test('a different school is not a match', () => {
@@ -177,6 +201,46 @@ test('a moneyline older than 18 hours is off the board', () => {
   assert.equal(moneylineOffBoardError(row(null), 150, NOW), 'off_the_board');
 });
 
+test('alternate spreads keep overlapping school names apart', () => {
+  const games = [
+    ['Texas', 'TCU', 'Texas Longhorns', 'TCU Horned Frogs'],
+    ['Houston', 'Houston Christian', 'Houston Cougars', 'Houston Christian Huskies'],
+    ['Utah', 'Utah Valley', 'Utah Utes', 'Utah Valley Wolverines'],
+    ['South Carolina', 'SC Upstate', 'South Carolina Gamecocks', 'South Carolina Upstate Spartans'],
+  ];
+  for (const [home, away, homeName, awayName] of games) {
+    assert.equal(sameSchool(homeName, awayName), false, `${away} is not ${home}`);
+    const grouped = pairAlternateSpreadOutcomes([
+      { name: homeName, point: -3.5, price: -110 },
+      { name: awayName, point: 3.5, price: -110 },
+      { name: homeName, point: -7, price: -110 },
+      { name: awayName, point: 7, price: -110 },
+    ], home, away);
+    const three = grouped.get(3.5);
+    const seven = grouped.get(7);
+    assert.equal(three && three.home && three.home.name, homeName, `${away} @ ${home} 3.5`);
+    assert.equal(three && three.away && three.away.name, awayName, `${away} @ ${home} 3.5 away`);
+    assert.equal(seven && seven.home && seven.away && seven.home.name, homeName);
+  }
+});
+
+test('a retired moneyline refreshes the board and marks the slip leg', () => {
+  for (const msg of ['market_not_bettable', 'This market is not available to bet', 'off_the_board']) {
+    const d = board.submitFailureDisposition(msg);
+    assert.equal(d.refreshBoard, true, msg);
+    assert.equal(d.markOffBoard, true, msg);
+    assert.equal(d.clearSlip, false, msg);
+    assert.equal(board.isOffBoardSlipError(msg), true, msg);
+  }
+  assert.deepEqual(
+    board.slipLegsToMarkOffBoard([1, 4], [
+      { index: 0, error: 'This market is not available to bet' },
+      { index: 1, error: 'line_changed' },
+    ]),
+    [1],
+  );
+});
+
 test('Campbell @ K-State: writing the new moneyline retires the older one', () => {
   const plan = planSharedMainLine([
     { id: 'ml-nov19', bookie_id: null, updated_at: '2026-11-19T20:00:00Z', bettable: true, main_line: null },
@@ -275,7 +339,9 @@ test('the ingest, the submits, and the board are wired to this', () => {
   }
   assert.match(refresh, /oddsRefreshSkip/);
   assert.match(refresh, /last_auto_odds_refresh/);
+  assert.match(sync, /pairAlternateSpreadOutcomes/);
   assert.match(boardJs, /Off the board/);
+  assert.match(boardJs, /isOffBoardSlipError/);
   assert.match(html, /leagueHeaderCount\(leagueGroup\)/);
   assert.match(html, /leagueGroup\.outrights/);
   assert.doesNotMatch(html, /leagueGroup\.events\.length/);
