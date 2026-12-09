@@ -43,11 +43,14 @@ done
 if grep -Eq 'UPDATE[[:space:]]+ledger_entries|DELETE[[:space:]]+FROM[[:space:]]+ledger_entries|INSERT[[:space:]]+INTO[[:space:]]+ledger_entries' "$MIGRATION"; then
     echo "068 must not write ledger_entries" >&2; exit 1
 fi
-if grep -Eq 'GRANT EXECUTE .* TO (PUBLIC|anon|authenticated)' "$MIGRATION"; then
+# Comments document the GRANT a later client RPC must add. The migration
+# itself must not issue one. supabase_admin may appear as a session_user
+# the guard allows; it must not be the target of ALTER DEFAULT PRIVILEGES.
+if grep -E 'GRANT EXECUTE .* TO (PUBLIC|anon|authenticated)' "$MIGRATION" | grep -vE '^[[:space:]]*--' >/dev/null; then
     echo "068 must not grant execute to anon, authenticated, or PUBLIC" >&2; exit 1
 fi
-if grep -Eq 'supabase_admin' "$MIGRATION"; then
-    echo "068 must not reference supabase_admin (B1)" >&2; exit 1
+if grep -E 'supabase_admin' "$MIGRATION" | grep -vE '^[[:space:]]*--' | grep -v 'session_user' >/dev/null; then
+    echo "068 must not change supabase_admin default privileges" >&2; exit 1
 fi
 if ! grep -Eq 'ALTER DEFAULT PRIVILEGES FOR ROLE postgres$' "$MIGRATION"; then
     echo "068 must keep the global ALTER DEFAULT PRIVILEGES revoke" >&2; exit 1

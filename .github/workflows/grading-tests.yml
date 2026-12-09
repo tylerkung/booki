@@ -14,9 +14,11 @@ jobs:
         with:
           node-version: '22'
       - name: Prop and parlay grading
-        run: node --experimental-strip-types --test supabase/functions/_shared/grading_rules.test.mts supabase/functions/_shared/h2h.test.mts supabase/functions/_shared/submit_idempotency.test.mts supabase/functions/_shared/absent_events.test.mts
+        run: node --experimental-strip-types --test supabase/functions/_shared/grading_rules.test.mts supabase/functions/_shared/h2h.test.mts supabase/functions/_shared/submit_idempotency.test.mts supabase/functions/_shared/absent_events.test.mts supabase/functions/_shared/score_sanity.test.mts
       - name: Alt-line submit regression
-        run: node tests/alt-line-submit.test.mjs
+        run: node --experimental-strip-types tests/alt-line-submit.test.mjs
+      - name: Slip idempotency
+        run: node tests/slip-idempotency.test.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
@@ -24,3 +26,17 @@ jobs:
         env:
           DENO_NO_PACKAGE_JSON: '1'
         run: deno check supabase/functions/*/index.ts supabase/functions/_shared/submit_idempotency.test.mts
+
+  settlement-privilege-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL 17
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-17
+          sudo pg_ctlcluster 17 main start
+      - name: 068 privileges and rollback
+        run: scripts/test-068-settlement-privileges.sh
