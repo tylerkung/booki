@@ -72,6 +72,14 @@ run_psql() {
     sudo -u postgres psql -v ON_ERROR_STOP=1 "${conn[@]}" "$@"
 }
 
+# The shell opens the file and psql reads stdin (-f -). psql itself runs as
+# postgres via sudo, and that user cannot read the GitHub runner checkout.
+run_psql_file() {
+    local file="$1"
+    shift
+    run_psql "$@" -f - < "$file"
+}
+
 if ! run_psql -d postgres -Atc 'SELECT 1' >/dev/null; then
     echo "Local Postgres is not accepting peer connections." >&2
     echo "Start it with: sudo pg_ctlcluster 17 main start" >&2
@@ -159,10 +167,10 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public
     GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role;
 SQL
 
-run_psql -d "$DB" -f "$SQL_DIR/063_fixture.sql"
-run_psql -d "$DB" -f "$REVERSAL"
-run_psql -d "$DB" -f "$PRIOR"
-run_psql -d "$DB" -f "$DELETE_BOOKIE"
+run_psql_file "$SQL_DIR/063_fixture.sql" -d "$DB"
+run_psql_file "$REVERSAL" -d "$DB"
+run_psql_file "$PRIOR" -d "$DB"
+run_psql_file "$DELETE_BOOKIE" -d "$DB"
 
 # Create the invites table so delete_bookie_data doesn't fail on a missing table.
 run_psql -d "$DB" -v ON_ERROR_STOP=1 <<'SQL'
@@ -236,14 +244,14 @@ bets_before="$(run_psql -d "$DB" -Atc 'SELECT count(*) FROM bets')"
 
 echo
 echo "===== apply 068 (first run) ====="
-run_psql -d "$DB" --single-transaction -f "$MIGRATION"
+run_psql_file "$MIGRATION" -d "$DB" --single-transaction
 
 echo "===== apply 068 (re-run, must be idempotent) ====="
-run_psql -d "$DB" -f "$MIGRATION"
+run_psql_file "$MIGRATION" -d "$DB"
 
 echo
 echo "===== 068_verify via DO block ====="
-run_psql -d "$DB" -f "$SQL_DIR/068_verify.sql"
+run_psql_file "$SQL_DIR/068_verify.sql" -d "$DB"
 echo "ok 068_verify passed"
 
 for spec in "${calls[@]}"; do
@@ -297,7 +305,7 @@ expect_ok "new postgres function after 068 stays open to service_role" "^t$" "
 # Inject a regression and confirm 068_verify catches it.
 run_psql -d "$DB" -c "GRANT EXECUTE ON FUNCTION public.settle_bet_tx(uuid,uuid,text,text) TO anon;"
 set +e
-verify_out=$(run_psql -d "$DB" -v ON_ERROR_STOP=1 -f "$SQL_DIR/068_verify.sql" 2>&1)
+verify_out=$(run_psql_file "$SQL_DIR/068_verify.sql" -d "$DB" -v ON_ERROR_STOP=1 2>&1)
 verify_code=$?
 set -e
 if [[ $verify_code -eq 0 ]]; then
@@ -316,7 +324,7 @@ echo "ok no ledger or bet rows written ($ledger_after ledger, $bets_after bets)"
 
 echo
 echo "===== rollback of the open snapshot restores named grants, not PUBLIC ====="
-run_psql -d "$DB" --single-transaction -f "$SQL_DIR/068_rollback.sql"
+run_psql_file "$SQL_DIR/068_rollback.sql" -d "$DB" --single-transaction
 expect_ok "anon can call settle_bet_tx after rollback of an open snapshot" "Bet not found" \
     "$(as_role anon anon "SELECT settle_bet_tx(${NIL}, NULL, '068-probe', 'manual');")"
 expect_ok "rollback did not grant PUBLIC execute on settle_bet_tx" "^f$" "
@@ -410,8 +418,8 @@ ALTER FUNCTION public.settle_bet_tx(uuid, uuid, text, text)
     SET search_path = pg_catalog, public;
 SQL
 
-run_psql -d "$DB" --single-transaction -f "$MIGRATION"
-run_psql -d "$DB" --single-transaction -f "$SQL_DIR/068_rollback.sql"
+run_psql_file "$MIGRATION" -d "$DB" --single-transaction
+run_psql_file "$SQL_DIR/068_rollback.sql" -d "$DB" --single-transaction
 
 expect_fail "stopgap rollback: anon still denied settle_bet_tx" \
     "permission denied for function settle_bet_tx" \
@@ -466,7 +474,7 @@ expect_ok "stopgap rollback: settle_bet_tx search_path is the pre-068 value" "pg
      WHERE n.nspname = 'public' AND p.proname = 'settle_bet_tx';
 "
 
-run_psql -d "$DB" -f "$MIGRATION"
+run_psql_file "$MIGRATION" -d "$DB"
 expect_fail "anon denied again after re-apply" "permission denied for function settle_bet_tx" \
     "$(as_role anon anon "SELECT settle_bet_tx(${NIL}, NULL, '068-probe', 'manual');")"
 expect_ok "service_role still runs after re-apply" "Bet not found" \
