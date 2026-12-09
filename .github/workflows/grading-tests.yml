@@ -37,6 +37,17 @@ jobs:
           sudo apt-get install -y postgresql-common
           sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
           sudo apt-get install -y postgresql-17
-          sudo pg_ctlcluster 17 main start
+          # ubuntu-latest (26.04) ships postgresql-common with automatic
+          # cluster creation turned off. Installing postgresql-17 then leaves
+          # no '17/main' cluster, and `pg_ctlcluster 17 main start` exits 1
+          # with "specified cluster does not exist" before the test runs.
+          if ! sudo pg_lsclusters --no-header | awk '{print $1, $2}' | grep -qx '17 main'; then
+            sudo pg_createcluster 17 main --locale=C.UTF-8 --start
+          fi
+          status="$(sudo pg_lsclusters --no-header | awk '$1 == 17 && $2 == "main" { print $4 }')"
+          if [ "$status" != "online" ]; then
+            sudo pg_ctlcluster 17 main start
+          fi
+          sudo -u postgres psql -d postgres -Atc 'SHOW server_version'
       - name: 068 privileges and rollback
         run: scripts/test-068-settlement-privileges.sh
