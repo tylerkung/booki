@@ -3457,21 +3457,26 @@ function dashboardApp() {
                         // new key (the stake and the price changed), and both
                         // function versions would insert those picks again.
                         // failed[].index is the staked-row index from either
-                        // submit_bets build.
-                        const kept = BookiSlip.slipAfterPartialPlace(
+                        // submit_bets build. A rejection that is not a price
+                        // change stays on the slip with its own reason.
+                        const partial = BookiSlip.reasonsAfterPartialPlace(
                             this.betSlipSelections,
                             this.betSlipStakes,
                             response.failed || [],
+                            (error, sel) => this.humanizeBetError(error, sel && sel.market_type),
                         );
-                        this.betSlipSelections = kept.selections;
-                        this.betSlipStakes = kept.stakes;
-                        if (kept.placed > 0) {
+                        this.betSlipSelections = partial.kept.selections;
+                        this.betSlipStakes = partial.kept.stakes;
+                        this.betSlipFailedReasons = partial.reasons;
+                        if (partial.kept.placed > 0) {
                             BookiSlip.releaseSlipKey(window.sessionStorage, slipFingerprint);
                             this.toast(
-                                kept.placed + (kept.placed === 1 ? ' pick placed' : ' picks placed'),
+                                partial.kept.placed + (partial.kept.placed === 1 ? ' pick placed' : ' picks placed'),
                                 'success',
                             );
                         }
+                        const held = Object.values(partial.reasons);
+                        if (held.length > 0) this.toast(held[0], 'error');
                         this.lineChanges = moved;
                         this.applyLineChangesToSlip(moved);
                         this.isSubmittingBets = false;

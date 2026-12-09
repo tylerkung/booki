@@ -151,6 +151,23 @@ function humanize(error, sel) {
   }
   return 'That line is no longer offered. Your pick is still here — remove it and add the current line.';
 }
+const mixedMoved = fresh.reasonsAfterPartialPlace(
+  [
+    { market_id: 'placed', market_type: 'spread' },
+    { market_id: 'moved', market_type: 'spread' },
+    { market_id: 'refused', market_type: 'team_total' },
+  ],
+  { 0: '1', 1: '1', 2: '1' },
+  [
+    { index: 1, error: 'line_changed', market_id: 'moved' },
+    { index: 2, error: 'line_no_longer_offered', market_id: 'refused' },
+  ],
+  humanize,
+);
+assert.deepEqual(mixedMoved.kept.selections.map((s) => s.market_id), ['moved', 'refused']);
+assert.equal(mixedMoved.reasons[0], undefined);
+assert.equal(mixedMoved.reasons[1].includes('still on the board'), true);
+
 const sixPartial = fresh.reasonsAfterPartialPlace(six, sixStakes, sixFailed, humanize);
 assert.equal(sixPartial.kept.placed, 4);
 assert.deepEqual(sixPartial.kept.selections.map((s) => s.market_id), ['m2', 'm4']);
@@ -169,7 +186,6 @@ assert.ok(
 );
 assert.match(fn, /claimSlipKey/);
 assert.match(fn, /releaseSlipKey/);
-assert.match(fn, /slipAfterPartialPlace/);
 assert.match(fn, /reasonsAfterPartialPlace/);
 assert.match(fn, /parlayFailureReasons/);
 assert.doesNotMatch(fn, /response\.results/);

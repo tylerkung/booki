@@ -216,6 +216,9 @@
     var before = {};
     (failed || []).forEach(function (row) {
       if (!row || typeof row.index !== 'number') return;
+      // A moved price is the confirmation prompt, not a card caption.
+      // Other rejections in the same response still need a reason.
+      if (row.error === 'line_changed') return;
       var slipIdx = submitted[row.index];
       if (slipIdx == null) return;
       var text = typeof humanize === 'function'
