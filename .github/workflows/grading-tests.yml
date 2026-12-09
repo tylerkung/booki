@@ -44,10 +44,19 @@ jobs:
           if ! sudo pg_lsclusters --no-header | awk '{print $1, $2}' | grep -qx '17 main'; then
             sudo pg_createcluster 17 main --locale=C.UTF-8 --start
           fi
+          sudo pg_lsclusters
           status="$(sudo pg_lsclusters --no-header | awk '$1 == 17 && $2 == "main" { print $4 }')"
+          port="$(sudo pg_lsclusters --no-header | awk '$1 == 17 && $2 == "main" { print $3; exit }')"
           if [ "$status" != "online" ]; then
             sudo pg_ctlcluster 17 main start
           fi
-          sudo -u postgres psql -d postgres -Atc 'SHOW server_version'
+          if [ -z "$port" ]; then
+            echo "PostgreSQL 17 cluster has no port" >&2
+            exit 1
+          fi
+          # The next step's psql must use this port. The runner's default
+          # socket is 5432, and this cluster is not always on 5432.
+          echo "PGPORT=$port" >> "$GITHUB_ENV"
+          sudo -u postgres psql -h /var/run/postgresql -p "$port" -d postgres -Atc 'SHOW server_version'
       - name: 068 privileges and rollback
         run: scripts/test-068-settlement-privileges.sh

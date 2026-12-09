@@ -61,7 +61,15 @@ fi
 echo "ok static checks"
 
 run_psql() {
-    sudo -u postgres psql -v ON_ERROR_STOP=1 "$@"
+    # sudo drops PGPORT, and psql's default socket is 5432. On the Ubuntu
+    # 26.04 runner the 17 cluster is created on the next free port (5433)
+    # because another cluster already holds 5432, so the default socket is
+    # missing. Pass the port, and the socket directory, explicitly.
+    local -a conn=()
+    if [[ -n "${PGPORT:-}" ]]; then
+        conn=(-h /var/run/postgresql -p "$PGPORT")
+    fi
+    sudo -u postgres psql -v ON_ERROR_STOP=1 "${conn[@]}" "$@"
 }
 
 if ! run_psql -d postgres -Atc 'SELECT 1' >/dev/null; then
