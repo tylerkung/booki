@@ -162,6 +162,11 @@ const dashboard = fs.readFileSync(new URL('../landing/dashboard/dashboard.js', i
 const start = dashboard.indexOf('async submitBetSlip()');
 const end = dashboard.indexOf('closeBetSlipSuccess', start);
 const fn = dashboard.slice(start, end);
+assert.ok(
+  fn.indexOf('this.betSlipFailedReasons = {}') > 0 &&
+  fn.indexOf('this.betSlipFailedReasons = {}') < fn.indexOf("callEdgeFunction('submit_bets'"),
+  'a new submit clears reasons before the request',
+);
 assert.match(fn, /claimSlipKey/);
 assert.match(fn, /releaseSlipKey/);
 assert.match(fn, /slipAfterPartialPlace/);

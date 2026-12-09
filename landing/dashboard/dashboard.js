@@ -3400,6 +3400,8 @@ function dashboardApp() {
         async submitBetSlip() {
             if (!this.betSlipValid || this.isSubmittingBets) return;
             this.isSubmittingBets = true;
+            // A retry must not toast or keep the previous attempt's reasons.
+            this.betSlipFailedReasons = {};
             // Mint before any await. A second tap, a second Alpine instance,
             // and a retry after a dropped connection all reuse this key.
             // A changed stake or price is a different fingerprint and a new key,
