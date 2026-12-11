@@ -14,39 +14,123 @@ Track all SQL changes needed in Supabase when updating the app.
 
 ## Pending Migrations
 
-### Release order for 064, 062, and 063 (none applied)
+### Release PR (cursor/release-2026-12-04-0d42): apply in this order
 
-064 is the main-line migration from PR #13. Apply it before 062 and 063.
-It does not update or delete rows. `sync_games` and `auto_refresh_games`
-write `main_line`, so deploying those functions before 064 makes every
-market write fail. 062 and 063 do not update or delete existing rows either.
-Do not ship any of the nine functions before 062: every pick submit inserts
-`stat_key`, `subject_player_id`, and `prop_line`, and those columns do not
-exist until 062, so a submit fails. 063 is safe while the old functions are
-still live. It only adds the settlement guard.
+Migrations 061–064 are **already applied** on prod. The release adds:
+066 (moneyline bookmaker column), 067 (futures settlement RPCs), 068
+(function-execute lockdown), and 069+ (new work from commits 4–7).
 
-1. Apply `supabase/migrations/064_main_line_identity.sql`.
-2. Apply `supabase/migrations/062_bet_prop_snapshot.sql`.
-3. Apply `supabase/migrations/063_one_active_settlement.sql`.
-4. Deploy these nine together, `--no-verify-jwt --project-ref vstfauqufwpdytmvjyfz`: `grade_player_props`, `grade_dry_run`, `refresh_live_scores`, `auto_refresh_games`, `sync_games`, `submit_parlay`, `submit_bets`, `submit_bet`, `settle_parlay`.
-5. Merge.
+**Step 0: apply the Dec 4 stopgap** (if not already done — rizz applied it
+2026-12-04). REVOKE EXECUTE FROM PUBLIC, anon, authenticated + GRANT to
+service_role on the 21 internal functions. 068 is idempotent after it.
 
-`grade_player_props` is in that list. It grades from the new snapshot columns and settles parlays through `settle_parlay_tx`. Leaving the old build up skips both.
+Apply each file by pasting it into the Supabase SQL editor one at a time, in this exact order. Run the verify query before moving on. **Do not use `supabase db push` or `supabase migration up`** — `schema_migrations` is empty on prod and either command would attempt to re-run every prior migration.
 
-### 064 — one shared main line (NOT applied)
+**Step 1:** Apply `supabase/migrations/065_submit_idempotency.sql`.
+065 does not create a `bet_submissions` table. It adds columns on `idempotency_keys` and creates `claim_bet_submission` / `peek_bet_submission`.
+Verify: `SELECT proname FROM pg_proc WHERE proname IN ('claim_bet_submission','peek_bet_submission');` — 2 rows. Then `SELECT player_id FROM idempotency_keys LIMIT 1;` — must not error.
 
-From PR #13. Adds nullable `markets.main_line` and a partial unique index, and makes `superseded_market_ids` ignore `bettable = false`. Does not update, delete, or backfill market rows. Apply before 062 and 063, and before deploying `sync_games` or `auto_refresh_games`.
+**Step 2:** Apply `supabase/migrations/066_market_bookmaker.sql`.
+Verify: `SELECT bookmaker FROM markets LIMIT 1;`
 
-### 063 — one active settlement (NOT applied)
+**Step 3:** Apply `supabase/migrations/067_outright_results.sql`.
+Verify: `SELECT proname FROM pg_proc WHERE proname IN ('settle_outright_tx','grade_and_settle_bet_tx','reverse_outright_tx');` — 3 rows.
 
-Does not update or delete ledger rows. A BEFORE INSERT trigger rejects a second active settlement for a bet and for a parlay ticket (active = settlement minus reversal). `settlement_events.idempotency_key` gains a unique index where the key is not null. `settle_bet_tx` is idempotent and uses settlement_version max+1. See the release order above.
+Deploy after 067 (`outright.ts` / `settle_tx.ts` / `grading.ts` need `grade_and_settle_bet_tx`):
+```bash
+supabase functions deploy grade_bet --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy settle_outright --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy settle_parlay --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy refresh_live_scores --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+```
 
-### 062 — bet prop snapshot (NOT applied)
+Deploy after 065 and 066 (`submit_claim.ts` needs 065 `claim_bet_submission` RPC; `h2h.ts` reads 066 `markets.bookmaker`):
+```bash
+supabase functions deploy submit_bet --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy submit_bets --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy submit_parlay --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+```
 
-Additive only. Adds nullable `bets.stat_key`, `bets.subject_player_id`, and
-`bets.prop_line`. No backfill, no update of existing rows. Grading falls back
-to the market row when the snapshot is null, so applying 062 without the new
-functions is safe. See the release order above.
+**Step 4:** Apply `supabase/migrations/068_lock_settlement_rpcs.sql`.
+Verify: run `scripts/sql/068_verify.sql` (no RAISE).
+Rollback: `scripts/sql/068_rollback.sql`.
+No edge-function deploy required; all callers already use service_role.
+
+**Step 5:** Apply `supabase/migrations/069_events_no_odds_since.sql`.
+Verify: `SELECT no_odds_since FROM events LIMIT 1;`
+
+**Step 6:** Apply `supabase/migrations/070_superseded_main_lines_only.sql`.
+
+Deploy after 066 and 069 (`sync_games` and `auto_refresh_games` both need 066 and 069 first; `auto_refresh_games` also needs 067):
+```bash
+supabase functions deploy sync_games --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy auto_refresh_games --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+```
+
+**New function rule**: after 068 is applied, every new function in `public`
+that is a client RPC or RLS helper needs an explicit
+`GRANT EXECUTE ON FUNCTION <name>(<args>) TO anon, authenticated;`.
+068 revokes default EXECUTE both globally and `IN SCHEMA public`. The
+global form alone does not stick: prod's schema-level default adds anon
+and authenticated back. Forgetting the explicit grant fails closed:
+PostgREST returns 401.
+
+### 068 — function-execute lockdown (from this PR, commit 1)
+
+Revokes EXECUTE from PUBLIC, anon, and authenticated for all 21 internal
+functions and re-asserts service_role grants. Injects
+`assert_settlement_service_role()` into six functions: `settle_bet_tx`,
+`settle_parlay_tx`, `override_grade_tx`, `reverse_settlement_tx`,
+`mark_ticket_settled`, and `delete_bookie_data`. Outright settlement uses
+067's `assert_futures_settler`, not this guard. Sets
+`search_path = public, pg_temp` on the locked functions. Revokes default
+EXECUTE globally and `IN SCHEMA public` (the global form alone leaves
+prod's schema-level default in place). Does not alter `supabase_admin`
+default privileges. The 6 client-callable STAY functions are untouched
+by the revoke.
+
+The ACL snapshot is `booki_internal._migration_068_snapshot` (not public),
+with RLS on and no privileges for anon or authenticated.
+
+Apply after 067. Safe to apply on a database that already has the Dec 4
+stopgap applied — the migration is idempotent.
+
+Rollback: `scripts/sql/068_rollback.sql` restores the snapshotted ACLs.
+On prod that snapshot is the Dec 4 stopgap (21 locked, 6 STAY open), not
+the pre-stopgap state, and it does not grant PUBLIC. `search_path` is
+restored from the snapshot. Verify with `scripts/sql/068_verify.sql`
+(it raises on any regression). Do not probe the guard with
+`SET ROLE anon; SELECT assert_settlement_service_role();` and expect
+`P0001`: anon has no EXECUTE, so Postgres raises `42501 permission denied
+for function` before the body runs. In the SQL editor, `session_user` is
+postgres, and the guard returns without error for postgres.
+
+### 067 — outright/futures settlement (from this PR, commit 2)
+
+Adds `outright_results` table, `settle_outright_tx`,
+`grade_and_settle_bet_tx`, and `reverse_outright_tx`. All new RPCs are
+locked to service_role. 067 does not replace any of the five legacy
+settlement functions. Apply before 068.
+
+### 069 — events.no_odds_since (from this PR, commit 4)
+
+Additive. Adds nullable `events.no_odds_since TIMESTAMPTZ`. Tracks the
+first run sync_games found an upcoming event absent from the API feed.
+After 2+ run cycles (~8h) the event's non-bet markets are set bettable=false.
+Apply before deploying the new `sync_games`. No new RPCs or policies.
+
+### 066 — markets.bookmaker column (from this PR, commit 3)
+
+Additive. Adds nullable `markets.bookmaker`. Apply before deploying the
+new `sync_games` and `auto_refresh_games`.
+
+### Applied migrations (063–061)
+
+Applied on prod 2026-12-04:
+- 064 — markets.main_line + superseded_market_ids fix
+- 063 — one active settlement per bet/ticket
+- 062 — bets prop snapshot columns
+- 061 — RLS on user_agreements + idempotency_keys
 
 ### The Odds API Integration
 
@@ -75,11 +159,12 @@ Applied. `supabase/migrations/061_enable_rls_agreements_and_idempotency.sql`
 turns RLS on for both tables and revokes anon/authenticated grants. It does
 not deploy any function. Rollback and the post-apply checks are in the pull
 request. `scripts/test-061-rls.sh` repeats them on a throwaway local Postgres
-17 database. Pending work after this is 064, then 062, then 063.
+17 database. Migrations 064, 063, and 062 are applied on prod (applied 2026-12-04).
 
 > **Note:** this file records migrations narratively and stopped being updated
 > around 030. The repo's `supabase/migrations/` directory is the authoritative
-> list — it runs through 064. 061 is applied. 064, then 062, then 063 are not applied yet — and `scripts/check-migrations.py` verifies numbering.
+> list — it runs through 070. 061–064 are applied. 065–070 are pending this release.
+> `scripts/check-migrations.py` verifies numbering.
 > The entries below cover the most recent work; older gaps are not backfilled.
 
 ### 2026-08-28: MLB Player Props (056–058)

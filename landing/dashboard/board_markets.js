@@ -71,11 +71,77 @@ function isStaleBoardErrorMessage(raw) {
         msg === 'Market has no price';
 }
 
+// A retired or off-board line. Prod says "This market is not available to
+// bet"; the new submits say market_not_bettable or off_the_board.
+function isOffBoardSlipError(raw) {
+    var msg = String(raw || '');
+    return msg === 'off_the_board' ||
+        msg === 'market_not_bettable' ||
+        msg === 'This market is not available to bet';
+}
+
+// submittedSlipIndexes[failed.index] is the slip index of that posted pick.
+// Only off-board failures are marked. A moved line is a confirmation, not this.
+function slipLegsToMarkOffBoard(submittedSlipIndexes, failed) {
+    var out = [];
+    var rows = failed || [];
+    for (var i = 0; i < rows.length; i++) {
+        var row = rows[i];
+        if (!row || !isOffBoardSlipError(row.error)) continue;
+        if (typeof row.index !== 'number') continue;
+        var slipIndex = submittedSlipIndexes[row.index];
+        if (slipIndex != null) out.push(slipIndex);
+    }
+    return out;
+}
+
 function submitFailureDisposition(raw) {
+    var msg = String(raw || '');
+    var offBoard = isOffBoardSlipError(msg);
     return {
         clearSlip: false,
-        refreshBoard: isStaleBoardErrorMessage(raw),
+        refreshBoard: isStaleBoardErrorMessage(msg) || offBoard,
+        markOffBoard: offBoard,
     };
+}
+
+/**
+ * A moneyline the board will not offer.
+ *
+ * Missing, retired, either side worse than -10000, or last written more than
+ * 18 hours ago. -10000 itself stays. A pick'em (-110/-110, -105/-115) stays.
+ * The same numbers live in supabase/functions/_shared/h2h.ts. The test checks
+ * they match.
+ */
+var OFF_BOARD_AMERICAN = -10000;
+var MONEYLINE_MAX_AGE_MS = 18 * 60 * 60 * 1000;
+var OFF_BOARD_LABEL = 'Off the board';
+
+function moneylinePriceOffBoard(price) {
+    // Null, missing, and NaN are off the board, same as a number worse than
+    // -10000. Matches isOffBoardAmerican in h2h.ts.
+    return typeof price !== 'number' || !isFinite(price) || price < OFF_BOARD_AMERICAN;
+}
+
+function moneylineMarketOnBoard(market, nowMs) {
+    if (!market || market.bettable === false) return false;
+    if (moneylinePriceOffBoard(market.odds_a) || moneylinePriceOffBoard(market.odds_b)) return false;
+    var at = Date.parse(market.updated_at || '');
+    if (!isFinite(at)) return false;
+    var now = typeof nowMs === 'number' ? nowMs : Date.now();
+    return now - at <= MONEYLINE_MAX_AGE_MS;
+}
+
+/**
+ * The number in the league header. Games only.
+ *
+ * leagueGroup.events also holds the championship outright, which made NFL,
+ * NCAAF, NBA, NCAAB and NHL read one high. The futures block still renders
+ * from leagueGroup.outrights. This count does not decide that.
+ */
+function leagueHeaderCount(group) {
+    if (!group || !group.games) return 0;
+    return group.games.length;
 }
 
 if (typeof module !== 'undefined' && module.exports) {
@@ -84,6 +150,14 @@ if (typeof module !== 'undefined' && module.exports) {
         preferBoardMarket: preferBoardMarket,
         featuredMainList: featuredMainList,
         isStaleBoardErrorMessage: isStaleBoardErrorMessage,
+        isOffBoardSlipError: isOffBoardSlipError,
+        slipLegsToMarkOffBoard: slipLegsToMarkOffBoard,
         submitFailureDisposition: submitFailureDisposition,
+        OFF_BOARD_AMERICAN: OFF_BOARD_AMERICAN,
+        MONEYLINE_MAX_AGE_MS: MONEYLINE_MAX_AGE_MS,
+        OFF_BOARD_LABEL: OFF_BOARD_LABEL,
+        moneylinePriceOffBoard: moneylinePriceOffBoard,
+        moneylineMarketOnBoard: moneylineMarketOnBoard,
+        leagueHeaderCount: leagueHeaderCount,
     };
 }

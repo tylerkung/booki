@@ -14,11 +14,49 @@ jobs:
         with:
           node-version: '22'
       - name: Prop and parlay grading
-        run: node --experimental-strip-types --test supabase/functions/_shared/grading_rules.test.mts
+        run: node --experimental-strip-types --test supabase/functions/_shared/grading_rules.test.mts supabase/functions/_shared/h2h.test.mts supabase/functions/_shared/submit_idempotency.test.mts supabase/functions/_shared/absent_events.test.mts supabase/functions/_shared/score_sanity.test.mts
+      - name: Alt-line submit regression
+        run: node --experimental-strip-types tests/alt-line-submit.test.mjs
+      - name: Slip idempotency
+        run: node tests/slip-idempotency.test.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
       - name: Type-check edge functions
         env:
           DENO_NO_PACKAGE_JSON: '1'
-        run: deno check supabase/functions/*/index.ts
+        run: deno check supabase/functions/*/index.ts supabase/functions/_shared/submit_idempotency.test.mts
+
+  settlement-privilege-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL 17
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y postgresql-17
+          # ubuntu-latest (26.04) ships postgresql-common with automatic
+          # cluster creation turned off. Installing postgresql-17 then leaves
+          # no '17/main' cluster, and `pg_ctlcluster 17 main start` exits 1
+          # with "specified cluster does not exist" before the test runs.
+          if ! sudo pg_lsclusters --no-header | awk '{print $1, $2}' | grep -qx '17 main'; then
+            sudo pg_createcluster 17 main --locale=C.UTF-8 --start
+          fi
+          sudo pg_lsclusters
+          status="$(sudo pg_lsclusters --no-header | awk '$1 == 17 && $2 == "main" { print $4 }')"
+          port="$(sudo pg_lsclusters --no-header | awk '$1 == 17 && $2 == "main" { print $3; exit }')"
+          if [ "$status" != "online" ]; then
+            sudo pg_ctlcluster 17 main start
+          fi
+          if [ -z "$port" ]; then
+            echo "PostgreSQL 17 cluster has no port" >&2
+            exit 1
+          fi
+          # The next step's psql must use this port. The runner's default
+          # socket is 5432, and this cluster is not always on 5432.
+          echo "PGPORT=$port" >> "$GITHUB_ENV"
+          sudo -u postgres psql -h /var/run/postgresql -p "$port" -d postgres -Atc 'SHOW server_version'
+      - name: 068 privileges and rollback
+        run: scripts/test-068-settlement-privileges.sh

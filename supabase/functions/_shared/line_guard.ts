@@ -1,4 +1,4 @@
-import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 /**
  * Price guardrails, shared by submit_bet, submit_bets and submit_parlay.
@@ -19,7 +19,15 @@ import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
  * still bettable, frozen at a stale price, and passing a pure odds comparison
  * because its odds genuinely are what that row says. Rows already piled up
  * still give themselves away by trailing the newest bettable sibling.
- * Alternate lines are still one row per number, and the same check applies.
+ *
+ * MAIN LINES ONLY. Alternate spreads, alternate totals, team totals, props,
+ * and outrights are all distinct markets keyed by their line value or outcome
+ * — a -3 and a -3.5 alternate spread are two separate offerings, not two
+ * versions of the same thing. If sync_games inserts a new alternate line,
+ * the older ones are still valid. Passing those IDs to the SQL function would
+ * make the most recently synced sibling (same type) mark all older siblings
+ * superseded, breaking every alternate submission as soon as one new line is
+ * added to the feed.
  *
  * "Its own kind" is the part that took two goes to get right. The first version
  * compared against events.last_odds_update, which only the odds pipeline writes
@@ -29,7 +37,7 @@ import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
  * within the auto-refresh window. Comparing against SIBLINGS (same event, same
  * type) asks the right question and hard-codes no cadence at all.
  *
- * The work happens in superseded_market_ids() (migration 048) so the window
+ * The work happens in superseded_market_ids() (migration 048/070) so the window
  * function has one definition instead of a copy in each submit endpoint.
  *
  * Fails OPEN: any error resolves to "nothing superseded", because a monitoring
@@ -38,11 +46,22 @@ import { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
  */
 export async function supersededMarketIds(
   client: SupabaseClient,
-  marketIds: string[],
+  markets: Array<{ id: string; type: string | null }>,
 ): Promise<Set<string>> {
-  const ids = [...new Set(marketIds.filter(Boolean))];
-  if (ids.length === 0) return new Set();
-  const { data, error } = await client.rpc('superseded_market_ids', { p_market_ids: ids });
+  // Only main lines participate in the "one stable row" constraint. For all
+  // other types (alternate_spread, alternate_total, team_total, player_prop,
+  // outright) each row is an independent market; there is no "newest sibling"
+  // that makes the others obsolete.
+  const mainLineIds = [
+    ...new Set(
+      markets
+        .filter((m) => m.type === 'moneyline' || m.type === 'spread' || m.type === 'total')
+        .map((m) => m.id)
+        .filter(Boolean),
+    ),
+  ];
+  if (mainLineIds.length === 0) return new Set();
+  const { data, error } = await client.rpc('superseded_market_ids', { p_market_ids: mainLineIds });
   if (error) {
     console.error('superseded_market_ids failed, allowing through:', error);
     return new Set();

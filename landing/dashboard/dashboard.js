@@ -949,6 +949,7 @@ function dashboardApp() {
         ladderExpanded: {},
         isLoadingGameDetail: true,
         betSlipSelections: [],
+        betSlipFailedReasons: {},
         isLoadingPlayerEvents: true,
         playerEventSearch: '',
         playerSportFilter: '',
@@ -1687,6 +1688,49 @@ function dashboardApp() {
             this.isLoadingPlayerTrack = false;
         },
 
+        // A future that has settled, until the member dismisses it. Stored on
+        // the account, like the welcome flag, so another device does not show
+        // it again. A leg that is only graded, with the multi still open, waits.
+        get futuresSettlementNotices() {
+            const meta = this.session && this.session.user && this.session.user.user_metadata;
+            const seen = new Set(Array.isArray(meta && meta.futures_notices_seen) ? meta.futures_notices_seen : []);
+            const grouped = new Map();
+            for (const bet of this.playerBets || []) {
+                const market = (bet.market || '').toLowerCase();
+                if (market !== 'outright' && market !== 'futures') continue;
+                if (bet.status !== 'settled' && bet.status !== 'void') continue;
+                if (!bet.event_id || seen.has(bet.event_id)) continue;
+                const ev = this.playerTrackEvents[bet.event_id];
+                const name = ev && (ev.away_team === 'Outright' ? (ev.home_team || 'Future') : (ev.home_team || 'Future'));
+                const result = bet.grade_result === 'win' ? 'won'
+                    : bet.grade_result === 'loss' ? 'lost'
+                    : 'was voided';
+                const entry = grouped.get(bet.event_id) || { eventId: bet.event_id, lines: [] };
+                entry.lines.push(`Your pick on ${bet.side || 'this future'} (${name || 'Future'}) ${result}.`);
+                grouped.set(bet.event_id, entry);
+            }
+            return [...grouped.values()].map((entry) => ({
+                eventId: entry.eventId,
+                text: entry.lines.join(' '),
+            }));
+        },
+
+        async dismissFuturesNotices() {
+            const ids = this.futuresSettlementNotices.map((notice) => notice.eventId);
+            if (!ids.length || !this.session || !this.session.user) return;
+            const prev = (this.session.user.user_metadata && this.session.user.user_metadata.futures_notices_seen) || [];
+            const next = [...new Set([...prev, ...ids])];
+            this.session.user.user_metadata = {
+                ...(this.session.user.user_metadata || {}),
+                futures_notices_seen: next,
+            };
+            try {
+                await this.supabase.auth.updateUser({ data: { futures_notices_seen: next } });
+            } catch (err) {
+                this.toast(err.message || 'Could not dismiss that notice', 'error');
+            }
+        },
+
         get playerTickets() {
             const ticketMap = {};
             for (const bet of this.playerBets) {
@@ -1829,7 +1873,7 @@ function dashboardApp() {
             if (ticket.gradeResult === 'win') return 'badge-won';
             if (ticket.gradeResult === 'loss') return 'badge-lost';
             if (ticket.gradeResult === 'push') return 'badge-push';
-            if (ticket.status === 'void') return 'badge-void';
+            if (ticket.gradeResult === 'void' || ticket.status === 'void') return 'badge-void';
             return 'badge-pending';
         },
 
@@ -1837,7 +1881,7 @@ function dashboardApp() {
             if (ticket.gradeResult === 'win') return 'Won';
             if (ticket.gradeResult === 'loss') return 'Lost';
             if (ticket.gradeResult === 'push') return 'Push';
-            if (ticket.status === 'void') return 'Void';
+            if (ticket.gradeResult === 'void' || ticket.status === 'void') return 'Void';
             return 'Open';
         },
 
@@ -1845,7 +1889,7 @@ function dashboardApp() {
             if (leg.grade_result === 'win') return 'var(--accent)';
             if (leg.grade_result === 'loss') return 'var(--danger)';
             if (leg.grade_result === 'push') return 'var(--warning)';
-            if (leg.status === 'void') return 'var(--text-muted)';
+            if (leg.grade_result === 'void' || leg.status === 'void') return 'var(--text-muted)';
             return 'var(--text-muted)';
         },
 
@@ -2860,9 +2904,19 @@ function dashboardApp() {
             const pair = (key, title, markets) =>
                 markets.length ? { key, title, kind: 'pair', markets } : null;
 
-            // Moneyline first: it is what most people came for. One row —
-            // the newest bettable one. Older duplicates are not extra buttons.
-            push(pair('moneyline', 'Winner', featuredMainList(all, 'moneyline')));
+            // Moneyline first, on a game. A championship outright has no
+            // moneyline; it keeps the futures section below and is not
+            // "Off the board". On a game, one row, and only when it is still
+            // a price someone can take. Missing, retired, worse than -10000,
+            // or older than 18 hours is Off the board — not a dash, and not
+            // a button.
+            const outrightEvent = this.gameDetail && this.gameDetail.away_team === 'Outright';
+            if (!outrightEvent) {
+                const moneyline = featuredMainList(all, 'moneyline')
+                    .filter((m) => moneylineMarketOnBoard(m, Date.now()));
+                if (moneyline.length) push(pair('moneyline', 'Winner', moneyline));
+                else sections.push({ key: 'moneyline', title: 'Winner', kind: 'off', markets: [] });
+            }
 
             // Spread and its alternates are one ladder, with the main line
             // included — splitting them would put the headline number in a
@@ -3036,7 +3090,16 @@ function dashboardApp() {
          * main lines, the start time and the score.
          */
         getMarketForEvent(eventId, marketType) {
-            return this.playerMarketsByEvent[eventId]?.[marketType] || null;
+            const market = this.playerMarketsByEvent[eventId]?.[marketType] || null;
+            if (!market) return null;
+            // The moneyline cell is the only one that turns a missing or
+            // unusable price into "Off the board". Spreads and totals still
+            // show a dash when they are absent.
+            if ((marketType === 'h2h' || marketType === 'moneyline') &&
+                !moneylineMarketOnBoard(market, Date.now())) {
+                return null;
+            }
+            return market;
         },
 
         formatSpreadLine(line) {
@@ -3073,16 +3136,26 @@ function dashboardApp() {
         toggleSelection(event, market, sideIndicator, side, odds) {
             if (!market || !odds) return;
             if (this.isEventLocked(event)) return;
+            if ((market.type === 'moneyline' || market.type === 'h2h') &&
+                !moneylineMarketOnBoard(market, Date.now())) return;
 
             const idx = this.betSlipSelections.findIndex(
                 s => s.event_id === event.id && s.market_id === market.id && s.side_indicator === sideIndicator
             );
 
             if (idx >= 0) {
-                // Remove
+                // Remove — also clear its failure reason
                 this.betSlipSelections.splice(idx, 1);
+                const newReasons = {};
+                Object.keys(this.betSlipFailedReasons).forEach(k => {
+                    const ki = Number(k);
+                    if (ki > idx) newReasons[ki - 1] = this.betSlipFailedReasons[k];
+                    else if (ki < idx) newReasons[ki] = this.betSlipFailedReasons[k];
+                });
+                this.betSlipFailedReasons = newReasons;
             } else {
-                // Add
+                // Add — clear all previous failure reasons (the slip changed)
+                this.betSlipFailedReasons = {};
                 this.betSlipSelections.push({
                     event_id: event.id,
                     market_id: market.id,
@@ -3099,14 +3172,22 @@ function dashboardApp() {
         removeSelection(index) {
             this.betSlipSelections.splice(index, 1);
             delete this.betSlipStakes[index];
-            // Re-key stakes
+            // Re-key stakes and failure reasons
             const newStakes = {};
+            const newReasons = {};
             Object.keys(this.betSlipStakes).forEach(k => {
                 const ki = Number(k);
                 if (ki > index) newStakes[ki - 1] = this.betSlipStakes[k];
                 else newStakes[ki] = this.betSlipStakes[k];
             });
+            Object.keys(this.betSlipFailedReasons).forEach(k => {
+                const ki = Number(k);
+                if (ki > index) newReasons[ki - 1] = this.betSlipFailedReasons[k];
+                else if (ki < index) newReasons[ki] = this.betSlipFailedReasons[k];
+                // ki === index: removed, don't copy
+            });
             this.betSlipStakes = newStakes;
+            this.betSlipFailedReasons = newReasons;
             if (this.betSlipSelections.length < 2 && this.betSlipMode === 'multi') {
                 this.betSlipMode = 'singles';
             }
@@ -3319,15 +3400,40 @@ function dashboardApp() {
         async submitBetSlip() {
             if (!this.betSlipValid || this.isSubmittingBets) return;
             this.isSubmittingBets = true;
+            // A retry must not toast or keep the previous attempt's reasons.
+            this.betSlipFailedReasons = {};
+            // Mint before any await. A second tap, a second Alpine instance,
+            // and a retry after a dropped connection all reuse this key.
+            // A changed stake or price is a different fingerprint and a new key,
+            // which is what both the old and new submit functions need: the old
+            // one returns the cached body for a repeated key, and the new one
+            // rejects a different payload on the same key.
+            const slipFingerprint = BookiSlip.slipFingerprint({
+                mode: this.betSlipMode,
+                player_id: this.playerId,
+                bookie_id: this.playerBookieId,
+                selections: this.betSlipSelections,
+                stakes: this.betSlipStakes,
+                multiStake: this.betSlipMultiStake,
+                combinedOdds: this.betSlipMode === 'multi'
+                    ? Number(String(this.combinedMultiOddsAmerican).replace('+', ''))
+                    : null,
+            });
+            const idempotencyKey = BookiSlip.claimSlipKey(window.sessionStorage, slipFingerprint);
+            let releaseKey = false;
 
             try {
                 if (this.betSlipMode === 'singles') {
-                    // Build bets array — only selections with stakes
+                    // Build bets array — only selections with stakes.
+                    // betIndexToSlipIndex[j] = i means bets[j] came from
+                    // betSlipSelections[i]; used to map per-bet errors back.
                     const bets = [];
+                    const betIndexToSlipIndex = [];
                     for (let i = 0; i < this.betSlipSelections.length; i++) {
                         const stake = Number(this.betSlipStakes[i]) || 0;
                         if (stake <= 0) continue;
                         const sel = this.betSlipSelections[i];
+                        betIndexToSlipIndex.push(i);
                         bets.push(BookiSlip.singleBetPayload(sel, stake));
                     }
 
@@ -3335,7 +3441,7 @@ function dashboardApp() {
                         player_id: this.playerId,
                         bookie_id: this.playerBookieId,
                         bets,
-                        idempotency_key: crypto.randomUUID(),
+                        idempotency_key: idempotencyKey,
                     });
 
                     // A moved line is not a failure — it needs the member's
@@ -3346,6 +3452,31 @@ function dashboardApp() {
                     // a dead-end error instead of the prompt.
                     const moved = (response.failed || []).filter(f => f.error === 'line_changed');
                     if (moved.length > 0) {
+                        // Picks that landed must leave the slip before the
+                        // member confirms the new price. The confirmation is a
+                        // new key (the stake and the price changed), and both
+                        // function versions would insert those picks again.
+                        // failed[].index is the staked-row index from either
+                        // submit_bets build. A rejection that is not a price
+                        // change stays on the slip with its own reason.
+                        const partial = BookiSlip.reasonsAfterPartialPlace(
+                            this.betSlipSelections,
+                            this.betSlipStakes,
+                            response.failed || [],
+                            (error, sel) => this.humanizeBetError(error, sel && sel.market_type),
+                        );
+                        this.betSlipSelections = partial.kept.selections;
+                        this.betSlipStakes = partial.kept.stakes;
+                        this.betSlipFailedReasons = partial.reasons;
+                        if (partial.kept.placed > 0) {
+                            BookiSlip.releaseSlipKey(window.sessionStorage, slipFingerprint);
+                            this.toast(
+                                partial.kept.placed + (partial.kept.placed === 1 ? ' pick placed' : ' picks placed'),
+                                'success',
+                            );
+                        }
+                        const held = Object.values(partial.reasons);
+                        if (held.length > 0) this.toast(held[0], 'error');
                         this.lineChanges = moved;
                         this.applyLineChangesToSlip(moved);
                         this.isSubmittingBets = false;
@@ -3355,19 +3486,56 @@ function dashboardApp() {
                     // When every single in the batch fails, the server wraps the
                     // real reasons in a generic 'All bets failed validation'.
                     // Surface the first actual reason instead, so the member gets
-                    // the same specific copy a parlay would give them.
+                    // the same specific copy a parlay would give them. Also mark
+                    // each failing bet's card with its own reason so the member
+                    // can see which pick rejected and why without reading a toast.
                     if (response.error === 'All bets failed validation' &&
                         (response.failed || []).length > 0) {
+                        const reasons = {};
+                        for (const f of response.failed) {
+                            const slipIdx = betIndexToSlipIndex[f.index];
+                            if (slipIdx != null) {
+                                reasons[slipIdx] = this.humanizeBetError(
+                                    f.error,
+                                    this.betSlipSelections[slipIdx] && this.betSlipSelections[slipIdx].market_type,
+                                );
+                            }
+                        }
+                        this.betSlipFailedReasons = reasons;
                         throw new Error(response.failed[0].error || response.error);
                     }
                     if (response.error) throw new Error(response.error);
 
-                    // Check partial success
-                    if (response.results) {
-                        const failed = response.results.filter(r => !r.success);
-                        if (failed.length > 0 && failed.length < bets.length) {
-                            this.toast(`${bets.length - failed.length} of ${bets.length} picks placed`, 'success');
+                    // Partial success is { success: true, bets, failed } on
+                    // both the deployed submit_bets and the one in this
+                    // release. There is no results array on either. The picks
+                    // that failed stay on the slip with a reason; the ones
+                    // that landed come off so a retry does not place them twice.
+                    if (Array.isArray(response.failed) && response.failed.length > 0) {
+                        const partial = BookiSlip.reasonsAfterPartialPlace(
+                            this.betSlipSelections,
+                            this.betSlipStakes,
+                            response.failed,
+                            (error, sel) => this.humanizeBetError(error, sel && sel.market_type),
+                        );
+                        this.betSlipSelections = partial.kept.selections;
+                        this.betSlipStakes = partial.kept.stakes;
+                        this.betSlipFailedReasons = partial.reasons;
+                        if (partial.kept.placed > 0) {
+                            BookiSlip.releaseSlipKey(window.sessionStorage, slipFingerprint);
+                            this.toast(
+                                partial.kept.placed + (partial.kept.placed === 1 ? ' pick placed' : ' picks placed'),
+                                'success',
+                            );
+                            this.loadPlayerHome();
                         }
+                        const held = Object.values(partial.reasons);
+                        if (held.length > 0) this.toast(held[0], 'error');
+                        if (slipLegsToMarkOffBoard(betIndexToSlipIndex, response.failed).length > 0) {
+                            this.loadPlayerGames();
+                        }
+                        this.isSubmittingBets = false;
+                        return;
                     }
                 } else {
                     // Multi-pick / parlay
@@ -3379,7 +3547,7 @@ function dashboardApp() {
                         stake: Number(this.betSlipMultiStake),
                         combined_odds: Number(this.combinedMultiOddsAmerican.replace('+', '')),
                         legs,
-                        idempotency_key: crypto.randomUUID(),
+                        idempotency_key: idempotencyKey,
                     });
 
                     if (response.error === 'line_changed') {
@@ -3388,7 +3556,33 @@ function dashboardApp() {
                         this.isSubmittingBets = false;
                         return;
                     }
-                    if (response.error) throw new Error(response.error);
+                    if (response.error) {
+                        this.betSlipFailedReasons = this.parlayFailureReasons(response);
+                        throw new Error(response.error);
+                    }
+                }
+
+                // A blank stake was not sent. Keep that pick, with a reason,
+                // instead of wiping it when the staked picks succeed.
+                if (this.betSlipMode === 'singles') {
+                    const left = BookiSlip.unstakedLeftOnSlip(this.betSlipSelections, this.betSlipStakes);
+                    if (left.selections.length > 0) {
+                        this.betSlipLastSelections = JSON.parse(JSON.stringify(this.betSlipSelections));
+                        this.betSlipLastMode = this.betSlipMode;
+                        this.betSlipSelections = left.selections;
+                        this.betSlipStakes = {};
+                        this.betSlipMultiStake = '';
+                        this.betSlipFailedReasons = left.reasons;
+                        this.toast(
+                            left.placed + (left.placed === 1 ? ' pick placed. ' : ' picks placed. ') +
+                            'Enter a stake for the picks still here.',
+                            'success',
+                        );
+                        this.loadPlayerHome();
+                        releaseKey = true;
+                        this.isSubmittingBets = false;
+                        return;
+                    }
                 }
 
                 // Save selections for re-use, then clear slip
@@ -3397,6 +3591,7 @@ function dashboardApp() {
                 this.betSlipSelections = [];
                 this.betSlipStakes = {};
                 this.betSlipMultiStake = '';
+                this.betSlipFailedReasons = {};
 
                 // Show success
                 const msgs = this.betSlipConfirmationMessages;
@@ -3405,24 +3600,26 @@ function dashboardApp() {
 
                 // Refresh player data
                 this.loadPlayerHome();
+                releaseKey = true;
             } catch (err) {
                 // Log the error itself. This used to log a bare string, which
                 // meant the one place the real server message surfaced threw it
                 // away — a 404 looked identical to a network drop.
                 console.error('Submit bet slip error:', err);
                 const raw = err && err.message;
-                const message = this.humanizeBetError(raw);
-                // Always. An empty message used to fall through to a clear
-                // with nothing on screen.
+                const held = Object.values(this.betSlipFailedReasons || {});
+                const message = held[0] || this.humanizeBetError(raw);
                 this.toast(message || 'Failed to place pick', 'error');
 
-                // Keep the slip. line_no_longer_offered used to empty it and
-                // hide the panel in the same turn the toast was created, so
-                // the first failure looked silent: the pick was gone and no
-                // message stayed up. The member still has the pick and can
-                // swap it for the line the refresh is about to show.
+                if (raw === 'idempotency_payload_mismatch') releaseKey = true;
+
+                // A stale board means sync_games rewrote event/market ids.
+                // Release the slip key and reload the board, but keep the pick
+                // in the slip so the member can explicitly remove it and re-add
+                // the current line. The human copy says "Your pick is still here".
                 const disposition = submitFailureDisposition(raw);
                 if (disposition.refreshBoard) {
+                    releaseKey = true;
                     this.loadPlayerGames();
                     if (this.route === 'player-game' && this.selectedGameId) {
                         this.loadGameDetail(this.selectedGameId);
@@ -3430,6 +3627,7 @@ function dashboardApp() {
                 }
             }
 
+            if (releaseKey) BookiSlip.releaseSlipKey(window.sessionStorage, slipFingerprint);
             this.isSubmittingBets = false;
         },
 
@@ -3446,9 +3644,41 @@ function dashboardApp() {
          * actually hit onto copy that says what to do next, and pass anything
          * unrecognised through so a new server error is never swallowed.
          */
-        humanizeBetError(raw) {
+        parlayFailureReasons(response) {
+            const reasons = {};
+            const marketId = response && response.market_id
+                ? String(response.market_id).toLowerCase()
+                : '';
+            let matched = false;
+            this.betSlipSelections.forEach((sel, i) => {
+                const selId = sel.market_id ? String(sel.market_id).toLowerCase() : '';
+                if (marketId && selId === marketId) {
+                    reasons[i] = this.humanizeBetError(response.error, sel.market_type);
+                    matched = true;
+                }
+            });
+            if (!matched) {
+                this.betSlipSelections.forEach((sel, i) => {
+                    reasons[i] = this.humanizeBetError(response.error, sel.market_type);
+                });
+            }
+            return reasons;
+        },
+
+        humanizeBetError(raw, marketType) {
             const msg = String(raw || '');
+            if (msg === 'off_the_board' || msg === 'market_not_bettable' ||
+                msg === 'This market is not available to bet') {
+                return 'That line is off the board.';
+            }
             if (this.isStaleBoardError(msg)) {
+                // An alternate line or team total that the old superseded
+                // check refused is still the current price. Telling the
+                // member to remove it and re-add the same line fails again.
+                if (marketType === 'alternate_spread' || marketType === 'alternate_total' ||
+                    marketType === 'team_total') {
+                    return 'That line is still on the board. It could not be placed — your pick is still here.';
+                }
                 return 'That line is no longer offered. Your pick is still here — remove it and add the current line.';
             }
             if (/^Events locked/.test(msg) || msg === 'Event is locked for betting') {
@@ -3469,6 +3699,9 @@ function dashboardApp() {
             }
             if (msg === 'pro_required') return 'That feature needs Booki Pro.';
             if (msg === 'Unauthorized') return 'Your session has expired. Sign in again.';
+            if (msg === 'idempotency_payload_mismatch') {
+                return 'That slip was already sent with different details. Change it, or try the same slip again.';
+            }
             if (/^Stake must be/.test(msg)) return 'Enter a stake amount.';
             if (/^Odds must be/.test(msg)) return 'That price is no longer valid. Refresh and try again.';
             return msg || 'Failed to place pick';
@@ -3944,13 +4177,17 @@ function dashboardApp() {
             // disappear under a plain upper bound.
             const organizerHorizon = new Date(Date.now() + 6 * 24 * 60 * 60 * 1000).toISOString();
 
-            const { data, error } = await this.supabase
+            // PostgREST stops at 1000 rows and does not say so. Ordering by
+            // start_time ascending kept the oldest rows and cut off the 2027
+            // futures. Page until a short page comes back.
+            const { data, error } = await BookiPaging.fetchAllRows(() => this.supabase
                 .from('events')
                 .select('*')
                 .is('bookie_id', null)
                 .gte('start_time', fourteenDaysAgo)
                 .or(`start_time.lte.${organizerHorizon},away_team.eq.Outright`)
-                .order('start_time', { ascending: true });
+                .order('start_time', { ascending: true })
+                .order('id', { ascending: true }));
 
             if (error) {
                 console.error('Failed to load events');
@@ -5071,7 +5308,7 @@ function dashboardApp() {
                 if (response.error) {
                     this.toast(response.error, 'error');
                 } else {
-                    this.toast(`Pick graded as ${this.gradingOutcome}`, 'success');
+                    this.toast(response.settled ? `Pick settled as ${this.gradingOutcome}` : `Pick graded as ${this.gradingOutcome}`, 'success');
                     this.showGradeModal = false;
                     await this.loadPickDetail();
                 }
@@ -6059,6 +6296,7 @@ function dashboardApp() {
             if (bet.grade_result === 'win') return 'badge-won';
             if (bet.grade_result === 'loss') return 'badge-lost';
             if (bet.grade_result === 'push') return 'badge-push';
+            if (bet.grade_result === 'void') return 'badge-void';
             switch (bet.status) {
                 case 'settled': case 'graded': return 'badge-settled';
                 case 'pending': case 'accepted': case 'readyToGrade': return 'badge-pending';
@@ -6072,6 +6310,7 @@ function dashboardApp() {
             if (bet.grade_result === 'win') return 'Won';
             if (bet.grade_result === 'loss') return 'Lost';
             if (bet.grade_result === 'push') return 'Push';
+            if (bet.grade_result === 'void') return 'Void';
             switch (bet.status) {
                 case 'pending': return 'Pending';
                 case 'accepted': return 'Open';
