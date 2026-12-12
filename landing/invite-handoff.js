@@ -189,6 +189,36 @@
         return 'You\u2019re already in ' + who + '\u2019s group';
     }
 
+    // signup | login | ''. Anything else is ignored so a stray ?mode=
+    // cannot flip the form.
+    function readMode(search) {
+        var raw = '';
+        try {
+            var source = typeof search === 'string' ? search : global.location.search;
+            raw = new URLSearchParams(source).get('mode') || '';
+        } catch (e) {}
+        if (raw === 'signup' || raw === 'login') return raw;
+        return '';
+    }
+
+    // Logged-out destination. /dashboard/ stays HTTP 200; this is the query
+    // the page forwards to login.html. An invite wins the query string so
+    // the join flow still opens. mode=signup opens Create Account; mode=login
+    // and a missing mode leave the Log In form.
+    function loginLocation(opts) {
+        opts = opts || {};
+        var params = new URLSearchParams();
+        var code = normalize(opts.invite);
+        if (code) params.set('invite', code);
+        var mode = '';
+        if (opts.mode === 'signup' || opts.mode === 'login') mode = opts.mode;
+        else if (!('mode' in opts)) mode = readMode(opts.search);
+        if (mode) params.set('mode', mode);
+        var base = opts.base || 'login.html';
+        var q = params.toString();
+        return q ? (base + '?' + q) : base;
+    }
+
     function ensureInUrl(code) {
         try {
             var url = new URL(global.location.href);
@@ -218,6 +248,8 @@
         writeBlocked: writeBlocked,
         readBlocked: readBlocked,
         clearBlocked: clearBlocked,
+        readMode: readMode,
+        loginLocation: loginLocation,
         ensureInUrl: ensureInUrl,
         stripFromUrl: stripFromUrl,
         writeAwaiting: writeAwaiting,

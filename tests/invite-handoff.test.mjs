@@ -59,6 +59,23 @@ assert.equal(fresh.invite.emailConfirmOrigin('javascript:alert(1)'), '');
 
 assert.equal(fresh.invite.dashboardTarget('ab12'), '/dashboard/?invite=AB12');
 assert.equal(fresh.invite.dashboardTarget(''), '/dashboard/');
+
+assert.equal(fresh.invite.readMode('?mode=signup'), 'signup');
+assert.equal(fresh.invite.readMode('?mode=login'), 'login');
+assert.equal(fresh.invite.readMode('?mode=nope'), '');
+assert.equal(fresh.invite.loginLocation({ mode: 'signup', base: 'login.html' }), 'login.html?mode=signup');
+assert.equal(
+  fresh.invite.loginLocation({ invite: 'ab12cd', mode: 'signup', base: 'login.html' }),
+  'login.html?invite=AB12CD&mode=signup'
+);
+assert.equal(fresh.invite.loginLocation({ invite: 'ab12cd', mode: 'login', base: 'login.html' }), 'login.html?invite=AB12CD&mode=login');
+assert.equal(fresh.invite.loginLocation({ mode: '', base: 'login.html' }), 'login.html');
+
+const home = fs.readFileSync(new URL('../landing/index.html', import.meta.url), 'utf8');
+assert.match(home, /href="dashboard\/\?mode=signup" class="btn-primary">Get Started Free/);
+assert.match(home, /href="dashboard\/\?mode=signup" class="btn-primary pricing-btn">Upgrade to Pro/);
+assert.match(home, /href="dashboard\/login\.html" class="btn-nav-login">Log In/);
+assert.doesNotMatch(home, /href="dashboard\/login\.html\?mode=signup"/);
 assert.equal(fresh.invite.alreadyInGroupCopy('E2E Group'), 'You\u2019re already in E2E Group\u2019s group');
 assert.equal(fresh.invite.alreadyInGroupCopy('  '), 'You\u2019re already in this group');
 
@@ -67,6 +84,8 @@ assert.match(login, /emailRedirectTo: redirectTo/);
 assert.match(login, /writeAwaiting\(email\)/);
 assert.match(login, /startVerificationWatch\(\)/);
 assert.match(login, /readAwaiting/);
+assert.match(login, /preferSignup/);
+assert.match(login, /readMode\(\)/);
 assert.doesNotMatch(login, /bookisports\.com\/verify/);
 
 const verify = fs.readFileSync(new URL('../landing/verify.html', import.meta.url), 'utf8');

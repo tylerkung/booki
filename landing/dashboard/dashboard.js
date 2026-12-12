@@ -1034,11 +1034,16 @@ function dashboardApp() {
 
             // Check session. Keep a pending invite on the login URL — dropping
             // the query here is what sent invited people to organizer sign-up.
+            // ?mode=signup (marketing Get Started / Start Pro) is forwarded
+            // the same way. A session skips the login page entirely, so a
+            // logged-in click on /dashboard/?mode=signup stays in the app.
+            // This redirect is client-side: /dashboard/ itself still returns 200.
             const { data: { session } } = await this.supabase.auth.getSession();
             if (!session) {
                 const code = this.pendingInviteCode();
-                window.location.href = code
-                    ? ('login.html?invite=' + encodeURIComponent(code))
+                const mode = window.BookiInvite ? window.BookiInvite.readMode() : '';
+                window.location.href = window.BookiInvite
+                    ? window.BookiInvite.loginLocation({ invite: code, mode: mode, base: 'login.html' })
                     : 'login.html';
                 return;
             }

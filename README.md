@@ -431,6 +431,10 @@ The app is **local-first** with cloud sync:
 - **Bounded, resumable runs**: `max_games` plus a wall-clock guard, after nine games in one pass exceeded the 150s worker ceiling
 - Scheduled every 3h at `:25`; an unsettleable sport ingests each game once, so spend tracks new games rather than run frequency
 
+### Sprint 1: Signup opens Create Account
+
+- Logged-out **Get Started Free**, **Upgrade to Pro**, and **Start Pro** links go to `/dashboard/?mode=signup`. `/dashboard/` still returns HTTP 200. With no session, the page forwards `mode` (and an invite code, when the URL has one) to `login.html`, which opens Create Account for `mode=signup`. Log In links stay on the Log In form. A signed-in visit stays in the dashboard. `?invite=` still opens the player join flow.
+
 ### Phase 22: RLS on agreements and idempotency keys
 
 - **Migration 061, not applied yet.** `user_agreements` and `idempotency_keys` had RLS off and full grants to `anon` and `authenticated`, so the public anon key could read, write, and truncate both. 061 turns RLS on, keeps own-row select/insert on agreements, and leaves idempotency keys to `service_role` only

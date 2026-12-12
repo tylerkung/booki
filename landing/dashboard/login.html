@@ -170,7 +170,11 @@
         // showing. Create Account must not quietly start an organizer signup.
         let holdingInviteBlock = false;
         let pendingVerificationEmail = '';
-        const preferLogin = new URLSearchParams(window.location.search).get('mode') === 'login';
+        const authMode = window.BookiInvite
+            ? window.BookiInvite.readMode()
+            : '';
+        const preferLogin = authMode === 'login';
+        const preferSignup = authMode === 'signup';
 
         function currentInviteCode() {
             return window.BookiInvite ? window.BookiInvite.readCode() : '';
@@ -457,6 +461,13 @@
                 return 'awaiting';
             }
             startInviteFlow();
+            // No invite in hand: marketing CTAs arrive as ?mode=signup and
+            // should open Create Account, not the Log In form. An invite
+            // (player join) or an explicit ?mode=login already chose a form
+            // inside startInviteFlow, so this does not override those.
+            if (preferSignup && inviteMode === 'organizer' && !holdingInviteBlock) {
+                showSignUp();
+            }
             return 'form';
         }
 
