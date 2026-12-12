@@ -17,4 +17,33 @@ assert.equal(page.includes('cfb-bowl-pool.html'), false);
 assert.equal(page.includes('$59.99'), false);
 assert.equal(page.includes('App Store'), false);
 
+const linked = [
+  'landing/features.html',
+  'landing/about.html',
+  'landing/blog/how-we-built-booki.html',
+  'landing/blog/spreadsheet-template-tracking-picks.html',
+  'landing/blog/how-to-be-a-bookie-for-friends.html',
+  'landing/sitemap.xml',
+  'landing/llms.txt',
+];
+for (const file of linked) {
+  const text = fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+  assert.equal(text.includes('/cfb-bowl-pool'), true, file);
+  assert.equal(text.includes('cfb-bowl-pool.html'), false, file);
+}
+
+const untouched = [
+  'landing/pph-software-alternative.html',
+  'landing/vs/payperhead.html',
+  'landing/vs/perhead-cr.html',
+  'landing/vs/realbookies.html',
+  'landing/vs/price-per-player.html',
+  'landing/vs/ace-per-head.html',
+];
+for (const file of untouched) {
+  const text = fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+  assert.equal(text.includes('/cfb-bowl-pool'), false, file);
+  assert.equal(text.includes('bowl-pool'), false, file);
+}
+
 console.log('sprint2-bowl-pool: passed');

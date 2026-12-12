@@ -22,6 +22,7 @@ Booki (https://bookisports.com/) is a ledger: live odds, automated grading, cred
 
 ## Also
 
+- [Bowl pool & CFP pick'em tracker](https://bookisports.com/cfb-bowl-pool): track a group's bowl pool or College Football Playoff pick'em on one board. Free for up to 3 members; Pro is $49.99/month for up to 50. Members settle up among themselves. Booki never holds money and never takes bets.
 - [Homepage](https://bookisports.com/)
 - [About](https://bookisports.com/about)
 - [Pricing](https://bookisports.com/#pricing)
