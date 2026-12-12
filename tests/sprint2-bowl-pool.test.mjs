@@ -47,12 +47,27 @@ for (const file of untouched) {
 }
 
 const home = fs.readFileSync(new URL('../landing/index.html', import.meta.url), 'utf8');
-assert.match(home, /Run your group's book like a pro\. Every bet, every line, and every limit on one board, built for friend groups and private leagues\./);
+const heroStart = home.indexOf('<section class="v2-hero">');
+const heroEnd = home.indexOf('</section>', heroStart);
+const hero = home.slice(heroStart, heroEnd);
+assert.match(hero, /<h1 class="v2-display">Be The House\.<\/h1>/);
+assert.match(hero, /<p class="v2-hero-sub">Run your group's book like a pro\. Live lines, auto-grading, and Monday settle-up on one board\.<\/p>/);
+assert.match(hero, /href="dashboard\/\?mode=signup" class="btn-primary">Get Started Free/);
+assert.equal(hero.includes('v2-lede'), false);
+assert.equal(hero.includes('v2-fine'), false);
+assert.equal(hero.includes('v2-season'), false);
+assert.equal(hero.includes('Every bet, every line, and every limit'), false);
+const seasonAt = home.indexOf('class="v2-season"');
+const closerAt = home.indexOf('class="v2-closer"');
+assert.equal(seasonAt > closerAt, true);
 assert.match(home, /Bowl season runs through the CFP title game on January 25\. <a href="\/cfb-bowl-pool">Run your group's bowl pool/);
+assert.match(home, /class="v2-comply">Booki is pick-tracking software, not a sportsbook\. It never takes bets or holds money\. Members settle among themselves\./);
 assert.match(home, /Your group already has a book\. Give it a real board\./);
 assert.match(home, /Every bet, every line, every settle-up\. One board for your whole group\./);
 assert.match(home, /<title>Booki — Be The House\.<\/title>/);
 assert.match(home, /href="dashboard\/\?mode=signup" class="btn-primary">Get Started Free/);
+assert.match(home, /src="\/invite-handoff\.js"/);
+assert.match(home, /src="\/cta-params\.js"/);
 assert.equal(home.includes('Track Picks Like a Pro'), false);
 
 const help = fs.readFileSync(new URL('../landing/help/free-vs-pro.html', import.meta.url), 'utf8');
