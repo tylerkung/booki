@@ -3846,3 +3846,50 @@ input, button, select, textarea { font: inherit; }
     .gs-row-side { width: 100%; }
     .gs-row-side .btn { width: 100%; }
 }
+
+.gs-nudge { margin-top: var(--s-xl); }
+.gs-nudge-cta { margin-top: var(--s-lg); }
+.gs-nudge-note { margin-top: var(--s-md); text-align: center; }
+.nudge-row {
+    display: flex;
+    align-items: center;
+    gap: var(--s-md);
+    padding: var(--s-md) 0;
+    border-top: var(--hairline) solid var(--divider);
+}
+.nudge-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-circle);
+    background: var(--bg-elevated);
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: var(--fs-micro);
+    font-weight: var(--fw-semibold);
+}
+.nudge-suggest {
+    margin-top: var(--s-lg);
+    background: var(--bg-elevated);
+    border-radius: var(--radius-sm);
+    padding: var(--s-lg);
+}
+.nudge-suggest-label {
+    font-size: var(--fs-micro);
+    font-weight: var(--fw-semibold);
+    letter-spacing: var(--ls-caps);
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: var(--s-sm);
+}
+.nudge-suggest p {
+    margin: 0;
+    white-space: pre-wrap;
+    color: var(--text-secondary);
+}
+.modal-nudge {
+    max-width: var(--w-form);
+    box-shadow: var(--shadow-modal);
+}

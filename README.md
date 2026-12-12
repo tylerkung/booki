@@ -434,6 +434,7 @@ The app is **local-first** with cloud sync:
 ### Sprint 1: Signup opens Create Account
 
 - Logged-out **Get Started Free**, **Upgrade to Pro**, and **Start Pro** links go to `/dashboard/?mode=signup`. `/dashboard/` still returns HTTP 200. With no session, the page forwards `mode` (and an invite code, when the URL has one) to `login.html`, which opens Create Account for `mode=signup`. Log In links stay on the Log In form. A signed-in visit stays in the dashboard. `?invite=` still opens the player join flow.
+- While invites are still open, the same Get started view offers Nudge friends to join. Send nudge copies the message (and a shareable invite link when there is one) and can hand it to the Web Share sheet. It does not send email or text.
 - The organizer dashboard and welcome route show a first-week checklist: create a group, invite friends, make a first pick. Progress comes from the organizer record, active invites, joined members, and whether any pick exists. Create group, Invite friends, and Make a pick use the existing setup, invite modal, and events board.
 - A refused invite no longer sticks to later bare visits. Log In and Sign Up on that screen clear it. Landing pages forward `?invite=` onto the dashboard and login links. Pending Invites counts only invites that are still open: expired link invites sit in a collapsed Expired section, and an email that already belongs to a joined member is left off the list. The welcome screen and an empty dashboard offer Invite friends.
 

@@ -4128,6 +4128,33 @@
         </div>
     </template>
 
+    <!-- ── Nudge confirmation. Copy or share only — no email is sent. ── -->
+    <div class="modal-overlay" x-show="showNudgeModal" x-cloak
+         @click.self="showNudgeModal = false" x-transition>
+        <div class="modal modal-nudge" role="dialog" aria-modal="true" aria-labelledby="nudge-title">
+            <h2 id="nudge-title">Nudge these friends?</h2>
+            <p class="gs-card-sub">Send a reminder to the friends still waiting. This copies a message you can share. Booki does not email or text them.</p>
+            <template x-for="inv in firstWeek.activeInvites" :key="'nudge-' + inv.id">
+                <div class="nudge-row">
+                    <span class="nudge-avatar" x-text="nudgeInitials(inv)"></span>
+                    <div class="gs-row-copy">
+                        <div class="gs-row-title" x-text="nudgeLabel(inv)"></div>
+                        <div class="gs-row-help">Invited, not yet joined</div>
+                    </div>
+                    <span class="badge badge-scheduled">Pending</span>
+                </div>
+            </template>
+            <div class="nudge-suggest">
+                <div class="nudge-suggest-label">Suggested message</div>
+                <p x-text="joinNudgeMessage()"></p>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" @click="showNudgeModal = false">Cancel</button>
+                <button type="button" class="btn btn-accent" @click="shareJoinNudge()">Send nudge</button>
+            </div>
+        </div>
+    </div>
+
     <!-- ── Invite Modal ── -->
     <div class="modal-overlay" x-show="showInviteModal" x-cloak
          @click.self="showInviteModal = false; resetInviteModal()" x-transition>
@@ -4573,7 +4600,7 @@
         <div class="gs-wrap" x-show="showFirstWeek" x-cloak>
             <div class="page-header">
                 <h1>Get started</h1>
-                <p>Three steps to set up your group this week.</p>
+                <p x-text="firstWeek.pendingCount > 0 ? 'Your first week is in progress. The Invite friends step is still open.' : 'Three steps to set up your group this week.'"></p>
             </div>
             <div class="gs-card">
                 <div class="gs-card-head">
@@ -4631,6 +4658,26 @@
 
                 <p class="gs-done" x-show="firstWeek.allComplete">You're all set. Your group is ready for the week.</p>
             </div>
+
+            <div class="gs-card gs-nudge" x-show="firstWeek.pendingCount > 0">
+                <div class="gs-card-head">
+                    <h2 class="gs-card-title">Nudge friends to join</h2>
+                    <span class="gs-progress" x-text="firstWeek.joinedCount + ' joined · ' + firstWeek.pendingCount + ' pending'"></span>
+                </div>
+                <p class="gs-card-sub">Remind people who have not joined yet. A first-week prompt, not the Members list.</p>
+                <template x-for="inv in firstWeek.activeInvites" :key="inv.id">
+                    <div class="nudge-row">
+                        <span class="nudge-avatar" x-text="nudgeInitials(inv)"></span>
+                        <div class="gs-row-copy">
+                            <div class="gs-row-title" x-text="nudgeLabel(inv)"></div>
+                            <div class="gs-row-help">Invited, not yet joined</div>
+                        </div>
+                        <span class="badge badge-scheduled">Pending</span>
+                    </div>
+                </template>
+                <button type="button" class="btn btn-accent btn-block gs-nudge-cta" @click="showNudgeModal = true">Nudge to join</button>
+                <p class="gs-row-help gs-nudge-note">This copies a message you can share. Booki does not email or text them.</p>
+            </div>
         </div>
     </template>
     <script>
@@ -4648,6 +4695,7 @@
     <script src="/invite-handoff.js"></script>
     <script src="pending-invites.js"></script>
     <script src="first-week.js"></script>
+    <script src="join-nudge.js"></script>
     <script src="board_markets.js"></script>
     <script src="slip-payload.js"></script>
     <script src="paging.js"></script>

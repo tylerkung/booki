@@ -902,6 +902,7 @@ function dashboardApp() {
                     allComplete: false,
                     joinedCount: 0,
                     pendingCount: 0,
+                    activeInvites: [],
                 };
             }
             return window.BookiFirstWeek.checklistState({
@@ -922,12 +923,58 @@ function dashboardApp() {
             window.location.hash = '#/events';
         },
 
+        nudgeLabel(inv) {
+            if (!inv) return 'Invite';
+            if (inv.email) return inv.email;
+            return inv.invite_code || 'Link invite';
+        },
+
+        nudgeInitials(inv) {
+            const raw = String((inv && (inv.email || inv.invite_code)) || '?');
+            const local = raw.split('@')[0];
+            return local.slice(0, 2).toUpperCase();
+        },
+
+        joinNudgeMessage() {
+            const invites = (this.firstWeek && this.firstWeek.activeInvites) || [];
+            if (window.BookiJoinNudge) return window.BookiJoinNudge.message(invites);
+            return 'You are invited to join our group on Booki. Use your invite to get started.';
+        },
+
+        // Copy, and share when the browser offers it. Never sends email or text.
+        async shareJoinNudge() {
+            const text = this.joinNudgeMessage();
+            let copied = false;
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(text);
+                    copied = true;
+                }
+            } catch (e) {
+                copied = false;
+            }
+            let shared = false;
+            if (typeof navigator.share === 'function') {
+                try {
+                    await navigator.share({ text: text });
+                    shared = true;
+                } catch (e) {
+                    shared = false;
+                }
+            }
+            this.showNudgeModal = false;
+            if (shared) this.toast('Nudge ready to share', 'success');
+            else if (copied) this.toast('Nudge copied. Paste it into a message to your group.', 'success');
+            else this.toast('Could not copy the nudge', 'error');
+        },
+
         // ── Modals ──
         // Line-change confirmation. Populated when the server reports that a
         // price moved between the member seeing it and submitting.
         lineChanges: [],          // [{ market_id, submitted_odds, current_odds, current_side }]
         isConfirmingLineChange: false,
         showInviteModal: false,
+        showNudgeModal: false,
         // '' until the organizer picks. An emailed invite and a shareable link
         // are different objects on the server — one is addressed to a verified
         // person and never expires for them, the other is a bearer code that
