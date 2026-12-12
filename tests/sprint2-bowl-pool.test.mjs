@@ -55,4 +55,9 @@ assert.match(home, /<title>Booki — Be The House\.<\/title>/);
 assert.match(home, /href="dashboard\/\?mode=signup" class="btn-primary">Get Started Free/);
 assert.equal(home.includes('Track Picks Like a Pro'), false);
 
+const help = fs.readFileSync(new URL('../landing/help/free-vs-pro.html', import.meta.url), 'utf8');
+assert.match(help, /\$49\.99 per month/);
+assert.equal(help.includes('$59.99'), false);
+assert.equal(/App Store/i.test(help), false);
+
 console.log('sprint2-bowl-pool: passed');
