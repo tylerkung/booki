@@ -27,6 +27,7 @@ jobs:
           node tests/invite-handoff.test.mjs
           node tests/join-nudge.test.mjs
           node tests/pending-invites.test.mjs
+          node tests/sprint2-bowl-pool.test.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x

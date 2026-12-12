@@ -22,6 +22,20 @@ for (const [from, to] of rules) {
   assert.equal(fs.existsSync(new URL('../landing/' + file, import.meta.url)), true, file);
 }
 
+const bowlRedirects = [
+  ['/cfb-bowl-pool.html', '/cfb-bowl-pool'],
+  ['/bowl-pool', '/cfb-bowl-pool'],
+  ['/cfp-bowl-pool', '/cfb-bowl-pool'],
+];
+for (const [from, to] of bowlRedirects) {
+  const block = toml.slice(toml.indexOf(`from = "${from}"`));
+  assert.equal(block.startsWith(`from = "${from}"`), true, from);
+  assert.match(block.slice(0, 160), new RegExp(`to = "${to}"`));
+  assert.match(block.slice(0, 180), /status = 301/);
+  assert.match(block.slice(0, 220), /force = true/);
+}
+assert.equal(fs.existsSync(new URL('../landing/cfb-bowl-pool.html', import.meta.url)), true);
+
 const root = fs.readFileSync(new URL('../netlify.toml', import.meta.url), 'utf8');
 assert.equal(root.includes('pph-software-alternative.html'), false);
 

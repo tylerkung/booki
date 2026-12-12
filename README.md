@@ -434,6 +434,7 @@ The app is **local-first** with cloud sync:
 ### Sprint 1: Signup opens Create Account
 
 - Logged-out **Get Started Free**, **Upgrade to Pro**, and **Start Pro** links go to `/dashboard/?mode=signup`. `/dashboard/` still returns HTTP 200. With no session, the page forwards `mode` (and an invite code, when the URL has one) to `login.html`, which opens Create Account for `mode=signup`. Log In links stay on the Log In form. A signed-in visit stays in the dashboard. `?invite=` still opens the player join flow.
+- `/cfb-bowl-pool` is the bowl-pool and CFP pick'em page. `/bowl-pool` and `/cfp-bowl-pool` 301 there. Pro leads at $49.99/month; Free for up to 3 members is the secondary signup link. Both go to `/dashboard/?mode=signup`.
 - The best-PPH blog post links the five clean `/vs/` pages and uses Start Pro — $49.99/month (signup, not a free CTA) after the comparison table and in the closing section.
 - `/pph-software-alternative.html` and the five `/vs/*.html` URLs 301 to the clean path. The HTML files stay on disk so the clean URL still returns 200.
 - While invites are still open, the same Get started view offers Nudge friends to join. Send nudge copies the message (and a shareable invite link when there is one) and can hand it to the Web Share sheet. It does not send email or text.

@@ -73,6 +73,28 @@
   status = 301
   force = true
 
+# Bowl pool. The file stays cfb-bowl-pool.html so pretty URLs serve
+# /cfb-bowl-pool with 200. The .html copy and the two earlier slugs 301 here.
+# force keeps the real file from shadowing the .html rule. The clean path is
+# not a source, so this does not loop.
+[[redirects]]
+  from = "/cfb-bowl-pool.html"
+  to = "/cfb-bowl-pool"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/bowl-pool"
+  to = "/cfb-bowl-pool"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/cfp-bowl-pool"
+  to = "/cfb-bowl-pool"
+  status = 301
+  force = true
+
 [[headers]]
   for = "/*"
   [headers.values]
