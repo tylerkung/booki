@@ -2996,7 +2996,8 @@ body.v2 .v2-hero-sub {
     line-height: 1.25;
     color: var(--v2-chalk);
     letter-spacing: -0.03em;
-    margin: 0 0 12px;
+    margin: 0 0 28px;
+    max-width: 16em;
     font-weight: 500;
 }
 
@@ -3386,6 +3387,15 @@ body.v2 .v2-closer .btn-primary {
     background: #07110E;
     color: #F4F6FA;
     flex-shrink: 0;
+}
+
+body.v2 .v2-season-slot {
+    padding: 28px 0 40px;
+}
+
+body.v2 .v2-season-slot .v2-season {
+    margin: 0;
+    max-width: 40rem;
 }
 
 /* FAQ */
