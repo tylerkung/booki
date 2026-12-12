@@ -80,53 +80,116 @@
 }
     </script>
 </head>
-<body>
+<body class="v2">
     <nav class="site-nav">
-        <div class="container nav-content">
-            <a href="index.html" class="nav-logo">
-                <img src="assets/logo-booki-blk.svg" alt="Booki" />
-            </a>
+        <div class="v2-nav-bar">
+            <a href="index.html" class="v2-logo">Booki<span>.</span></a>
             <div class="nav-links">
                 <a href="features.html" class="nav-link">Features</a>
-                <a href="help/" class="nav-link">Help</a>
-                <a href="blog/" class="nav-link">Blog</a>
                 <a href="index.html#pricing" class="nav-link">Pricing</a>
+                <a href="blog/" class="nav-link">Blog</a>
             </div>
-            <div class="nav-actions">
-                <a href="dashboard/login.html" class="btn-nav-login">Log In</a>
-                <a href="dashboard/?mode=signup" class="btn-primary btn-nav">Start Pro &mdash; $49.99/month</a>
+            <div class="v2-nav-end v2-nav-long">
+                <div class="nav-actions">
+                    <a href="dashboard/login.html" class="btn-nav-login">Log In</a>
+                    <a href="dashboard/?mode=signup" class="btn-primary btn-nav">Start Pro &mdash; $49.99/month</a>
+                </div>
+                <button class="nav-hamburger" aria-label="Toggle menu" type="button"><span></span><span></span><span></span></button>
             </div>
-            <button class="nav-hamburger" aria-label="Toggle menu">
-                <span></span><span></span><span></span>
-            </button>
         </div>
         <div class="nav-mobile">
             <a href="features.html" class="nav-link">Features</a>
-            <a href="help/" class="nav-link">Help</a>
-            <a href="blog/" class="nav-link">Blog</a>
             <a href="index.html#pricing" class="nav-link">Pricing</a>
+            <a href="blog/" class="nav-link">Blog</a>
+            <a href="help/" class="nav-link">Help</a>
             <a href="dashboard/login.html" class="nav-link">Log In</a>
             <a href="dashboard/?mode=signup" class="btn-primary btn-nav-mobile">Start Pro &mdash; $49.99/month</a>
         </div>
     </nav>
-
     <main>
-        <!-- Hero -->
-        <section class="features-hero">
-            <div class="container">
-                <span class="eyebrow">PPH Alternative</span>
-                <h1>Stop paying per head for a casino<br><span class="gradient-text">your players don&rsquo;t use.</span></h1>
-                <p class="features-hero-sub">Booki is the ledger. Live odds, automated grading, credit limits, and settlement. $49.99/month for up to 50 members. Not a sportsbook. We never touch the money.</p>
-                <div class="pph-hero-actions">
+        <section class="v2-page-hero">
+            <div class="v2-wrap v2-feature-hero">
+                <div>
+                    <h1 class="v2-page-h v2-page-h--pph">The modern alternative to pay-per-head software.</h1>
+                    <p class="v2-lede">Booki charges one flat monthly rate for your whole group, so friend groups and organizers stop paying per player, per week.</p>
                     <a href="dashboard/?mode=signup" class="btn-primary btn-pph-cta">Start Pro &mdash; $49.99/month</a>
-                    <a href="#calculator" class="btn-secondary btn-pph-cta">See what 20 players costs you on PPH</a>
+                </div>
+                <div>
+                    <div class="v2-flat-card">
+                        <span class="v2-kicker">Booki Pro</span>
+                        <p class="v2-fig">$49.99/mo flat</p>
+                        <p>Up to 50 members · web only</p>
+                    </div>
+                    <p class="v2-vs">VS</p>
+                    <div class="v2-flat-card v2-flat-card--ghost">
+                        <span class="v2-kicker">Traditional pay-per-head</span>
+                        <p class="v2-fig">$5–$10</p>
+                        <p>per member, per week</p>
+                    </div>
                 </div>
             </div>
         </section>
 
-        <div class="section-divider"></div>
+        <section class="v2-section" id="comparison">
+            <div class="v2-wrap">
+                <h2 class="v2-section-h">Booki vs. traditional PPH</h2>
+                <div class="v2-table-wrap">
+                    <table class="v2-compare">
+                        <thead><tr><th></th><th>Booki</th><th>Traditional PPH</th></tr></thead>
+                        <tbody>
+                            <tr><td>Pricing model</td><td>$49.99/mo flat</td><td>$5–$10 per member, per week</td></tr>
+                            <tr><td>Group size</td><td>Up to 50 members on Pro</td><td>Billed per active player</td></tr>
+                            <tr><td>Setup time</td><td>Minutes, in your browser</td><td>Provider account setup</td></tr>
+                            <tr><td>Grading &amp; standings</td><td>Automatic, with live standings</td><td>Varies by provider</td></tr>
+                            <tr><td>Interface</td><td>Clean mobile web board</td><td>Operator-style back office</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
 
-        <!-- Qualifier: says plainly who should NOT switch. The page is worth
+        <section class="v2-section" style="padding-top:0">
+            <div class="v2-wrap">
+                <h2 class="v2-section-h">Why organizers switch</h2>
+                <div class="v2-why">
+                    <article><i></i><h3>Predictable flat rate</h3><p>One monthly price, whether you have 8 members or 48.</p></article>
+                    <article><i></i><h3>Clean mobile web board</h3><p>Members pick from any phone browser. Nothing to download.</p></article>
+                    <article><i></i><h3>Zero Monday math</h3><p>Picks grade themselves, and each member's week nets to one number.</p></article>
+                </div>
+            </div>
+        </section>
+
+        <section class="v2-section" id="pricing" style="padding-top:0">
+            <div class="v2-wrap">
+                <h2 class="v2-section-h">Flat rate. Not per head.</h2>
+                <div class="v2-prices v2-prices--two">
+                    <article class="v2-price v2-price--pro">
+                        <h3>Pro</h3>
+                        <p class="v2-fig">$49.99</p>
+                        <p class="v2-per">/ month</p>
+                        <ul>
+                            <li>Up to 50 members</li>
+                            <li>Parlays and futures</li>
+                            <li>Exposure tools · web only</li>
+                        </ul>
+                        <a href="dashboard/?mode=signup" class="btn-primary">Start Pro &mdash; $49.99/month</a>
+                    </article>
+                    <article class="v2-price v2-price--muted">
+                        <h3>Traditional PPH</h3>
+                        <p class="v2-fig"><s>$5–$10</s></p>
+                        <p class="v2-per">/ member / week</p>
+                        <ul>
+                            <li>Charged per player</li>
+                            <li>Every week</li>
+                            <li>Not how Booki works</li>
+                        </ul>
+                    </article>
+                </div>
+                <p class="v2-comply">Booki is pick-tracking software, not a sportsbook. It never takes bets or holds money; members settle among themselves.</p>
+            </div>
+        </section>
+
+<!-- Qualifier: says plainly who should NOT switch. The page is worth
              less without it — a comparison that never concedes anything reads
              as a pitch, and the ICP here can tell. -->
         <section class="seo-section">
@@ -270,36 +333,34 @@
             </div>
         </section>
 
-        <section class="final-cta">
-            <div class="container">
-                <h2 class="final-cta-headline"><span class="gradient-text">Ready to ditch per-head billing?</span></h2>
-                <p class="final-cta-sub">Start Pro. Invite your book. Carry over current balances and go.</p>
+        
+        <section class="v2-closer">
+            <div class="v2-wrap v2-closer-inner">
+                <div>
+                    <h2>Be The House.</h2>
+                    <p>Ready to ditch per-head billing? Start Pro. Invite your book. Carry over current balances and go.</p>
+                </div>
                 <a href="dashboard/?mode=signup" class="btn-primary btn-pph-cta btn-pph-cta-lg">Start Pro &mdash; $49.99/month</a>
             </div>
         </section>
     </main>
-
     <footer class="footer">
-        <div class="container footer-content">
-            <img src="assets/logo-booki-blk.svg" alt="Booki" class="footer-logo" />
-            <p class="footer-copyright">&copy; 2026 Booki. All rights reserved.</p>
+        <div class="v2-footer-bar">
+            <a href="index.html" class="v2-logo">Booki<span>.</span></a>
             <div class="footer-links">
                 <a href="features.html">Features</a>
+                <a href="index.html#pricing">Pricing</a>
                 <a href="blog/">Blog</a>
-                <a href="/pph-software-alternative">PPH Alternative</a>
-                <a href="about.html">About</a>
-                <a href="privacy.html">Privacy Policy</a>
-                <a href="terms.html">Terms of Service</a>
-                <a href="https://x.com/booki_sports" target="_blank" rel="noopener">Twitter</a>
+                <a href="privacy.html">Privacy</a>
+                <a href="terms.html">Terms</a>
             </div>
+            <p class="v2-footer-copy">&copy; 2026 Booki · bookisports.com</p>
         </div>
     </footer>
     <script>
-        // Mobile nav toggle
         document.querySelector('.nav-hamburger').addEventListener('click', function() {
             document.querySelector('.site-nav').classList.toggle('nav-open');
         });
-        // Auth-aware nav: swap Log In / Get Started with profile link if logged in
         (function() {
             try {
                 var raw = localStorage.getItem('sb-vstfauqufwpdytmvjyfz-auth-token');
@@ -318,32 +379,10 @@
                     if (login) login.remove();
                     if (cta) cta.outerHTML = profileHTML;
                 }
-            } catch(e) {}
+            } catch (e) {}
         })();
-
-        // Waitlist form submission with success state
-        document.querySelectorAll('.waitlist-form').forEach(function(form) {
-            form.addEventListener('submit', function(e) {
-                e.preventDefault();
-                var data = new URLSearchParams(new FormData(form)).toString();
-                fetch('/', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: data
-                }).then(function() {
-                    form.style.display = 'none';
-                    var success = form.parentElement.querySelector('.waitlist-success');
-                    if (success) success.style.display = 'block';
-                }).catch(function() {
-                    form.style.display = 'none';
-                    var success = form.parentElement.querySelector('.waitlist-success');
-                    if (success) success.style.display = 'block';
-                });
-            });
-        });
     </script>
-
-    <script>
+<script>
         // Cost calculator. monthly = players x rate x 4.33 weeks.
         (function () {
             var players = document.getElementById('calc-players');
@@ -404,8 +443,7 @@
             render();
         })();
     </script>
-    <script src="attribution.js"></script>
-
+        <script src="attribution.js"></script>
     <script src="/invite-handoff.js"></script>
     <script src="/cta-params.js"></script>
 </body>

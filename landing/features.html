@@ -26,304 +26,219 @@
     <link rel="canonical" href="https://bookisports.com/features.html">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="tokens.css">
     <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="v2">
     <nav class="site-nav">
-        <div class="container nav-content">
-            <a href="index.html" class="nav-logo">
-                <img src="assets/logo-booki-blk.svg" alt="Booki" />
-            </a>
+        <div class="v2-nav-bar">
+            <a href="index.html" class="v2-logo">Booki<span>.</span></a>
             <div class="nav-links">
                 <a href="features.html" class="nav-link active">Features</a>
-                <a href="help/" class="nav-link">Help</a>
-                <a href="blog/" class="nav-link">Blog</a>
                 <a href="index.html#pricing" class="nav-link">Pricing</a>
+                <a href="blog/" class="nav-link">Blog</a>
             </div>
-            <div class="nav-actions">
-                <a href="dashboard/login.html" class="btn-nav-login">Log In</a>
-                <a href="dashboard/?mode=signup" class="btn-primary btn-nav">Get Started Free</a>
+            <div class="v2-nav-end">
+                <div class="nav-actions">
+                    <a href="dashboard/login.html" class="btn-nav-login">Log In</a>
+                    <a href="dashboard/?mode=signup" class="btn-primary btn-nav">Get Started Free</a>
+                </div>
+                <button class="nav-hamburger" aria-label="Toggle menu" type="button"><span></span><span></span><span></span></button>
             </div>
-            <button class="nav-hamburger" aria-label="Toggle menu">
-                <span></span><span></span><span></span>
-            </button>
         </div>
         <div class="nav-mobile">
             <a href="features.html" class="nav-link active">Features</a>
-            <a href="help/" class="nav-link">Help</a>
-            <a href="blog/" class="nav-link">Blog</a>
             <a href="index.html#pricing" class="nav-link">Pricing</a>
+            <a href="blog/" class="nav-link">Blog</a>
+            <a href="help/" class="nav-link">Help</a>
             <a href="dashboard/login.html" class="nav-link">Log In</a>
             <a href="dashboard/?mode=signup" class="btn-primary btn-nav-mobile">Get Started Free</a>
         </div>
     </nav>
-
     <main>
-        <!-- Hero -->
-        <section class="features-hero">
-            <div class="container">
-                <span class="eyebrow reveal">Platform Features</span>
-                <h1 class="reveal">Automated pick tracking and<br><span class="gradient-text">bankroll management for your group.</span></h1>
-                <p class="features-hero-sub reveal">From odds integration to settlement reconciliation, Booki handles every step with atomic transactions and a tamper-evident ledger. Here's what's under the hood.</p>
-            </div>
-        </section>
-
-        <div class="section-divider"></div>
-
-        <!-- BLOCK 1: Hero feature — full-width centered -->
-        <section class="ft-hero-feature reveal">
-            <div class="container">
-                <div class="ft-hero-feature-inner">
-                    <div class="ft-hero-icon reveal">
-                        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
-                    </div>
-                    <h2 class="reveal">Fully automated grading and settlement. Zero manual work.</h2>
-                    <p class="reveal">Games sync. Odds update. Picks get graded. Balances settle through atomic transactions. Everything runs on autopilot so you can focus on your group, not a spreadsheet.</p>
-                    <div class="ft-hero-pills reveal">
-                        <span class="ft-pill">Hourly odds integration</span>
-                        <span class="ft-pill">Live score tracking</span>
-                        <span class="ft-pill">Automated grading</span>
-                        <span class="ft-pill">Instant settlement</span>
-                        <span class="ft-pill">Catch-up grading</span>
-                        <span class="ft-pill">Stale pick voiding</span>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <div class="section-divider"></div>
-
-        <!-- BLOCK 2: Three-card grid -->
-        <section class="ft-trio">
-            <div class="container">
-                <div class="ft-trio-grid reveal-stagger">
-                    <div class="ft-trio-card reveal">
-                        <div class="ft-trio-icon">
-                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                        </div>
-                        <h3>Member &amp; Bankroll Management</h3>
-                        <p>Invite friends via text or email. Set individual credit limits and win limits for precise bankroll management. Smart attention tags flag who's on a heater, who's overdue, and who's pushing limits.</p>
-                        <ul class="ft-trio-list">
-                            <li>One-tap invite links</li>
-                            <li>Per-member credit &amp; win limits</li>
-                            <li>Attention tags &amp; alerts</li>
-                        </ul>
-                    </div>
-                    <div class="ft-trio-card reveal">
-                        <div class="ft-trio-icon">
-                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>
-                        </div>
-                        <h3>Pick &amp; Parlay Tracking</h3>
-                        <p>Singles, multi-picks, futures, and alternate lines. Every pick is timestamped, odds-locked at submission, and tracked through automated grading and settlement reconciliation.</p>
-                        <ul class="ft-trio-list">
-                            <li>Batch submission</li>
-                            <li>Moneyline, spread &amp; totals</li>
-                            <li>Parlay tracking &amp; futures</li>
-                        </ul>
-                    </div>
-                    <div class="ft-trio-card reveal">
-                        <div class="ft-trio-icon">
-                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg>
-                        </div>
-                        <h3>Settlement &amp; Tamper-Evident Ledger</h3>
-                        <p>Balances update the moment picks are graded. One-tap settle ups backed by a hash-chain audit trail. Every transaction is cryptographically linked, creating an immutable record everyone can trust.</p>
-                        <ul class="ft-trio-list">
-                            <li>Atomic settlement transactions</li>
-                            <li>Hash-chain audit trail</li>
-                            <li>Immutable ledger entries</li>
-                        </ul>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <div class="section-divider"></div>
-
-        <!-- BLOCK 3: Wide split — Live Odds & Games -->
-        <section class="ft-split reveal">
-            <div class="container ft-split-inner">
-                <div class="ft-split-visual reveal">
-                    <div class="ft-split-card">
-                        <div class="ft-split-card-row">
-                            <span class="ft-sport-badge">NFL</span>
-                            <span class="ft-sport-badge">NBA</span>
-                            <span class="ft-sport-badge">MLB</span>
-                            <span class="ft-sport-badge">NHL</span>
-                            <span class="ft-sport-badge">NCAAF</span>
-                            <span class="ft-sport-badge">NCAAB</span>
-                            <span class="ft-sport-badge">Golf</span>
-                            <span class="ft-sport-badge">Soccer</span>
-                        </div>
-                        <div class="ft-split-card-row ft-split-card-row--game">
-                            <div class="ft-game-mock">
-                                <div class="ft-game-teams">
-                                    <span>LAL</span>
-                                    <span>BOS</span>
-                                </div>
-                                <div class="ft-game-odds">
-                                    <span class="ft-odds">-110</span>
-                                    <span class="ft-odds">+3.5</span>
-                                    <span class="ft-odds">o215</span>
-                                </div>
-                            </div>
-                        </div>
-                        <div class="ft-split-card-live">
-                            <span class="ft-live-dot"></span> Live scores updating
-                        </div>
-                    </div>
-                </div>
-                <div class="ft-split-text reveal">
-                    <span class="feature-number">Odds Integration &amp; Live Games</span>
-                    <h2>20+ sports.<br>Real-time line movement.</h2>
-                    <p>NFL, NBA, MLB, NHL, college sports, golf, soccer, and more. Booki's odds integration syncs every market automatically and tracks real-time line movement across all sports. Sport hub pages let your group browse by league. Live scores update as games happen, triggering automated grading the moment a game goes final. Running a bowl pool or CFP pick'em this season? <a href="/cfb-bowl-pool">See the bowl pool board</a>.</p>
-                    <ul class="feature-detail-list">
-                        <li>Real-time line movement tracking</li>
-                        <li>Sport hub pages with league sub-tabs</li>
-                        <li>Live score monitoring with auto-grading</li>
-                        <li>Futures &amp; outrights for every sport</li>
-                    </ul>
-                </div>
-            </div>
-        </section>
-
-        <div class="section-divider"></div>
-
-        <!-- BLOCK 4: Wide split flipped — Analytics -->
-        <section class="ft-split ft-split--flipped reveal">
-            <div class="container ft-split-inner">
-                <div class="ft-split-visual reveal">
-                    <div class="ft-split-card">
-                        <div class="ft-split-card-row ft-split-card-row--stats">
-                            <div class="ft-stat-mock">
-                                <span class="ft-stat-label">PnL</span>
-                                <span class="ft-stat-value ft-stat-value--green">+$1,240</span>
-                            </div>
-                            <div class="ft-stat-mock">
-                                <span class="ft-stat-label">Open</span>
-                                <span class="ft-stat-value">12</span>
-                            </div>
-                            <div class="ft-stat-mock">
-                                <span class="ft-stat-label">Members</span>
-                                <span class="ft-stat-value">8</span>
-                            </div>
-                        </div>
-                        <div class="ft-split-card-row ft-split-card-row--tags">
-                            <span class="ft-tag ft-tag--hot">On Heater</span>
-                            <span class="ft-tag ft-tag--alert">Overdue</span>
-                            <span class="ft-tag ft-tag--whale">Whale</span>
-                            <span class="ft-tag ft-tag--cold">Cold Streak</span>
-                        </div>
-                    </div>
-                </div>
-                <div class="ft-split-text reveal">
-                    <span class="feature-number">Analytics &amp; Insights</span>
-                    <h2>Full visibility.<br>Miss nothing.</h2>
-                    <p>PnL trends, member performance, open activity, and smart attention tags that surface who needs your attention. Drill into individual member analytics for pick history, bankroll management metrics, and performance breakdowns.</p>
-                    <ul class="feature-detail-list">
-                        <li>PnL dashboard with 1D / 1W / 1M / All filters</li>
-                        <li>Member-level stats &amp; pick history</li>
-                        <li>Smart attention tags &amp; alerts</li>
-                        <li>Web dashboard for desktop management</li>
-                    </ul>
-                </div>
-            </div>
-        </section>
-
-        <!-- BLOCK 5: Platform strip -->
-        <section class="platform-strip">
-            <div class="container">
-                <h2 class="section-headline reveal">Available everywhere.</h2>
-                <p class="platform-strip-sub reveal">One platform for odds integration, parlay tracking, and settlement reconciliation on any device. Desktop, tablet, or phone&mdash;just open your browser.</p>
-                <div class="platform-cards reveal-stagger">
-                    <div class="platform-card reveal-scale">
-                        <div class="platform-card-icon">
-                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-                        </div>
-                        <h3>Web App</h3>
-                        <p>Members browse games, submit picks, and track their record from any browser. Organizers manage bankroll, review analytics, and run settlement reconciliation from the same platform.</p>
-                    </div>
-                    <div class="platform-card reveal-scale">
-                        <div class="platform-card-icon">
-                            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="12" height="20" x="6" y="2" rx="2"/><path d="M12 18h.01"/></svg>
-                        </div>
-                        <h3>Mobile Friendly</h3>
-                        <p>The web app is fully optimized for mobile browsers. No download required — just open and go.</p>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- BLOCK 6: Capability grid -->
-        <section class="capabilities">
-            <div class="container">
-                <h2 class="section-headline reveal">And everything else.</h2>
-                <div class="capabilities-grid reveal-stagger">
-                    <div class="capability reveal-scale">
-                        <h3>Server-Authoritative</h3>
-                        <p>Every pick, grade, and settlement runs through secure server-side functions with atomic transactions. No client-side manipulation is possible.</p>
-                    </div>
-                    <div class="capability reveal-scale">
-                        <h3>Tamper-Evident Ledger</h3>
-                        <p>Every transaction is hash-chained into an immutable audit trail. Balances are cryptographically verifiable and permanent once written.</p>
-                    </div>
-                    <div class="capability reveal-scale">
-                        <h3>Branded Invite Emails</h3>
-                        <p>Invites go out as branded emails with one-tap claim links. No more copying codes into group chats.</p>
-                    </div>
-                    <div class="capability reveal-scale">
-                        <h3>Odds Format Preference</h3>
-                        <p>American, decimal, or fractional. Each member selects their preferred format and it applies across the entire platform.</p>
-                    </div>
-                    <div class="capability reveal-scale">
-                        <h3>Pro Subscription</h3>
-                        <p>Free tier for small groups. Pro unlocks up to 50 members, advanced analytics, and priority support.</p>
-                    </div>
-                    <div class="capability reveal-scale">
-                        <h3>End-to-End Automation</h3>
-                        <p>Odds integration runs hourly. Scores refresh in real time. Picks are graded and settled automatically through atomic transactions. Zero manual work.</p>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <div class="section-divider"></div>
-
-        <!-- CTA -->
-        <section class="final-cta">
-            <div class="container">
-                <h2 class="final-cta-headline"><span class="gradient-text">Ready to be the house?</span></h2>
-                <p class="final-cta-sub">Start tracking picks with automated grading, parlay tracking, and a tamper-evident ledger. Or explore our <a href="blog/" style="color: var(--accent); text-decoration: underline;">blog</a> for tips and guides.</p>
-                <div class="hero-buttons" style="justify-content: center; margin-top: 24px;">
+        <section class="v2-page-hero">
+            <div class="v2-wrap">
+                <h1 class="v2-page-h">Everything you need to run your group's book.</h1>
+                <p class="v2-lede">Live lines, one-tap picks, auto-grading, and a clean Monday settle-up, all on one web board.</p>
+                <div class="v2-actions">
                     <a href="dashboard/?mode=signup" class="btn-primary">Get Started Free</a>
                 </div>
-                <p class="waitlist-privacy">Free for up to 3 members. No credit card required.</p>
+                <div class="v2-pills">
+                    <a href="#live-board">↓ Live Board</a>
+                    <a href="#auto-grading">↓ Auto-Grading</a>
+                    <a href="#exposure">↓ Exposure</a>
+                    <a href="#settle-up">↓ Settle-Up</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="v2-section" id="live-board">
+            <div class="v2-wrap v2-split">
+                <div class="v2-copy">
+                    <h2 class="v2-section-h">Live board. One-tap picks.</h2>
+                    <p>Every game and line sits on one board. Members tap a side, and picks lock at kickoff.</p>
+                    <ul class="v2-bullets">
+                        <li>Spreads, totals, and moneylines</li>
+                        <li>Picks lock automatically at kickoff</li>
+                        <li>Works in any phone browser</li>
+                    </ul>
+                    <p class="v2-fine">Running a bowl pool or CFP pick'em this season? <a href="/cfb-bowl-pool">See the bowl pool board</a>.</p>
+                </div>
+                <div class="v2-board v2-board--cyan">
+                    <div class="v2-board-top"><span class="v2-board-title">Sunday Board</span><span class="v2-tag">Sample snapshot</span></div>
+                    <div class="v2-cols"><span></span><span>Spread</span><span>Total</span><span>ML</span></div>
+                    <div class="v2-game">
+                        <div class="v2-game-time">Dec 13 · 10:00 AM PT</div>
+                        <div class="v2-side"><span class="v2-team">Kansas City Chiefs</span><span class="v2-cell"><b>−2.5</b><i>−114</i></span><span class="v2-cell"><b>O 48.5</b><i>−106</i></span><span class="v2-cell"><b>−145</b></span></div>
+                        <div class="v2-side"><span class="v2-team">Cincinnati Bengals</span><span class="v2-cell"><b>+2.5</b><i>−105</i></span><span class="v2-cell"><b>U 48.5</b><i>−113</i></span><span class="v2-cell"><b>+122</b></span></div>
+                    </div>
+                    <div class="v2-game">
+                        <div class="v2-game-time">Dec 13 · 1:25 PM PT</div>
+                        <div class="v2-side"><span class="v2-team">Los Angeles Rams</span><span class="v2-cell"><b>+5.5</b><i>−104</i></span><span class="v2-cell"><b>O 46.5</b><i>−115</i></span><span class="v2-cell"><b>+219</b></span></div>
+                        <div class="v2-side"><span class="v2-team">San Francisco 49ers</span><span class="v2-cell"><b>−5.5</b><i>−116</i></span><span class="v2-cell"><b>U 46.5</b><i>−104</i></span><span class="v2-cell"><b>−266</b></span></div>
+                    </div>
+                    <div class="v2-game">
+                        <div class="v2-game-time">Dec 13 · 5:20 PM PT</div>
+                        <div class="v2-side"><span class="v2-team">Buffalo Bills</span><span class="v2-cell"><b>−2.5</b><i>−114</i></span><span class="v2-cell"><b>O 50.5</b><i>−118</i></span><span class="v2-cell"><b>−144</b></span></div>
+                        <div class="v2-side"><span class="v2-team">Green Bay Packers</span><span class="v2-cell"><b>+2.5</b><i>−105</i></span><span class="v2-cell"><b>U 50.5</b><i>−101</i></span><span class="v2-cell"><b>+122</b></span></div>
+                    </div>
+                    <p class="v2-board-cap">DraftKings lines · Dec 11, 2026 · picks lock at kickoff</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="v2-section v2-chalk" id="auto-grading">
+            <div class="v2-wrap v2-split v2-split--flip">
+                <div class="v2-copy">
+                    <h2 class="v2-section-h">Auto-grading. Live standings.</h2>
+                    <p>Picks grade themselves when the game goes final, and standings update on their own.</p>
+                    <ul class="v2-bullets">
+                        <li>Win, loss, and push graded for you</li>
+                        <li>Standings refresh after every final</li>
+                        <li>Full pick history for each member</li>
+                    </ul>
+                </div>
+                <div class="v2-board">
+                    <div class="v2-board-top"><span class="v2-board-title">Standings · Week 15</span><span class="v2-tag">Sample</span></div>
+                    <table class="v2-stand">
+                        <thead><tr><th>#</th><th>Member</th><th>W–L–P</th><th>Last</th></tr></thead>
+                        <tbody>
+                            <tr><td>1</td><td>JM</td><td>9–4–1</td><td class="v2-result v2-result--win">WIN</td></tr>
+                            <tr><td>2</td><td>AK</td><td>8–5–1</td><td class="v2-result v2-result--win">WIN</td></tr>
+                            <tr><td>3</td><td>RT</td><td>7–6–1</td><td class="v2-result v2-result--push">PUSH</td></tr>
+                            <tr><td>4</td><td>DS</td><td>5–8–1</td><td class="v2-result v2-result--loss">LOSS</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section class="v2-section" id="exposure">
+            <div class="v2-wrap v2-split">
+                <div class="v2-copy">
+                    <h2 class="v2-section-h">Bankroll &amp; exposure. <span class="v2-tag v2-tag--pro">Pro</span></h2>
+                    <p>See how much action sits on each side before kickoff, and set limits for each member.</p>
+                    <ul class="v2-bullets">
+                        <li>Exposure by game and by side</li>
+                        <li>Weekly limits per member</li>
+                        <li>Parlays and futures on the board</li>
+                    </ul>
+                </div>
+                <div class="v2-board v2-board--cyan">
+                    <div class="v2-board-top"><span class="v2-board-title">Exposure</span><span class="v2-tag">Pro</span></div>
+                    <div class="v2-seg"><span class="is-on">Straight</span><span>Parlays</span><span>Futures</span></div>
+                    <p class="v2-board-cap">KC @ CIN · Spread</p>
+                    <div class="v2-exp-row"><span>Chiefs −2.5</span><span>62%</span></div>
+                    <div class="v2-exp-track"><i style="width:62%"></i></div>
+                    <div class="v2-exp-row"><span>Bengals +2.5</span><span>38%</span></div>
+                    <div class="v2-exp-track"><i class="is-down" style="width:38%"></i></div>
+                    <p class="v2-board-cap" style="margin-top:16px">Weekly limit · per member · Set by you</p>
+                </div>
+            </div>
+        </section>
+
+        <section class="v2-section" id="settle-up">
+            <div class="v2-wrap v2-split">
+                <div class="v2-visual">
+                    <div class="v2-board">
+                        <div class="v2-board-top"><span class="v2-board-title">Week 15 · Net units</span><span class="v2-tag">Sample</span></div>
+                        <div class="v2-bar"><b>JM</b><span class="v2-track"><i class="is-up" style="width:100%"></i></span><em class="is-up">+9.4u</em></div>
+                        <div class="v2-bar"><b>AK</b><span class="v2-track"><i class="is-up" style="width:40%"></i></span><em class="is-up">+3.8u</em></div>
+                        <div class="v2-bar"><b>RT</b><span class="v2-track"><i class="is-down" style="width:22%"></i></span><em class="is-down">−2.1u</em></div>
+                        <div class="v2-bar"><b>CL</b><span class="v2-track"><i class="is-down" style="width:43%"></i></span><em class="is-down">−4.0u</em></div>
+                        <p class="v2-board-cap">Members settle among themselves.</p>
+                    </div>
+                </div>
+                <div class="v2-copy">
+                    <h2 class="v2-section-h">Monday settle-up.</h2>
+                    <p>Every member's week nets to one number in units. Members settle among themselves.</p>
+                    <ul class="v2-bullets">
+                        <li>Weekly net in units per member</li>
+                        <li>Week-over-week history</li>
+                        <li>Booki never holds or moves money</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <section class="v2-section" id="plans">
+            <div class="v2-wrap">
+                <h2 class="v2-section-h">Free to start. Pro when you grow.</h2>
+                <p class="v2-lede">Same board on both plans. Pro adds room and tools. Web only.</p>
+                <div class="v2-prices v2-prices--two">
+                    <article class="v2-price">
+                        <h3>Free</h3>
+                        <p class="v2-fig">$0</p>
+                        <p class="v2-per">/ month</p>
+                        <ul>
+                            <li>Up to 3 members</li>
+                            <li>Live board, picks, and grading</li>
+                        </ul>
+                        <a href="dashboard/?mode=signup" class="btn-secondary">Get Started Free</a>
+                    </article>
+                    <article class="v2-price v2-price--pro">
+                        <h3>Pro</h3>
+                        <p class="v2-fig">$49.99</p>
+                        <p class="v2-per">/ month</p>
+                        <ul>
+                            <li>Up to 50 members</li>
+                            <li>Parlays, futures, and exposure tools</li>
+                        </ul>
+                        <a href="dashboard/?mode=signup" class="btn-primary">Start Pro</a>
+                    </article>
+                </div>
+            </div>
+        </section>
+
+        <section class="v2-closer">
+            <div class="v2-wrap v2-closer-inner">
+                <div>
+                    <h2>Be The House.</h2>
+                    <p>Free for up to 3 members. Pro is $49.99/month for up to 50.</p>
+                </div>
+                <a href="dashboard/?mode=signup" class="btn-primary">Get Started Free</a>
             </div>
         </section>
     </main>
-
     <footer class="footer">
-        <div class="container footer-content">
-            <img src="assets/logo-booki-blk.svg" alt="Booki" class="footer-logo" />
-            <p class="footer-copyright">&copy; 2026 Booki. All rights reserved.</p>
+        <div class="v2-footer-bar">
+            <a href="index.html" class="v2-logo">Booki<span>.</span></a>
             <div class="footer-links">
                 <a href="features.html">Features</a>
+                <a href="index.html#pricing">Pricing</a>
                 <a href="blog/">Blog</a>
-                <a href="/pph-software-alternative">PPH Alternative</a>
-                <a href="about.html">About</a>
-                <a href="privacy.html">Privacy Policy</a>
-                <a href="terms.html">Terms of Service</a>
-                <a href="https://x.com/booki_sports" target="_blank" rel="noopener">Twitter</a>
+                <a href="help/">Help</a>
+                <a href="privacy.html">Privacy</a>
+                <a href="terms.html">Terms</a>
             </div>
+            <p class="v2-footer-copy">&copy; 2026 Booki · bookisports.com</p>
         </div>
     </footer>
     <script>
-        // Mobile nav toggle
         document.querySelector('.nav-hamburger').addEventListener('click', function() {
             document.querySelector('.site-nav').classList.toggle('nav-open');
         });
-        // Auth-aware nav: swap Log In / Get Started with profile link if logged in
         (function() {
             try {
                 var raw = localStorage.getItem('sb-vstfauqufwpdytmvjyfz-auth-token');
@@ -342,50 +257,10 @@
                     if (login) login.remove();
                     if (cta) cta.outerHTML = profileHTML;
                 }
-            } catch(e) {}
+            } catch (e) {}
         })();
-
-        // Scroll-reveal — IntersectionObserver
-        (function() {
-            var revealEls = document.querySelectorAll('.reveal, .reveal-scale, .section-divider');
-            if (!('IntersectionObserver' in window)) {
-                revealEls.forEach(function(el) { el.classList.add('is-visible'); });
-                return;
-            }
-            var observer = new IntersectionObserver(function(entries) {
-                entries.forEach(function(entry) {
-                    if (entry.isIntersecting) {
-                        entry.target.classList.add('is-visible');
-                        observer.unobserve(entry.target);
-                    }
-                });
-            }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
-            revealEls.forEach(function(el) { observer.observe(el); });
-        })();
-
-        // Waitlist form submission with success state
-        document.querySelectorAll('.waitlist-form').forEach(function(form) {
-            form.addEventListener('submit', function(e) {
-                e.preventDefault();
-                var data = new URLSearchParams(new FormData(form)).toString();
-                fetch('/', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: data
-                }).then(function() {
-                    form.style.display = 'none';
-                    var success = form.parentElement.querySelector('.waitlist-success');
-                    if (success) success.style.display = 'block';
-                }).catch(function() {
-                    form.style.display = 'none';
-                    var success = form.parentElement.querySelector('.waitlist-success');
-                    if (success) success.style.display = 'block';
-                });
-            });
-        });
     </script>
     <script src="attribution.js"></script>
-
     <script src="/invite-handoff.js"></script>
     <script src="/cta-params.js"></script>
 </body>

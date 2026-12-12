@@ -26,202 +26,169 @@
     <link rel="canonical" href="https://bookisports.com/blog/index.html">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../tokens.css">
     <link rel="stylesheet" href="../styles.css">
 </head>
-<body>
+<body class="v2">
     <nav class="site-nav">
-        <div class="container nav-content">
-            <a href="../index.html" class="nav-logo">
-                <img src="../assets/logo-booki-blk.svg" alt="Booki" />
-            </a>
+        <div class="v2-nav-bar">
+            <a href="../index.html" class="v2-logo">Booki<span>.</span></a>
             <div class="nav-links">
                 <a href="../features.html" class="nav-link">Features</a>
-                <a href="../help/" class="nav-link">Help</a>
-                <a href="../blog/" class="nav-link active">Blog</a>
                 <a href="../index.html#pricing" class="nav-link">Pricing</a>
+                <a href="../blog/" class="nav-link active">Blog</a>
             </div>
-            <div class="nav-actions">
-                <a href="../dashboard/login.html" class="btn-nav-login">Log In</a>
-                <a href="../dashboard/?mode=signup" class="btn-primary btn-nav">Get Started Free</a>
+            <div class="v2-nav-end">
+                <div class="nav-actions">
+                    <a href="../dashboard/login.html" class="btn-nav-login">Log In</a>
+                    <a href="../dashboard/?mode=signup" class="btn-primary btn-nav">Get Started Free</a>
+                </div>
+                <button class="nav-hamburger" aria-label="Toggle menu" type="button"><span></span><span></span><span></span></button>
             </div>
-            <button class="nav-hamburger" aria-label="Toggle menu">
-                <span></span><span></span><span></span>
-            </button>
         </div>
         <div class="nav-mobile">
             <a href="../features.html" class="nav-link">Features</a>
-            <a href="../help/" class="nav-link">Help</a>
-            <a href="../blog/" class="nav-link active">Blog</a>
             <a href="../index.html#pricing" class="nav-link">Pricing</a>
+            <a href="../blog/" class="nav-link active">Blog</a>
+            <a href="../help/" class="nav-link">Help</a>
             <a href="../dashboard/login.html" class="nav-link">Log In</a>
             <a href="../dashboard/?mode=signup" class="btn-primary btn-nav-mobile">Get Started Free</a>
         </div>
     </nav>
-
     <main>
-        <!-- Hero -->
-        <section class="blog-hero">
-            <div class="container">
-                <span class="eyebrow">Blog</span>
-                <h1>Guides &amp; Insights</h1>
-                <p class="blog-hero-sub">Practical advice on pick management, settlement workflows, and running your operation like a pro.</p>
-            </div>
-        </section>
-
-        <div class="section-divider"></div>
-
-        <!-- Blog Card Grid -->
-        <section class="blog-listing">
-            <div class="container">
-                <div class="blog-grid">
-                    <a href="pay-per-head-pricing-breakdown.html" class="blog-card" data-publish="2026-08-18">
-                        <div class="blog-card-content">
-                            <span class="blog-card-date">August 18, 2026</span>
-                            <h2 class="blog-card-title">Pay Per Head Pricing in 2026: What 10, 20 and 50 Players Actually Cost</h2>
-                            <p class="blog-card-excerpt">Real advertised rates from PerHead.CR, Price Per Player and RealBookies, worked out at three group sizes &mdash; with the arithmetic and the sources shown.</p>
-                            <div class="blog-card-meta">
-                                <span class="blog-card-read-time">8 min read</span>
-                            </div>
-                        </div>
-                    </a>
-                    <a href="how-organizers-track-weekly-settlements.html" class="blog-card" data-publish="2026-02-24">
-                        <div class="blog-card-content">
-                            <span class="blog-card-date">February 24, 2026</span>
-                            <h2 class="blog-card-title">How Organizers Track Weekly Settlements</h2>
-                            <p class="blog-card-excerpt">Why weekly settlements matter, manual vs automated approaches, and a step-by-step workflow to keep your ledger clean.</p>
-                            <div class="blog-card-meta">
-                                <span class="blog-card-read-time">5 min read</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a href="pph-vs-manual-ledger-systems.html" class="blog-card" data-publish="2026-02-24">
-                        <div class="blog-card-content">
-                            <span class="blog-card-date">February 24, 2026</span>
-                            <h2 class="blog-card-title">PPH vs Manual Ledger Systems: Which Is Right for You?</h2>
-                            <p class="blog-card-excerpt">A side-by-side comparison of pay-per-head services and manual ledger tracking — cost, features, and when to use each.</p>
-                            <div class="blog-card-meta">
-                                <span class="blog-card-read-time">6 min read</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a href="spreadsheet-template-tracking-picks.html" class="blog-card" data-publish="2026-02-24">
-                        <div class="blog-card-content">
-                            <span class="blog-card-date">February 24, 2026</span>
-                            <h2 class="blog-card-title">Free Spreadsheet Template for Tracking Picks</h2>
-                            <p class="blog-card-excerpt">A ready-to-use spreadsheet layout with columns, formulas, and sample data — plus when it's time to upgrade to dedicated software.</p>
-                            <div class="blog-card-meta">
-                                <span class="blog-card-read-time">7 min read</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a href="common-mistakes-independent-organizers.html" class="blog-card" data-publish="2026-02-24">
-                        <div class="blog-card-content">
-                            <span class="blog-card-date">February 24, 2026</span>
-                            <h2 class="blog-card-title">Common Mistakes Independent Organizers Make (and How to Avoid Them)</h2>
-                            <p class="blog-card-excerpt">The most frequent pitfalls — from poor record keeping to scaling too fast — and practical solutions for each.</p>
-                            <div class="blog-card-meta">
-                                <span class="blog-card-read-time">6 min read</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a href="how-to-be-a-bookie-for-friends.html" class="blog-card" data-publish="2026-02-27">
-                        <div class="blog-card-content">
-                            <span class="blog-card-date">February 27, 2026</span>
-                            <h2 class="blog-card-title">How to Be a Bookie for Your Friend Group (Without a Spreadsheet)</h2>
-                            <p class="blog-card-excerpt">A step-by-step guide to running a private sportsbook for your friend group — house rules, credit limits, grading, and settlements.</p>
-                            <div class="blog-card-meta">
-                                <span class="blog-card-read-time">7 min read</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a href="wagerlab-vs-booki.html" class="blog-card" data-publish="2026-03-01">
-                        <div class="blog-card-content">
-                            <span class="blog-card-date">March 1, 2026</span>
-                            <h2 class="blog-card-title">WagerLab vs Booki: Social Betting App vs. Private Sportsbook Manager</h2>
-                            <p class="blog-card-excerpt">Two tools for two different problems. A feature comparison of social betting apps vs private sportsbook management.</p>
-                            <div class="blog-card-meta">
-                                <span class="blog-card-read-time">6 min read</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a href="best-bookie-software-small-books.html" class="blog-card" data-publish="2026-03-05">
-                        <div class="blog-card-content">
-                            <span class="blog-card-date">March 5, 2026</span>
-                            <h2 class="blog-card-title">Best Bookie Software for Small Books (Under 25 Members)</h2>
-                            <p class="blog-card-excerpt">PPH platforms are overkill for small groups. A breakdown of what small-book organizers actually need and what each option costs.</p>
-                            <div class="blog-card-meta">
-                                <span class="blog-card-read-time">7 min read</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a href="best-pph-software-small-bookies.html" class="blog-card" data-publish="2026-03-06">
-                        <div class="blog-card-content">
-                            <span class="blog-card-date">March 6, 2026</span>
-                            <h2 class="blog-card-title">7 Best PPH Software Options for Small Bookies (2026 Guide)</h2>
-                            <p class="blog-card-excerpt">A neutral comparison of top PPH providers and alternatives — pricing models, features, and how to choose the right fit for your scale.</p>
-                            <div class="blog-card-meta">
-                                <span class="blog-card-read-time">8 min read</span>
-                            </div>
-                        </div>
-                    </a>
-
-                    <a href="how-we-built-booki.html" class="blog-card" data-publish="2099-01-01">
-                        <div class="blog-card-content">
-                            <span class="blog-card-date">March 4, 2026</span>
-                            <h2 class="blog-card-title">How We Built Booki: From Group Chat Chaos to a Real Platform</h2>
-                            <p class="blog-card-excerpt">The story behind Booki — why we built a private sportsbook manager, the tech stack we chose, and the surprises along the way.</p>
-                            <div class="blog-card-meta">
-                                <span class="blog-card-read-time">6 min read</span>
-                            </div>
-                        </div>
-                    </a>
+        <section class="v2-page-hero">
+            <div class="v2-wrap">
+                <h1 class="v2-page-h">The Booki Playbook</h1>
+                <p class="v2-lede">Guides and routines for running your group's book.</p>
+                <div class="v2-filters" role="tablist" aria-label="Article categories">
+                    <button type="button" data-filter="all" aria-pressed="true">All</button>
+                    <button type="button" data-filter="guides" aria-pressed="false">Guides</button>
+                    <button type="button" data-filter="organizers" aria-pressed="false">Organizers</button>
+                    <button type="button" data-filter="product" aria-pressed="false">Product</button>
                 </div>
             </div>
         </section>
-
-        <div class="section-divider"></div>
-
-        <!-- CTA -->
-        <section class="final-cta">
-            <div class="container">
-                <h2 class="final-cta-headline"><span class="gradient-text">Ready to upgrade?</span></h2>
-                <p class="final-cta-sub">Start tracking picks today.</p>
-                <div class="hero-buttons" style="justify-content: center; margin-top: 24px;"><a href="../dashboard/?mode=signup" class="btn-primary">Get Started Free</a></div>
-                <p class="waitlist-privacy">Free for up to 3 members. No credit card required.</p>
+        <section class="v2-section" style="padding-top:12px">
+            <div class="v2-wrap">
+                <a href="pay-per-head-pricing-breakdown.html" class="v2-feature blog-card" data-cat="guides" data-publish="2026-08-18">
+                    <div class="v2-chart" aria-hidden="true">
+                        <span class="v2-kicker">Season cost · illustrative</span>
+                        <div class="v2-chart-row"><span>$49.99 flat</span><span>$5–$10/wk</span></div>
+                        <span class="v2-meta">$49.99/mo flat vs $5–$10/member/week</span>
+                    </div>
+                    <div>
+                        <span class="v2-kicker">Guides · Featured</span>
+                        <h2>Pay Per Head Pricing in 2026: What 10, 20 and 50 Players Actually Cost</h2>
+                        <p>Real advertised rates from PerHead.CR, Price Per Player and RealBookies, worked out at three group sizes — with the arithmetic and the sources shown.</p>
+                        <span class="v2-meta">8 min read · August 18, 2026</span>
+                        <p class="v2-read">Read article →</p>
+                    </div>
+                </a>
+                <h2 class="v2-section-h" style="margin-top:48px">Latest</h2>
+                <div class="v2-grid" id="post-grid">
+<a href="pay-per-head-pricing-breakdown.html" class="v2-post blog-card" data-cat="guides" data-publish="2026-08-18">
+                    <div class="v2-thumb" aria-hidden="true"></div>
+                    <span class="v2-kicker">Guides</span>
+                    <h3>Pay Per Head Pricing in 2026: What 10, 20 and 50 Players Actually Cost</h3>
+                    <p>Real advertised rates from PerHead.CR, Price Per Player and RealBookies, worked out at three group sizes — with the arithmetic and the sources shown.</p>
+                    <span class="v2-meta">August 18, 2026 · 8 min read</span>
+                </a>
+<a href="how-organizers-track-weekly-settlements.html" class="v2-post blog-card" data-cat="organizers" data-publish="2026-02-24">
+                    <div class="v2-thumb" aria-hidden="true"></div>
+                    <span class="v2-kicker">Organizers</span>
+                    <h3>How Organizers Track Weekly Settlements</h3>
+                    <p>Why weekly settlements matter, manual vs automated approaches, and a step-by-step workflow to keep your ledger clean.</p>
+                    <span class="v2-meta">February 24, 2026 · 5 min read</span>
+                </a>
+<a href="pph-vs-manual-ledger-systems.html" class="v2-post blog-card" data-cat="guides" data-publish="2026-02-24">
+                    <div class="v2-thumb" aria-hidden="true"></div>
+                    <span class="v2-kicker">Guides</span>
+                    <h3>PPH vs Manual Ledger Systems: Which Is Right for You?</h3>
+                    <p>A side-by-side comparison of pay-per-head services and manual ledger tracking — cost, features, and when to use each.</p>
+                    <span class="v2-meta">February 24, 2026 · 6 min read</span>
+                </a>
+<a href="spreadsheet-template-tracking-picks.html" class="v2-post blog-card" data-cat="guides" data-publish="2026-02-24">
+                    <div class="v2-thumb" aria-hidden="true"></div>
+                    <span class="v2-kicker">Guides</span>
+                    <h3>Free Spreadsheet Template for Tracking Picks</h3>
+                    <p>A ready-to-use spreadsheet layout with columns, formulas, and sample data — plus when it's time to upgrade to dedicated software.</p>
+                    <span class="v2-meta">February 24, 2026 · 7 min read</span>
+                </a>
+<a href="common-mistakes-independent-organizers.html" class="v2-post blog-card" data-cat="organizers" data-publish="2026-02-24">
+                    <div class="v2-thumb" aria-hidden="true"></div>
+                    <span class="v2-kicker">Organizers</span>
+                    <h3>Common Mistakes Independent Organizers Make (and How to Avoid Them)</h3>
+                    <p>The most frequent pitfalls — from poor record keeping to scaling too fast — and practical solutions for each.</p>
+                    <span class="v2-meta">February 24, 2026 · 6 min read</span>
+                </a>
+<a href="how-to-be-a-bookie-for-friends.html" class="v2-post blog-card" data-cat="guides" data-publish="2026-02-27">
+                    <div class="v2-thumb" aria-hidden="true"></div>
+                    <span class="v2-kicker">Guides</span>
+                    <h3>How to Be a Bookie for Your Friend Group (Without a Spreadsheet)</h3>
+                    <p>A step-by-step guide to running a private sportsbook for your friend group — house rules, credit limits, grading, and settlements.</p>
+                    <span class="v2-meta">February 27, 2026 · 7 min read</span>
+                </a>
+<a href="wagerlab-vs-booki.html" class="v2-post blog-card" data-cat="product" data-publish="2026-03-01">
+                    <div class="v2-thumb" aria-hidden="true"></div>
+                    <span class="v2-kicker">Product</span>
+                    <h3>WagerLab vs Booki: Social Betting App vs. Private Sportsbook Manager</h3>
+                    <p>Two tools for two different problems. A feature comparison of social betting apps vs private sportsbook management.</p>
+                    <span class="v2-meta">March 1, 2026 · 6 min read</span>
+                </a>
+<a href="best-bookie-software-small-books.html" class="v2-post blog-card" data-cat="guides" data-publish="2026-03-05">
+                    <div class="v2-thumb" aria-hidden="true"></div>
+                    <span class="v2-kicker">Guides</span>
+                    <h3>Best Bookie Software for Small Books (Under 25 Members)</h3>
+                    <p>PPH platforms are overkill for small groups. A breakdown of what small-book organizers actually need and what each option costs.</p>
+                    <span class="v2-meta">March 5, 2026 · 7 min read</span>
+                </a>
+<a href="best-pph-software-small-bookies.html" class="v2-post blog-card" data-cat="guides" data-publish="2026-03-06">
+                    <div class="v2-thumb" aria-hidden="true"></div>
+                    <span class="v2-kicker">Guides</span>
+                    <h3>7 Best PPH Software Options for Small Bookies (2026 Guide)</h3>
+                    <p>A neutral comparison of top PPH providers and alternatives — pricing models, features, and how to choose the right fit for your scale.</p>
+                    <span class="v2-meta">March 6, 2026 · 8 min read</span>
+                </a>
+<a href="how-we-built-booki.html" class="v2-post blog-card" data-cat="product" data-publish="2099-01-01">
+                    <div class="v2-thumb" aria-hidden="true"></div>
+                    <span class="v2-kicker">Product</span>
+                    <h3>How We Built Booki: From Group Chat Chaos to a Real Platform</h3>
+                    <p>The story behind Booki — why we built a private sportsbook manager, the tech stack we chose, and the surprises along the way.</p>
+                    <span class="v2-meta">March 4, 2026 · 6 min read</span>
+                </a>
+                </div>
+            </div>
+        </section>
+        <section class="v2-section" style="padding-top:0">
+            <div class="v2-wrap">
+                <div class="v2-cta-band">
+                    <div>
+                        <h2>Run your group's book on Booki.</h2>
+                        <p>Free for up to 3 members. Pro is $49.99/month for up to 50. Web only.</p>
+                    </div>
+                    <a href="../dashboard/?mode=signup" class="btn-primary">Get Started Free</a>
+                </div>
             </div>
         </section>
     </main>
-
     <footer class="footer">
-        <div class="container footer-content">
-            <img src="../assets/logo-booki-blk.svg" alt="Booki" class="footer-logo" />
-            <p class="footer-copyright">&copy; 2026 Booki. All rights reserved.</p>
+        <div class="v2-footer-bar">
+            <a href="../index.html" class="v2-logo">Booki<span>.</span></a>
             <div class="footer-links">
                 <a href="../features.html">Features</a>
+                <a href="../index.html#pricing">Pricing</a>
                 <a href="../blog/">Blog</a>
-                <a href="/pph-software-alternative">PPH Alternative</a>
-                <a href="../about.html">About</a>
-                <a href="../privacy.html">Privacy Policy</a>
-                <a href="../terms.html">Terms of Service</a>
-                <a href="https://x.com/booki_sports" target="_blank" rel="noopener">Twitter</a>
+                <a href="../privacy.html">Privacy</a>
+                <a href="../terms.html">Terms</a>
             </div>
+            <p class="v2-footer-copy">&copy; 2026 Booki · bookisports.com</p>
         </div>
     </footer>
     <script>
-        // Mobile nav toggle
         document.querySelector('.nav-hamburger').addEventListener('click', function() {
             document.querySelector('.site-nav').classList.toggle('nav-open');
         });
-        // Auth-aware nav: swap Log In / Get Started with profile link if logged in
         (function() {
             try {
                 var raw = localStorage.getItem('sb-vstfauqufwpdytmvjyfz-auth-token');
@@ -240,10 +207,8 @@
                     if (login) login.remove();
                     if (cta) cta.outerHTML = profileHTML;
                 }
-            } catch(e) {}
+            } catch (e) {}
         })();
-
-        // Hide blog posts scheduled for the future
         (function() {
             var today = new Date();
             today.setHours(0, 0, 0, 0);
@@ -252,10 +217,24 @@
                 if (publish > today) card.style.display = 'none';
             });
         })();
-
+        (function() {
+            var buttons = document.querySelectorAll('[data-filter]');
+            function apply(cat) {
+                document.querySelectorAll('.v2-post, .v2-feature').forEach(function(card) {
+                    if (card.style.display === 'none' && card.getAttribute('data-publish')) return;
+                    var show = cat === 'all' || card.getAttribute('data-cat') === cat;
+                    card.hidden = !show;
+                });
+            }
+            buttons.forEach(function(btn) {
+                btn.addEventListener('click', function() {
+                    buttons.forEach(function(b) { b.setAttribute('aria-pressed', b === btn ? 'true' : 'false'); });
+                    apply(btn.getAttribute('data-filter'));
+                });
+            });
+        })();
     </script>
     <script src="../attribution.js"></script>
-
     <script src="/invite-handoff.js"></script>
     <script src="/cta-params.js"></script>
 </body>
