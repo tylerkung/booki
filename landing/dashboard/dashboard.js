@@ -219,6 +219,8 @@ function dashboardApp() {
         pnl: 0,
         activeMemberCount: 0,
         openPickCount: 0,
+        organizerHasPick: false,
+        invitesLoaded: false,
         totalVolume: 0,
         recentActivity: [],
         netExposure: 0,
@@ -522,6 +524,7 @@ function dashboardApp() {
             if (this.userRole === 'organizer') {
                 this.parseRoute();
                 await this.loadPlayers();
+                await this.loadInvites();
                 await this.loadDashboard();
             }
         },
@@ -890,12 +893,33 @@ function dashboardApp() {
         get expiredInvites() {
             return this.partitionedInvites.expired;
         },
-        joinedMemberCount() {
-            return (this.players || []).filter(function (p) {
-                return window.BookiPendingInvites
-                    ? window.BookiPendingInvites.isJoinedMember(p)
-                    : !!(p && p.auth_user_id && p.status !== 'archived');
-            }).length;
+        get firstWeek() {
+            if (!window.BookiFirstWeek) {
+                return {
+                    completeCount: 0,
+                    steps: { group: 'todo', invite: 'locked', pick: 'locked' },
+                    primary: 'group',
+                    allComplete: false,
+                    joinedCount: 0,
+                    pendingCount: 0,
+                };
+            }
+            return window.BookiFirstWeek.checklistState({
+                hasGroup: !!this.bookie,
+                hasPick: !!this.organizerHasPick,
+                invites: this.invites,
+                players: this.players,
+                now: new Date(),
+            });
+        },
+        get showFirstWeek() {
+            return this.userRole === 'organizer'
+                && this.invitesLoaded
+                && !this.isLoadingDashboard
+                && !this.isLoadingPlayers;
+        },
+        openGamesBoard() {
+            window.location.hash = '#/events';
         },
 
         // ── Modals ──
@@ -1112,6 +1136,7 @@ function dashboardApp() {
             // Load data based on role
             if (this.userRole === 'organizer') {
                 await this.loadPlayers();
+                await this.loadInvites();
                 await this.loadDashboard();
             } else if (this.userRole === 'player' || this.userRole === 'standalone') {
                 await this.loadPlayerHome();
@@ -1225,7 +1250,7 @@ function dashboardApp() {
             // Load route-specific data (organizer)
             if (this.route === 'picks') this.loadPicks();
             if (this.route === 'pick-detail') this.loadPickDetail();
-            if (this.route === 'members') this.loadInvites();
+            if (this.route === 'members' || this.route === 'dashboard' || this.route === 'organizer-welcome') this.loadInvites();
             if (this.route === 'member-detail') this.loadMemberDetail();
             if (this.route === 'settings') this.loadSettings();
             if (this.route === 'events') this.loadEvents();
@@ -3880,6 +3905,7 @@ function dashboardApp() {
                 .eq('bookie_id', this.bookie.id);
 
             this.totalVolume = (volumeData || []).reduce((sum, b) => sum + (b.stake || 0), 0);
+            this.organizerHasPick = (volumeData || []).length > 0;
 
             // Recent activity: merge ledger entries + bet placements chronologically
             const { data: recentLedger } = await this.supabase
@@ -5734,7 +5760,10 @@ function dashboardApp() {
         },
 
         async loadInvites() {
-            if (!this.bookie) return;
+            if (!this.bookie) {
+                this.invitesLoaded = true;
+                return;
+            }
 
             const { data, error } = await this.supabase
                 .from('invites')
@@ -5745,10 +5774,12 @@ function dashboardApp() {
 
             if (error) {
                 console.error('Failed to load invites');
+                this.invitesLoaded = true;
                 return;
             }
 
             this.invites = data || [];
+            this.invitesLoaded = true;
         },
 
         async deleteInvite(inviteId) {

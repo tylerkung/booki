@@ -188,14 +188,11 @@
 
             <!-- ── Dashboard View ── -->
             <div x-show="route === 'dashboard'" x-cloak>
-                <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s-lg);">
-                    <div>
-                        <h1>Dashboard</h1>
-                        <p>Overview of your organization</p>
-                    </div>
-                    <button type="button" class="btn btn-accent" x-show="!isLoadingPlayers && joinedMemberCount() === 0" x-cloak
-                            @click="showInviteModal = true">Invite friends</button>
+                <div class="page-header" x-show="!showFirstWeek">
+                    <h1>Dashboard</h1>
+                    <p>Overview of your organization</p>
                 </div>
+                <div data-get-started></div>
 
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--s-lg);">
                     <span class="card-title">Performance</span>
@@ -3690,50 +3687,11 @@
 
             <!-- ── Onboarding Questionnaire ── -->
             <div x-show="route === 'organizer-welcome'" x-cloak>
-                <div style="max-width: var(--w-form);margin:0 auto;text-align:center;padding:var(--s-xxxl) 0;">
-
-                    <!-- Checkmark -->
-                    <div style="width: var(--avatar);height: var(--avatar);border-radius:var(--radius-circle);background:var(--fill-accent-soft);display:flex;align-items:center;justify-content:center;margin:0 auto var(--s-xl);">
-                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                    </div>
-
-                    <h1 style="margin:0 0 var(--s-sm);font-size:var(--fs-title2);font-weight:var(--fw-bold);color:var(--text-primary);">You're all set</h1>
-                    <p style="margin:0 0 var(--s-xxl);font-size:var(--fs-body);color:var(--text-secondary);line-height:var(--lh-loose);">Your organizer account is live. Here's what to do next.</p>
-
-                    <!-- Next Steps -->
-                    <div class="card" style="text-align:left;margin-bottom:var(--s-xl);">
-                        <div style="display:flex;flex-direction:column;gap:var(--s-xl);">
-                            <div style="display:flex;gap:var(--s-md);align-items:flex-start;">
-                                <div style="width: var(--badge);height: var(--badge);border-radius:var(--radius-circle);background:var(--accent);color:var(--bg);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:var(--fs-sm);font-weight:var(--fw-bold);">1</div>
-                                <div>
-                                    <div class="t-body-strong" style="margin-bottom:var(--s-xxs);">Invite your first member</div>
-                                    <div class="t-body" style="line-height:var(--lh-normal);">Head to the Members tab and send an invite code via email or link.</div>
-                                </div>
-                            </div>
-                            <div style="display:flex;gap:var(--s-md);align-items:flex-start;">
-                                <div style="width: var(--badge);height: var(--badge);border-radius:var(--radius-circle);background:var(--bg-elevated);color:var(--text-secondary);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:var(--fs-sm);font-weight:var(--fw-bold);border:var(--hairline) solid var(--border);">2</div>
-                                <div>
-                                    <div class="t-body-strong" style="margin-bottom:var(--s-xxs);">Members start placing picks</div>
-                                    <div class="t-body" style="line-height:var(--lh-normal);">Once they join, they can browse games and submit picks immediately.</div>
-                                </div>
-                            </div>
-                            <div style="display:flex;gap:var(--s-md);align-items:flex-start;">
-                                <div style="width: var(--badge);height: var(--badge);border-radius:var(--radius-circle);background:var(--bg-elevated);color:var(--text-secondary);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:var(--fs-sm);font-weight:var(--fw-bold);border:var(--hairline) solid var(--border);">3</div>
-                                <div>
-                                    <div class="t-body-strong" style="margin-bottom:var(--s-xxs);">Watch your dashboard light up</div>
-                                    <div class="t-body" style="line-height:var(--lh-normal);">Track activity, balances, and performance — everything runs on auto-pilot.</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- CTA -->
-                    <div style="display:flex;flex-wrap:wrap;gap:var(--s-md);justify-content:center;max-width: var(--w-panel-lg);margin:0 auto;">
-                        <button type="button" class="btn btn-accent" style="padding:var(--s-lg) var(--s-xl);font-size:var(--fs-body);" @click="showInviteModal = true">Invite friends</button>
-                        <a href="#/dashboard" class="btn btn-secondary" style="display:flex;justify-content:center;padding:var(--s-lg) var(--s-xl);font-size:var(--fs-body);text-decoration:none;" @click="loadBookie(); loadPlayers(); loadDashboard();">
-                            Go to Dashboard
-                        </a>
-                    </div>
+                <div data-get-started></div>
+                <div style="max-width: var(--w-content);margin:0 auto var(--s-xxl);text-align:center;">
+                    <a href="#/dashboard" class="btn btn-secondary" style="display:inline-flex;justify-content:center;padding:var(--s-lg) var(--s-xl);font-size:var(--fs-body);text-decoration:none;" @click="loadBookie(); loadPlayers(); loadDashboard();">
+                        Go to Dashboard
+                    </a>
                 </div>
             </div>
 
@@ -4611,8 +4569,85 @@
         })();
     </script>
 
+    <template id="tpl-get-started">
+        <div class="gs-wrap" x-show="showFirstWeek" x-cloak>
+            <div class="page-header">
+                <h1>Get started</h1>
+                <p>Three steps to set up your group this week.</p>
+            </div>
+            <div class="gs-card">
+                <div class="gs-card-head">
+                    <h2 class="gs-card-title">Your first week</h2>
+                    <span class="gs-progress" :class="{ 'is-done': firstWeek.allComplete }" x-text="firstWeek.completeCount + ' of 3 complete'"></span>
+                </div>
+                <p class="gs-card-sub">Finish these three steps to set up your group.</p>
+
+                <div class="gs-row">
+                    <svg class="gs-icon gs-icon-done" x-show="firstWeek.steps.group === 'done'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><polyline points="8 12 11 15 16 9"/></svg>
+                    <svg class="gs-icon gs-icon-muted" x-show="firstWeek.steps.group !== 'done'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+                    <div class="gs-row-copy">
+                        <div class="gs-row-title">Create a group</div>
+                        <div class="gs-row-help" x-text="firstWeek.steps.group === 'done' ? 'Your group is ready.' : 'Name your group to start tracking picks together.'"></div>
+                    </div>
+                    <div class="gs-row-side">
+                        <span class="badge badge-success" x-show="firstWeek.steps.group === 'done'">Done</span>
+                        <button type="button" class="btn btn-accent" x-show="firstWeek.steps.group === 'todo'" @click="becomeOrganizer()" :disabled="isBecomingOrganizer">Create group</button>
+                    </div>
+                </div>
+
+                <div class="gs-row">
+                    <svg class="gs-icon gs-icon-done" x-show="firstWeek.steps.invite === 'done'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><polyline points="8 12 11 15 16 9"/></svg>
+                    <svg class="gs-icon gs-icon-pending" x-show="firstWeek.steps.invite === 'pending'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19v-1a5 5 0 0 1 5-5h2"/><circle cx="17" cy="17" r="4"/><polyline points="17 15.5 17 17 18.2 18"/></svg>
+                    <svg class="gs-icon gs-icon-muted" x-show="firstWeek.steps.invite === 'todo' || firstWeek.steps.invite === 'locked'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+                    <div class="gs-row-copy">
+                        <div class="gs-row-title">Invite friends</div>
+                        <div class="gs-row-help" x-text="firstWeek.steps.invite === 'done' ? 'Friends have joined your group.' : (firstWeek.steps.invite === 'pending' ? 'Invites sent. Waiting for friends to join.' : 'Send invites so friends can join your group.')"></div>
+                    </div>
+                    <div class="gs-row-side">
+                        <span class="badge badge-success" x-show="firstWeek.steps.invite === 'done'">Done</span>
+                        <span class="badge badge-scheduled" x-show="firstWeek.steps.invite === 'pending'">Pending</span>
+                        <button type="button" class="btn" :class="firstWeek.primary === 'invite' ? 'btn-accent' : 'btn-secondary'"
+                                x-show="firstWeek.steps.invite === 'todo' || firstWeek.steps.invite === 'locked'"
+                                :disabled="firstWeek.steps.invite !== 'todo'"
+                                @click="showInviteModal = true">Invite friends</button>
+                    </div>
+                </div>
+
+                <div class="gs-row">
+                    <svg class="gs-icon gs-icon-done" x-show="firstWeek.steps.pick === 'done'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><polyline points="8 12 11 15 16 9"/></svg>
+                    <svg class="gs-icon gs-icon-muted" x-show="firstWeek.steps.pick !== 'done'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+                    <div class="gs-row-copy">
+                        <div class="gs-row-title">Make your first pick</div>
+                        <div class="gs-row-help" x-text="firstWeek.steps.pick === 'done' ? 'Your first pick is in.' : 'Place your first pick on the games board.'"></div>
+                    </div>
+                    <div class="gs-row-side">
+                        <span class="badge badge-success" x-show="firstWeek.steps.pick === 'done'">Done</span>
+                        <button type="button" class="btn" :class="firstWeek.primary === 'pick' ? 'btn-accent' : 'btn-secondary'"
+                                x-show="firstWeek.steps.pick === 'todo' || firstWeek.steps.pick === 'locked'"
+                                :disabled="firstWeek.steps.pick !== 'todo'"
+                                @click="openGamesBoard()">Make a pick</button>
+                    </div>
+                </div>
+
+                <p class="gs-done" x-show="firstWeek.allComplete">You're all set. Your group is ready for the week.</p>
+            </div>
+        </div>
+    </template>
+    <script>
+        // Same ordering rule as the game row: clone before Alpine's deferred start.
+        (function () {
+            var tpl = document.getElementById('tpl-get-started');
+            if (!tpl) return;
+            var slots = document.querySelectorAll('[data-get-started]');
+            for (var i = 0; i < slots.length; i++) {
+                slots[i].replaceWith(tpl.content.cloneNode(true));
+            }
+        })();
+    </script>
+
     <script src="/invite-handoff.js"></script>
     <script src="pending-invites.js"></script>
+    <script src="first-week.js"></script>
     <script src="board_markets.js"></script>
     <script src="slip-payload.js"></script>
     <script src="paging.js"></script>

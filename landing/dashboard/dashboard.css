@@ -3770,3 +3770,79 @@ input, button, select, textarea { font: inherit; }
 .pt-ticket-won {
     border-color: var(--accent);
 }
+
+/* First-week organizer checklist. 768px card, Float glow, full width of the
+   padded column on small screens. */
+.gs-wrap {
+    max-width: var(--w-content);
+    margin: 0 auto var(--s-xxl);
+}
+.gs-card {
+    background: var(--bg-card);
+    border: var(--hairline) solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-float);
+    padding: var(--s-xl);
+}
+.gs-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--s-md);
+}
+.gs-card-title {
+    margin: 0;
+    font-size: var(--fs-title3);
+    font-weight: var(--fw-bold);
+    color: var(--text-primary);
+}
+.gs-progress {
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    white-space: nowrap;
+}
+.gs-progress.is-done { color: var(--success); }
+.gs-card-sub {
+    margin: var(--s-xs) 0 0;
+    color: var(--text-secondary);
+    font-size: var(--fs-body);
+}
+.gs-row {
+    display: flex;
+    align-items: center;
+    gap: var(--s-md);
+    padding: var(--s-lg) 0;
+    border-top: var(--hairline) solid var(--divider);
+    margin-top: var(--s-lg);
+}
+.gs-row-copy { flex: 1; min-width: 0; }
+.gs-row-title {
+    font-weight: var(--fw-semibold);
+    color: var(--text-primary);
+}
+.gs-row-help {
+    margin-top: 2px;
+    color: var(--text-muted);
+    font-size: var(--fs-sm);
+}
+.gs-row-side { flex-shrink: 0; }
+.gs-icon {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+}
+.gs-icon-done { color: var(--success); }
+.gs-icon-pending { color: var(--scheduled); }
+.gs-icon-muted { color: var(--text-muted); }
+.gs-done {
+    margin: var(--s-sm) 0 0;
+    color: var(--success);
+    font-weight: var(--fw-semibold);
+}
+@media (max-width: 767.98px) {
+    .gs-wrap { max-width: none; }
+    .gs-row { align-items: flex-start; flex-wrap: wrap; }
+    .gs-row-side { width: 100%; }
+    .gs-row-side .btn { width: 100%; }
+}
