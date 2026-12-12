@@ -189,6 +189,124 @@
         return 'You\u2019re already in ' + who + '\u2019s group';
     }
 
+    // signup | login | ''. Anything else is ignored so a stray ?mode=
+    // cannot flip the form.
+    function readMode(search) {
+        var raw = '';
+        try {
+            var source = typeof search === 'string' ? search : global.location.search;
+            raw = new URLSearchParams(source).get('mode') || '';
+        } catch (e) {}
+        if (raw === 'signup' || raw === 'login') return raw;
+        return '';
+    }
+
+    // Logged-out destination. /dashboard/ stays HTTP 200; this is the query
+    // the page forwards to login.html. An invite wins the query string so
+    // the join flow still opens. mode=signup opens Create Account; mode=login
+    // and a missing mode leave the Log In form.
+    function loginLocation(opts) {
+        opts = opts || {};
+        var params = new URLSearchParams();
+        var code = normalize(opts.invite);
+        if (code) params.set('invite', code);
+        var mode = '';
+        if (opts.mode === 'signup' || opts.mode === 'login') mode = opts.mode;
+        else if (!('mode' in opts)) mode = readMode(opts.search);
+        if (mode) params.set('mode', mode);
+        var base = opts.base || 'login.html';
+        var q = params.toString();
+        return q ? (base + '?' + q) : base;
+    }
+
+    // A refused invite used to stick in localStorage and reopen on every later
+    // visit, including a bare login and an explicit signup or login click.
+    // A code still in the URL is a real join attempt and is left alone.
+    // An explicit mode with no code in the URL is organizer auth: drop both
+    // the refusal and any stored code. A bare visit drops only the refusal,
+    // so a live handoff code (email confirm, /dashboard/ redirect) survives.
+    function inviteLockRelease(input) {
+        input = input || {};
+        var urlInvite = normalize(input.urlInvite);
+        var mode = input.mode === 'signup' || input.mode === 'login' ? input.mode : '';
+        if (urlInvite) return { clearBlocked: false, clearCode: false };
+        if (mode) return { clearBlocked: true, clearCode: true };
+        if (input.blocked) return { clearBlocked: true, clearCode: false };
+        return { clearBlocked: false, clearCode: false };
+    }
+
+    // Where to send a logged-out /dashboard/ visit. Applies the lock release
+    // so the caller can clear storage before navigating.
+    function loggedOutTarget(search, stored) {
+        stored = stored || {};
+        var params = new URLSearchParams(search || '');
+        var urlInvite = normalize(params.get('invite'));
+        var modeRaw = params.get('mode') || '';
+        var mode = modeRaw === 'signup' || modeRaw === 'login' ? modeRaw : '';
+        var release = inviteLockRelease({
+            urlInvite: urlInvite,
+            mode: mode,
+            blocked: !!stored.blocked,
+        });
+        var invite = urlInvite;
+        if (!urlInvite && !release.clearCode) invite = normalize(stored.code);
+        return {
+            // Absolute, so a pretty URL of /dashboard or /dashboard/ both land on
+            // /dashboard/login.html with the invite still in the query string.
+            href: loginLocation({ invite: invite, mode: mode, base: '/dashboard/login.html' }),
+            clearBlocked: release.clearBlocked,
+            clearCode: release.clearCode,
+        };
+    }
+
+    function isAuthHref(href) {
+        // Pretty URLs rewrite login.html to /dashboard/login. Match that form,
+        // the .html form, and the dashboard root, including relative hrefs.
+        return /(?:^|[./])dashboard\/(?:login(?:\.html)?)?(?:[?#]|$)/.test(String(href || ''));
+    }
+
+    // Keep an invite code on dashboard and login links. Log In links gain
+    // mode=login so they still open the Log In form for that join.
+    function withInvite(href, code) {
+        var normalized = normalize(code);
+        if (!normalized || !href || !isAuthHref(href)) return href;
+        var hash = '';
+        var base = String(href);
+        var hi = base.indexOf('#');
+        if (hi >= 0) {
+            hash = base.slice(hi);
+            base = base.slice(0, hi);
+        }
+        var q = '';
+        var qi = base.indexOf('?');
+        if (qi >= 0) {
+            q = base.slice(qi + 1);
+            base = base.slice(0, qi);
+        }
+        var params = new URLSearchParams(q);
+        if (!params.get('invite')) params.set('invite', normalized);
+        if (/\/login(?:\.html)?$/.test(base) && !params.get('mode')) params.set('mode', 'login');
+        var qs = params.toString();
+        return base + (qs ? '?' + qs : '') + hash;
+    }
+
+    function decorateDocument(doc) {
+        var code = '';
+        try {
+            code = normalize(new URLSearchParams(global.location.search).get('invite'));
+        } catch (e) {}
+        if (!code) return;
+        writeCode(code, readName());
+        var root = doc || global.document;
+        if (!root || !root.querySelectorAll) return;
+        var anchors = root.querySelectorAll('a[href]');
+        for (var i = 0; i < anchors.length; i++) {
+            var href = anchors[i].getAttribute('href');
+            if (!isAuthHref(href)) continue;
+            anchors[i].setAttribute('href', withInvite(href, code));
+        }
+    }
+
     function ensureInUrl(code) {
         try {
             var url = new URL(global.location.href);
@@ -218,6 +336,13 @@
         writeBlocked: writeBlocked,
         readBlocked: readBlocked,
         clearBlocked: clearBlocked,
+        readMode: readMode,
+        loginLocation: loginLocation,
+        inviteLockRelease: inviteLockRelease,
+        loggedOutTarget: loggedOutTarget,
+        isAuthHref: isAuthHref,
+        withInvite: withInvite,
+        decorateDocument: decorateDocument,
         ensureInUrl: ensureInUrl,
         stripFromUrl: stripFromUrl,
         writeAwaiting: writeAwaiting,

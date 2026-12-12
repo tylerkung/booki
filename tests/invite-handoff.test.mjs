@@ -59,6 +59,79 @@ assert.equal(fresh.invite.emailConfirmOrigin('javascript:alert(1)'), '');
 
 assert.equal(fresh.invite.dashboardTarget('ab12'), '/dashboard/?invite=AB12');
 assert.equal(fresh.invite.dashboardTarget(''), '/dashboard/');
+
+assert.equal(fresh.invite.readMode('?mode=signup'), 'signup');
+assert.equal(fresh.invite.readMode('?mode=login'), 'login');
+assert.equal(fresh.invite.readMode('?mode=nope'), '');
+assert.equal(fresh.invite.loginLocation({ mode: 'signup', base: 'login.html' }), 'login.html?mode=signup');
+assert.equal(
+  fresh.invite.loginLocation({ invite: 'ab12cd', mode: 'signup', base: 'login.html' }),
+  'login.html?invite=AB12CD&mode=signup'
+);
+assert.equal(fresh.invite.loginLocation({ invite: 'ab12cd', mode: 'login', base: 'login.html' }), 'login.html?invite=AB12CD&mode=login');
+assert.equal(fresh.invite.loginLocation({ mode: '', base: 'login.html' }), 'login.html');
+
+const bareBlock = fresh.invite.inviteLockRelease({ urlInvite: '', mode: '', blocked: true });
+assert.equal(bareBlock.clearBlocked, true);
+assert.equal(bareBlock.clearCode, false);
+const explicitSignup = fresh.invite.inviteLockRelease({ urlInvite: '', mode: 'signup', blocked: true });
+assert.equal(explicitSignup.clearBlocked, true);
+assert.equal(explicitSignup.clearCode, true);
+const withCode = fresh.invite.inviteLockRelease({ urlInvite: 'TESTCODE', mode: 'signup', blocked: true });
+assert.equal(withCode.clearBlocked, false);
+assert.equal(withCode.clearCode, false);
+const bareClean = fresh.invite.inviteLockRelease({ urlInvite: '', mode: '', blocked: false });
+assert.equal(bareClean.clearBlocked, false);
+assert.equal(bareClean.clearCode, false);
+
+const trapped = fresh.invite.loggedOutTarget('', { code: 'TESTCODE', blocked: true });
+assert.equal(trapped.href, '/dashboard/login.html?invite=TESTCODE');
+assert.equal(trapped.clearBlocked, true);
+assert.equal(trapped.clearCode, false);
+
+const signupEscape = fresh.invite.loggedOutTarget('?mode=signup', { code: 'TESTCODE', blocked: true });
+assert.equal(signupEscape.href, '/dashboard/login.html?mode=signup');
+assert.equal(signupEscape.clearCode, true);
+assert.equal(signupEscape.clearBlocked, true);
+
+const forward = fresh.invite.loggedOutTarget('?invite=ab12&mode=signup', { code: '', blocked: false });
+assert.equal(forward.href, '/dashboard/login.html?invite=AB12&mode=signup');
+assert.equal(forward.clearCode, false);
+
+const dashInvite = fresh.invite.loggedOutTarget('?invite=TESTCODE', { code: '', blocked: false });
+assert.equal(dashInvite.href, '/dashboard/login.html?invite=TESTCODE');
+assert.equal(dashInvite.clearCode, false);
+
+assert.equal(fresh.invite.isAuthHref('/dashboard/login'), true);
+assert.equal(fresh.invite.isAuthHref('/dashboard/login.html'), true);
+assert.equal(fresh.invite.isAuthHref('/dashboard/'), true);
+assert.equal(fresh.invite.isAuthHref('dashboard/login'), true);
+assert.equal(fresh.invite.isAuthHref('dashboard/?mode=signup'), true);
+assert.equal(fresh.invite.isAuthHref('../dashboard/login.html'), true);
+assert.equal(fresh.invite.isAuthHref('dashboard/dashboard.css'), false);
+assert.equal(fresh.invite.isAuthHref('/dashboard/login-extra'), false);
+assert.equal(
+  fresh.invite.withInvite('dashboard/?mode=signup', 'ab12'),
+  'dashboard/?mode=signup&invite=AB12'
+);
+assert.equal(
+  fresh.invite.withInvite('dashboard/login.html', 'ab12'),
+  'dashboard/login.html?invite=AB12&mode=login'
+);
+assert.equal(
+  fresh.invite.withInvite('/dashboard/login', 'ab12'),
+  '/dashboard/login?invite=AB12&mode=login'
+);
+assert.equal(
+  fresh.invite.withInvite('/dashboard/', 'ab12'),
+  '/dashboard/?invite=AB12'
+);
+
+const home = fs.readFileSync(new URL('../landing/index.html', import.meta.url), 'utf8');
+assert.match(home, /href="dashboard\/\?mode=signup" class="btn-primary">Get Started Free/);
+assert.match(home, /href="dashboard\/\?mode=signup" class="btn-primary pricing-btn">Upgrade to Pro/);
+assert.match(home, /href="dashboard\/login\.html" class="btn-nav-login">Log In/);
+assert.doesNotMatch(home, /href="dashboard\/login\.html\?mode=signup"/);
 assert.equal(fresh.invite.alreadyInGroupCopy('E2E Group'), 'You\u2019re already in E2E Group\u2019s group');
 assert.equal(fresh.invite.alreadyInGroupCopy('  '), 'You\u2019re already in this group');
 
@@ -67,6 +140,8 @@ assert.match(login, /emailRedirectTo: redirectTo/);
 assert.match(login, /writeAwaiting\(email\)/);
 assert.match(login, /startVerificationWatch\(\)/);
 assert.match(login, /readAwaiting/);
+assert.match(login, /preferSignup/);
+assert.match(login, /readMode\(\)/);
 assert.doesNotMatch(login, /bookisports\.com\/verify/);
 
 const verify = fs.readFileSync(new URL('../landing/verify.html', import.meta.url), 'utf8');

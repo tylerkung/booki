@@ -76,7 +76,7 @@
             </div>
             <div class="nav-actions">
                 <a href="dashboard/login.html" class="btn-nav-login">Log In</a>
-                <a href="dashboard/" class="btn-primary btn-nav">Get Started Free</a>
+                <a href="dashboard/?mode=signup" class="btn-primary btn-nav">Get Started Free</a>
             </div>
             <button class="nav-hamburger" aria-label="Toggle menu">
                 <span></span><span></span><span></span>
@@ -88,7 +88,7 @@
             <a href="blog/" class="nav-link">Blog</a>
             <a href="index.html#pricing" class="nav-link">Pricing</a>
             <a href="dashboard/login.html" class="nav-link">Log In</a>
-            <a href="dashboard/" class="btn-primary btn-nav-mobile">Get Started Free</a>
+            <a href="dashboard/?mode=signup" class="btn-primary btn-nav-mobile">Get Started Free</a>
         </div>
     </nav>
 
@@ -102,7 +102,7 @@
 
                     <h2>The Problem</h2>
                     <p>Every friend group that bets on sports together ends up in the same place: a spreadsheet that nobody trusts, a group chat full of "I think I already paid you," and one person doing all the work on Sunday night while everyone else watches the game.</p>
-                    <p>The tools that exist are built for large-scale operations &mdash; pay-per-head platforms charging $10/head/week, enterprise software with casino add-ons. Nothing existed for the person running a 10-person NFL pool out of a Google Sheet.</p>
+                    <p>The tools that exist are built for large-scale operations &mdash; pay-per-head platforms charging $10/head/week, enterprise software with casino add-ons. Nothing existed for the person running a 10-person NFL pool out of a Google Sheet. Running a bowl pool this winter? <a href="/cfb-bowl-pool">Start here</a>.</p>
 
                     <h2>What We Built</h2>
                     <p>Booki is a pick tracking platform for friend groups and private leagues. Organizers invite members, set credit limits, and let the system handle the rest. Odds auto-import from major sportsbooks. Picks are graded automatically when games go final. Settlements are one tap. The ledger is tamper-evident and auditable.</p>
@@ -142,7 +142,7 @@
             <div class="container">
                 <h2 class="final-cta-headline"><span class="gradient-text">Ready to try it?</span></h2>
                 <p class="final-cta-sub">Free for up to 3 members. No credit card required.</p>
-                <div class="hero-buttons" style="justify-content: center; margin-top: 24px;"><a href="dashboard/" class="btn-primary">Get Started Free</a></div>
+                <div class="hero-buttons" style="justify-content: center; margin-top: 24px;"><a href="dashboard/?mode=signup" class="btn-primary">Get Started Free</a></div>
             </div>
         </section>
     </main>
@@ -190,5 +190,8 @@
         })();
     </script>
     <script src="attribution.js"></script>
+
+    <script src="/invite-handoff.js"></script>
+    <script src="/cta-params.js"></script>
 </body>
 </html>

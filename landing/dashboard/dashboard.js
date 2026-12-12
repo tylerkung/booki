@@ -219,6 +219,8 @@ function dashboardApp() {
         pnl: 0,
         activeMemberCount: 0,
         openPickCount: 0,
+        organizerHasPick: false,
+        invitesLoaded: false,
         totalVolume: 0,
         recentActivity: [],
         netExposure: 0,
@@ -522,6 +524,7 @@ function dashboardApp() {
             if (this.userRole === 'organizer') {
                 this.parseRoute();
                 await this.loadPlayers();
+                await this.loadInvites();
                 await this.loadDashboard();
             }
         },
@@ -875,7 +878,96 @@ function dashboardApp() {
 
         // ── Invites ──
         invites: [],
+        showExpiredInvites: false,
         isDeletingInvite: null,
+
+        // Active pending excludes expired link invites and emails that already
+        // belong to a joined member. Expired links stay available underneath.
+        get partitionedInvites() {
+            if (!window.BookiPendingInvites) return { active: this.invites || [], expired: [] };
+            return window.BookiPendingInvites.partitionInvites(this.invites, this.players, new Date());
+        },
+        get activeInvites() {
+            return this.partitionedInvites.active;
+        },
+        get expiredInvites() {
+            return this.partitionedInvites.expired;
+        },
+        get firstWeek() {
+            if (!window.BookiFirstWeek) {
+                return {
+                    completeCount: 0,
+                    steps: { group: 'todo', invite: 'locked', pick: 'locked' },
+                    primary: 'group',
+                    allComplete: false,
+                    joinedCount: 0,
+                    pendingCount: 0,
+                    activeInvites: [],
+                    subtitle: 'Three steps to set up your group this week.',
+                };
+            }
+            return window.BookiFirstWeek.checklistState({
+                hasGroup: !!this.bookie,
+                hasPick: !!this.organizerHasPick,
+                invites: this.invites,
+                players: this.players,
+                now: new Date(),
+            });
+        },
+        get showFirstWeek() {
+            return this.userRole === 'organizer'
+                && this.invitesLoaded
+                && !this.isLoadingDashboard
+                && !this.isLoadingPlayers;
+        },
+        openGamesBoard() {
+            window.location.hash = '#/events';
+        },
+
+        nudgeLabel(inv) {
+            if (!inv) return 'Invite';
+            if (inv.email) return inv.email;
+            return inv.invite_code || 'Link invite';
+        },
+
+        nudgeInitials(inv) {
+            const raw = String((inv && (inv.email || inv.invite_code)) || '?');
+            const local = raw.split('@')[0];
+            return local.slice(0, 2).toUpperCase();
+        },
+
+        joinNudgeMessage() {
+            const invites = (this.firstWeek && this.firstWeek.activeInvites) || [];
+            if (window.BookiJoinNudge) return window.BookiJoinNudge.message(invites);
+            return 'You are invited to join our group on Booki. Use your invite to get started.';
+        },
+
+        // Copy, and share when the browser offers it. Never sends email or text.
+        async shareJoinNudge() {
+            const text = this.joinNudgeMessage();
+            let copied = false;
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    await navigator.clipboard.writeText(text);
+                    copied = true;
+                }
+            } catch (e) {
+                copied = false;
+            }
+            let shared = false;
+            if (typeof navigator.share === 'function') {
+                try {
+                    await navigator.share({ text: text });
+                    shared = true;
+                } catch (e) {
+                    shared = false;
+                }
+            }
+            this.showNudgeModal = false;
+            if (shared) this.toast('Nudge ready to share', 'success');
+            else if (copied) this.toast('Nudge copied. Paste it into a message to your group.', 'success');
+            else this.toast('Could not copy the nudge', 'error');
+        },
 
         // ── Modals ──
         // Line-change confirmation. Populated when the server reports that a
@@ -883,6 +975,7 @@ function dashboardApp() {
         lineChanges: [],          // [{ market_id, submitted_odds, current_odds, current_side }]
         isConfirmingLineChange: false,
         showInviteModal: false,
+        showNudgeModal: false,
         // '' until the organizer picks. An emailed invite and a shareable link
         // are different objects on the server — one is addressed to a verified
         // person and never expires for them, the other is a bearer code that
@@ -1034,12 +1127,23 @@ function dashboardApp() {
 
             // Check session. Keep a pending invite on the login URL — dropping
             // the query here is what sent invited people to organizer sign-up.
+            // ?mode=signup (marketing Get Started / Start Pro) is forwarded
+            // the same way. A session skips the login page entirely, so a
+            // logged-in click on /dashboard/?mode=signup stays in the app.
+            // This redirect is client-side: /dashboard/ itself still returns 200.
             const { data: { session } } = await this.supabase.auth.getSession();
             if (!session) {
-                const code = this.pendingInviteCode();
-                window.location.href = code
-                    ? ('login.html?invite=' + encodeURIComponent(code))
-                    : 'login.html';
+                let target = 'login.html';
+                if (window.BookiInvite && window.BookiInvite.loggedOutTarget) {
+                    const decision = window.BookiInvite.loggedOutTarget(window.location.search, {
+                        code: window.BookiInvite.readCode(),
+                        blocked: !!window.BookiInvite.readBlocked(),
+                    });
+                    if (decision.clearBlocked) window.BookiInvite.clearBlocked();
+                    if (decision.clearCode) window.BookiInvite.clearCode();
+                    target = decision.href;
+                }
+                window.location.href = target;
                 return;
             }
             this.session = session;
@@ -1080,6 +1184,7 @@ function dashboardApp() {
             // Load data based on role
             if (this.userRole === 'organizer') {
                 await this.loadPlayers();
+                await this.loadInvites();
                 await this.loadDashboard();
             } else if (this.userRole === 'player' || this.userRole === 'standalone') {
                 await this.loadPlayerHome();
@@ -1193,7 +1298,7 @@ function dashboardApp() {
             // Load route-specific data (organizer)
             if (this.route === 'picks') this.loadPicks();
             if (this.route === 'pick-detail') this.loadPickDetail();
-            if (this.route === 'members') this.loadInvites();
+            if (this.route === 'members' || this.route === 'dashboard' || this.route === 'organizer-welcome') this.loadInvites();
             if (this.route === 'member-detail') this.loadMemberDetail();
             if (this.route === 'settings') this.loadSettings();
             if (this.route === 'events') this.loadEvents();
@@ -1333,6 +1438,28 @@ function dashboardApp() {
             }
 
             const alreadyMember = hasPlayer && !!playerData[0].bookie_id;
+
+            // A logged-out refusal lives in localStorage. On a normal organizer
+            // visit (no invite in the URL, no code left to claim) it must not
+            // block account creation. user_metadata.invite_blocked is separate
+            // and still stops a refused claim from inserting a bookies row.
+            if (window.BookiInvite && window.BookiInvite.inviteLockRelease && !this._reresolvingRole) {
+                const params = new URLSearchParams(window.location.search);
+                const decision = window.BookiInvite.inviteLockRelease({
+                    urlInvite: params.get('invite'),
+                    mode: params.get('mode'),
+                    blocked: !!window.BookiInvite.readBlocked(),
+                });
+                const storedCode = window.BookiInvite.readCode();
+                const urlCode = window.BookiInvite.normalize(params.get('invite'));
+                if (!urlCode && !storedCode) {
+                    if (decision.clearBlocked) window.BookiInvite.clearBlocked();
+                } else if (!urlCode && decision.clearCode) {
+                    if (decision.clearBlocked) window.BookiInvite.clearBlocked();
+                    window.BookiInvite.clearCode();
+                }
+            }
+
             const pendingCode = this._reresolvingRole ? null : this.pendingInviteCode();
 
             // A code in hand is a join, including for an existing account that
@@ -3826,6 +3953,7 @@ function dashboardApp() {
                 .eq('bookie_id', this.bookie.id);
 
             this.totalVolume = (volumeData || []).reduce((sum, b) => sum + (b.stake || 0), 0);
+            this.organizerHasPick = (volumeData || []).length > 0;
 
             // Recent activity: merge ledger entries + bet placements chronologically
             const { data: recentLedger } = await this.supabase
@@ -5680,7 +5808,10 @@ function dashboardApp() {
         },
 
         async loadInvites() {
-            if (!this.bookie) return;
+            if (!this.bookie) {
+                this.invitesLoaded = true;
+                return;
+            }
 
             const { data, error } = await this.supabase
                 .from('invites')
@@ -5691,10 +5822,12 @@ function dashboardApp() {
 
             if (error) {
                 console.error('Failed to load invites');
+                this.invitesLoaded = true;
                 return;
             }
 
             this.invites = data || [];
+            this.invitesLoaded = true;
         },
 
         async deleteInvite(inviteId) {

@@ -158,7 +158,7 @@
             </div>
             <div class="nav-actions">
                 <a href="dashboard/login.html" class="btn-nav-login">Log In</a>
-                <a href="dashboard/" class="btn-primary btn-nav">Get Started Free</a>
+                <a href="dashboard/?mode=signup" class="btn-primary btn-nav">Get Started Free</a>
             </div>
             <button class="nav-hamburger" aria-label="Toggle menu">
                 <span></span><span></span><span></span>
@@ -170,7 +170,7 @@
             <a href="blog/" class="nav-link">Blog</a>
             <a href="#pricing" class="nav-link">Pricing</a>
             <a href="dashboard/login.html" class="nav-link">Log In</a>
-            <a href="dashboard/" class="btn-primary btn-nav-mobile">Get Started Free</a>
+            <a href="dashboard/?mode=signup" class="btn-primary btn-nav-mobile">Get Started Free</a>
         </div>
     </nav>
 
@@ -181,12 +181,13 @@
                 <div class="hero-text">
                     <span class="eyebrow fade-in">For Groups &amp; Leagues</span>
                     <h1 class="fade-in fade-in--delay-1"><span class="gradient-text">Be The House.</span></h1>
-                    <p class="subheadline fade-in fade-in--delay-2">Pick tracking with odds integration, automated grading, and settlement reconciliation. Built for friend groups and private leagues.</p>
+                    <p class="subheadline fade-in fade-in--delay-2">Run your group's book like a pro. Every bet, every line, and every limit on one board, built for friend groups and private leagues.</p>
                     <div class="hero-buttons fade-in fade-in--delay-3">
-                        <a href="dashboard/" class="btn-primary">Get Started Free</a>
+                        <a href="dashboard/?mode=signup" class="btn-primary">Get Started Free</a>
                         <a href="#product" class="btn-secondary">View Demo</a>
                     </div>
                     <p class="microcopy fade-in fade-in--delay-3">Pick tracking &amp; bankroll management platform. Not a sportsbook. No payment processing.</p>
+                    <p class="microcopy fade-in fade-in--delay-3">Bowl season runs through the CFP title game on January 25. <a href="/cfb-bowl-pool">Run your group's bowl pool &rarr;</a></p>
                 </div>
                 <div class="hero-phones fade-in">
                     <div class="phone-frame phone-frame--back">
@@ -204,7 +205,7 @@
         <!-- 2. Positioning -->
         <section id="positioning" class="positioning">
             <div class="container">
-                <h2 class="section-headline reveal">Track Picks Like a Pro.</h2>
+                <h2 class="section-headline reveal">Your group already has a book. Give it a real board.</h2>
                 <p class="positioning-body reveal">Spreadsheets and group chats fall apart at scale. Booki is a <a href="/pph-software-alternative" style="color: var(--accent); text-decoration: underline;">modern pick tracking alternative</a> with real-time odds integration, automated grading, and built-in settlement reconciliation&mdash;designed for friend groups who demand speed, clarity, and full control from their browser.</p>
             </div>
         </section>
@@ -316,7 +317,7 @@
                             <li>Dashboard summary cards</li>
                             <li>Last 30 transactions</li>
                         </ul>
-                        <a href="dashboard/" class="btn-secondary pricing-btn">Get Started Free</a>
+                        <a href="dashboard/?mode=signup" class="btn-secondary pricing-btn">Get Started Free</a>
                     </div>
                     <div class="pricing-card pricing-card--popular reveal-scale">
                         <span class="badge pricing-popular-badge">Recommended</span>
@@ -334,7 +335,7 @@
                             <li>Unlimited transaction history</li>
                             <li>CSV data export</li>
                         </ul>
-                        <a href="dashboard/" class="btn-primary pricing-btn">Upgrade to Pro</a>
+                        <a href="dashboard/?mode=signup" class="btn-primary pricing-btn">Upgrade to Pro</a>
                     </div>
                     <div class="pricing-card pricing-card--faded reveal-scale">
                         <h3>Traditional PPH</h3>
@@ -382,9 +383,9 @@
         <section id="waitlist" class="final-cta">
             <div class="container">
                 <h2 class="final-cta-headline reveal"><span class="gradient-text">Be The House.</span></h2>
-                <p class="final-cta-sub reveal">Odds integration. Automated grading. Settlement reconciliation. The complete pick tracking platform for your group. Read our <a href="blog/" style="color: var(--accent); text-decoration: underline;">blog</a> for tips and guides.</p>
+                <p class="final-cta-sub reveal">Every bet, every line, every settle-up. One board for your whole group.</p>
                 <div class="hero-buttons reveal" style="justify-content: center; margin-top: 24px;">
-                    <a href="dashboard/" class="btn-primary">Get Started Free</a>
+                    <a href="dashboard/?mode=signup" class="btn-primary">Get Started Free</a>
                 </div>
                 <p class="waitlist-privacy reveal">Free for up to 3 members. No credit card required.</p>
             </div>
@@ -489,5 +490,8 @@
         })();
     </script>
     <script src="attribution.js"></script>
+
+    <script src="/invite-handoff.js"></script>
+    <script src="/cta-params.js"></script>
 </body>
 </html>

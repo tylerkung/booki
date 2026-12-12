@@ -1,0 +1,63 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const page = fs.readFileSync(new URL('../landing/cfb-bowl-pool.html', import.meta.url), 'utf8');
+
+assert.match(page, /rel="canonical" href="https:\/\/bookisports\.com\/cfb-bowl-pool"/);
+assert.match(page, /property="og:url" content="https:\/\/bookisports\.com\/cfb-bowl-pool"/);
+assert.match(page, /href="\/dashboard\/\?mode=signup" class="btn-primary">Start Pro &mdash; \$49\.99\/month/);
+assert.match(page, /href="\/dashboard\/\?mode=signup" class="btn-secondary">Free for up to 3 members/);
+assert.match(page, /src="\/invite-handoff\.js"/);
+assert.match(page, /src="\/cta-params\.js"/);
+assert.match(page, /Not a sportsbook/);
+assert.match(page, /Booki never holds money/);
+assert.equal(/Booki is a sportsbook/i.test(page), false);
+assert.equal(/Booki takes bets/i.test(page), false);
+assert.equal(page.includes('cfb-bowl-pool.html'), false);
+assert.equal(page.includes('$59.99'), false);
+assert.equal(page.includes('App Store'), false);
+
+const linked = [
+  'landing/features.html',
+  'landing/about.html',
+  'landing/blog/how-we-built-booki.html',
+  'landing/blog/spreadsheet-template-tracking-picks.html',
+  'landing/blog/how-to-be-a-bookie-for-friends.html',
+  'landing/sitemap.xml',
+  'landing/llms.txt',
+];
+for (const file of linked) {
+  const text = fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+  assert.equal(text.includes('/cfb-bowl-pool'), true, file);
+  assert.equal(text.includes('cfb-bowl-pool.html'), false, file);
+}
+
+const untouched = [
+  'landing/pph-software-alternative.html',
+  'landing/vs/payperhead.html',
+  'landing/vs/perhead-cr.html',
+  'landing/vs/realbookies.html',
+  'landing/vs/price-per-player.html',
+  'landing/vs/ace-per-head.html',
+];
+for (const file of untouched) {
+  const text = fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+  assert.equal(text.includes('/cfb-bowl-pool'), false, file);
+  assert.equal(text.includes('bowl-pool'), false, file);
+}
+
+const home = fs.readFileSync(new URL('../landing/index.html', import.meta.url), 'utf8');
+assert.match(home, /Run your group's book like a pro\. Every bet, every line, and every limit on one board, built for friend groups and private leagues\./);
+assert.match(home, /Bowl season runs through the CFP title game on January 25\. <a href="\/cfb-bowl-pool">Run your group's bowl pool/);
+assert.match(home, /Your group already has a book\. Give it a real board\./);
+assert.match(home, /Every bet, every line, every settle-up\. One board for your whole group\./);
+assert.match(home, /<title>Booki — Be The House\.<\/title>/);
+assert.match(home, /href="dashboard\/\?mode=signup" class="btn-primary">Get Started Free/);
+assert.equal(home.includes('Track Picks Like a Pro'), false);
+
+const help = fs.readFileSync(new URL('../landing/help/free-vs-pro.html', import.meta.url), 'utf8');
+assert.match(help, /\$49\.99 per month/);
+assert.equal(help.includes('$59.99'), false);
+assert.equal(/App Store/i.test(help), false);
+
+console.log('sprint2-bowl-pool: passed');

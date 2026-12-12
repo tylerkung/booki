@@ -188,10 +188,11 @@
 
             <!-- ── Dashboard View ── -->
             <div x-show="route === 'dashboard'" x-cloak>
-                <div class="page-header">
+                <div class="page-header" x-show="!showFirstWeek">
                     <h1>Dashboard</h1>
                     <p>Overview of your organization</p>
                 </div>
+                <div data-get-started></div>
 
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--s-lg);">
                     <span class="card-title">Performance</span>
@@ -1007,18 +1008,18 @@
                 </div>
 
                 <!-- Pending Invites -->
-                <template x-if="invites.length > 0">
+                <template x-if="activeInvites.length > 0">
                     <div class="card" style="margin-bottom:var(--s-lg);padding:0;overflow:hidden;">
                         <div class="card-header" style="padding:var(--s-lg) var(--s-xl) 0;">
                             <span class="card-title">Pending Invites</span>
-                            <span class="t-caption" x-text="invites.length + ' pending'"></span>
+                            <span class="t-caption" x-text="activeInvites.length + ' pending'"></span>
                         </div>
                         <table class="data-table">
                             <thead>
                                 <tr><th>Kind</th><th>Sent to / Code</th><th>Credit Limit</th><th>Created</th><th>Expires</th><th>Actions</th></tr>
                             </thead>
                             <tbody>
-                                <template x-for="inv in invites" :key="inv.id">
+                                <template x-for="inv in activeInvites" :key="inv.id">
                                     <tr>
                                         <!-- Kind is the whole story: an email invite is bound to one
                                              address and never expires for them; a link is a bearer code
@@ -1048,6 +1049,39 @@
                                             <button class="btn btn-ghost" title="Copy Link" x-show="!inv.email" @click="copyInviteLink(inv.invite_code)">
                                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                                             </button>
+                                            <button class="btn btn-ghost" title="Delete" style="color:var(--danger);"
+                                                    @click="if(confirm('Delete this invite?')) deleteInvite(inv.id)"
+                                                    :disabled="isDeletingInvite === inv.id">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </template>
+
+                <template x-if="expiredInvites.length > 0">
+                    <div class="card" style="margin-bottom:var(--s-lg);padding:0;overflow:hidden;">
+                        <button type="button" class="card-header" style="padding:var(--s-lg) var(--s-xl);width:100%;background:none;border:none;color:inherit;cursor:pointer;text-align:left;"
+                                @click="showExpiredInvites = !showExpiredInvites"
+                                :aria-expanded="showExpiredInvites">
+                            <span class="card-title">Expired</span>
+                            <span class="t-caption" x-text="expiredInvites.length + (expiredInvites.length === 1 ? ' invite' : ' invites')"></span>
+                        </button>
+                        <table class="data-table" x-show="showExpiredInvites" x-cloak>
+                            <thead>
+                                <tr><th>Kind</th><th>Sent to / Code</th><th>Created</th><th>Expires</th><th>Actions</th></tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="inv in expiredInvites" :key="inv.id">
+                                    <tr>
+                                        <td data-label="Kind"><span class="badge badge-link">Link</span></td>
+                                        <td data-label="Sent to / Code"><code style="font-size:var(--fs-sm);color:var(--text-muted);" x-text="inv.invite_code"></code></td>
+                                        <td data-label="Created" x-text="formatDate(inv.created_at)"></td>
+                                        <td data-label="Expires"><span class="t-caption" style="color:var(--danger);">Expired</span></td>
+                                        <td data-label="Actions">
                                             <button class="btn btn-ghost" title="Delete" style="color:var(--danger);"
                                                     @click="if(confirm('Delete this invite?')) deleteInvite(inv.id)"
                                                     :disabled="isDeletingInvite === inv.id">
@@ -3653,45 +3687,9 @@
 
             <!-- ── Onboarding Questionnaire ── -->
             <div x-show="route === 'organizer-welcome'" x-cloak>
-                <div style="max-width: var(--w-form);margin:0 auto;text-align:center;padding:var(--s-xxxl) 0;">
-
-                    <!-- Checkmark -->
-                    <div style="width: var(--avatar);height: var(--avatar);border-radius:var(--radius-circle);background:var(--fill-accent-soft);display:flex;align-items:center;justify-content:center;margin:0 auto var(--s-xl);">
-                        <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-                    </div>
-
-                    <h1 style="margin:0 0 var(--s-sm);font-size:var(--fs-title2);font-weight:var(--fw-bold);color:var(--text-primary);">You're all set</h1>
-                    <p style="margin:0 0 var(--s-xxl);font-size:var(--fs-body);color:var(--text-secondary);line-height:var(--lh-loose);">Your organizer account is live. Here's what to do next.</p>
-
-                    <!-- Next Steps -->
-                    <div class="card" style="text-align:left;margin-bottom:var(--s-xl);">
-                        <div style="display:flex;flex-direction:column;gap:var(--s-xl);">
-                            <div style="display:flex;gap:var(--s-md);align-items:flex-start;">
-                                <div style="width: var(--badge);height: var(--badge);border-radius:var(--radius-circle);background:var(--accent);color:var(--bg);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:var(--fs-sm);font-weight:var(--fw-bold);">1</div>
-                                <div>
-                                    <div class="t-body-strong" style="margin-bottom:var(--s-xxs);">Invite your first member</div>
-                                    <div class="t-body" style="line-height:var(--lh-normal);">Head to the Members tab and send an invite code via email or link.</div>
-                                </div>
-                            </div>
-                            <div style="display:flex;gap:var(--s-md);align-items:flex-start;">
-                                <div style="width: var(--badge);height: var(--badge);border-radius:var(--radius-circle);background:var(--bg-elevated);color:var(--text-secondary);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:var(--fs-sm);font-weight:var(--fw-bold);border:var(--hairline) solid var(--border);">2</div>
-                                <div>
-                                    <div class="t-body-strong" style="margin-bottom:var(--s-xxs);">Members start placing picks</div>
-                                    <div class="t-body" style="line-height:var(--lh-normal);">Once they join, they can browse games and submit picks immediately.</div>
-                                </div>
-                            </div>
-                            <div style="display:flex;gap:var(--s-md);align-items:flex-start;">
-                                <div style="width: var(--badge);height: var(--badge);border-radius:var(--radius-circle);background:var(--bg-elevated);color:var(--text-secondary);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:var(--fs-sm);font-weight:var(--fw-bold);border:var(--hairline) solid var(--border);">3</div>
-                                <div>
-                                    <div class="t-body-strong" style="margin-bottom:var(--s-xxs);">Watch your dashboard light up</div>
-                                    <div class="t-body" style="line-height:var(--lh-normal);">Track activity, balances, and performance — everything runs on auto-pilot.</div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- CTA -->
-                    <a href="#/dashboard" class="btn btn-accent btn-block" style="display:flex;justify-content:center;max-width: var(--w-panel-lg);margin:0 auto;padding:var(--s-lg);font-size:var(--fs-body);text-decoration:none;" @click="loadBookie(); loadPlayers(); loadDashboard();">
+                <div data-get-started></div>
+                <div style="max-width: var(--w-content);margin:0 auto var(--s-xxl);text-align:center;">
+                    <a href="#/dashboard" class="btn btn-secondary" style="display:inline-flex;justify-content:center;padding:var(--s-lg) var(--s-xl);font-size:var(--fs-body);text-decoration:none;" @click="loadBookie(); loadPlayers(); loadDashboard();">
                         Go to Dashboard
                     </a>
                 </div>
@@ -4129,6 +4127,33 @@
             </div>
         </div>
     </template>
+
+    <!-- ── Nudge confirmation. Copy or share only — no email is sent. ── -->
+    <div class="modal-overlay" x-show="showNudgeModal" x-cloak
+         @click.self="showNudgeModal = false" x-transition>
+        <div class="modal modal-nudge" role="dialog" aria-modal="true" aria-labelledby="nudge-title">
+            <h2 id="nudge-title">Nudge these friends?</h2>
+            <p class="gs-card-sub">Send a reminder to the friends still waiting. This copies a message you can share. Booki does not email or text them.</p>
+            <template x-for="inv in firstWeek.activeInvites" :key="'nudge-' + inv.id">
+                <div class="nudge-row">
+                    <span class="nudge-avatar" x-text="nudgeInitials(inv)"></span>
+                    <div class="gs-row-copy">
+                        <div class="gs-row-title" x-text="nudgeLabel(inv)"></div>
+                        <div class="gs-row-help">Invited, not yet joined</div>
+                    </div>
+                    <span class="badge badge-scheduled">Pending</span>
+                </div>
+            </template>
+            <div class="nudge-suggest">
+                <div class="nudge-suggest-label">Suggested message</div>
+                <p x-text="joinNudgeMessage()"></p>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" @click="showNudgeModal = false">Cancel</button>
+                <button type="button" class="btn btn-accent" @click="shareJoinNudge()">Send nudge</button>
+            </div>
+        </div>
+    </div>
 
     <!-- ── Invite Modal ── -->
     <div class="modal-overlay" x-show="showInviteModal" x-cloak
@@ -4571,7 +4596,106 @@
         })();
     </script>
 
+    <template id="tpl-get-started">
+        <div class="gs-wrap" x-show="showFirstWeek" x-cloak>
+            <div class="page-header">
+                <h1>Get started</h1>
+                <p x-text="firstWeek.subtitle"></p>
+            </div>
+            <div class="gs-card">
+                <div class="gs-card-head">
+                    <h2 class="gs-card-title">Your first week</h2>
+                    <span class="gs-progress" :class="{ 'is-done': firstWeek.allComplete }" x-text="firstWeek.completeCount + ' of 3 complete'"></span>
+                </div>
+                <p class="gs-card-sub">Finish these three steps to set up your group.</p>
+
+                <div class="gs-row">
+                    <svg class="gs-icon gs-icon-done" x-show="firstWeek.steps.group === 'done'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><polyline points="8 12 11 15 16 9"/></svg>
+                    <svg class="gs-icon gs-icon-muted" x-show="firstWeek.steps.group !== 'done'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+                    <div class="gs-row-copy">
+                        <div class="gs-row-title">Create a group</div>
+                        <div class="gs-row-help" x-text="firstWeek.steps.group === 'done' ? 'Your group is ready.' : 'Name your group to start tracking picks together.'"></div>
+                    </div>
+                    <div class="gs-row-side">
+                        <span class="badge badge-success" x-show="firstWeek.steps.group === 'done'">Done</span>
+                        <button type="button" class="btn btn-accent" x-show="firstWeek.steps.group === 'todo'" @click="becomeOrganizer()" :disabled="isBecomingOrganizer">Create group</button>
+                    </div>
+                </div>
+
+                <div class="gs-row">
+                    <svg class="gs-icon gs-icon-done" x-show="firstWeek.steps.invite === 'done'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><polyline points="8 12 11 15 16 9"/></svg>
+                    <svg class="gs-icon gs-icon-pending" x-show="firstWeek.steps.invite === 'pending'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 19v-1a5 5 0 0 1 5-5h2"/><circle cx="17" cy="17" r="4"/><polyline points="17 15.5 17 17 18.2 18"/></svg>
+                    <svg class="gs-icon gs-icon-muted" x-show="firstWeek.steps.invite === 'todo' || firstWeek.steps.invite === 'locked'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+                    <div class="gs-row-copy">
+                        <div class="gs-row-title">Invite friends</div>
+                        <div class="gs-row-help" x-text="firstWeek.steps.invite === 'done' ? 'Friends have joined your group.' : (firstWeek.steps.invite === 'pending' ? 'Invites sent. Waiting for friends to join.' : 'Send invites so friends can join your group.')"></div>
+                    </div>
+                    <div class="gs-row-side">
+                        <span class="badge badge-success" x-show="firstWeek.steps.invite === 'done'">Done</span>
+                        <span class="badge badge-scheduled" x-show="firstWeek.steps.invite === 'pending'">Pending</span>
+                        <button type="button" class="btn" :class="firstWeek.primary === 'invite' ? 'btn-accent' : 'btn-secondary'"
+                                x-show="firstWeek.steps.invite === 'todo' || firstWeek.steps.invite === 'locked'"
+                                :disabled="firstWeek.steps.invite !== 'todo'"
+                                @click="showInviteModal = true">Invite friends</button>
+                    </div>
+                </div>
+
+                <div class="gs-row">
+                    <svg class="gs-icon gs-icon-done" x-show="firstWeek.steps.pick === 'done'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><polyline points="8 12 11 15 16 9"/></svg>
+                    <svg class="gs-icon gs-icon-muted" x-show="firstWeek.steps.pick !== 'done'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+                    <div class="gs-row-copy">
+                        <div class="gs-row-title">Make your first pick</div>
+                        <div class="gs-row-help" x-text="firstWeek.steps.pick === 'done' ? 'Your first pick is in.' : 'Place your first pick on the games board.'"></div>
+                    </div>
+                    <div class="gs-row-side">
+                        <span class="badge badge-success" x-show="firstWeek.steps.pick === 'done'">Done</span>
+                        <button type="button" class="btn" :class="firstWeek.primary === 'pick' ? 'btn-accent' : 'btn-secondary'"
+                                x-show="firstWeek.steps.pick === 'todo' || firstWeek.steps.pick === 'locked'"
+                                :disabled="firstWeek.steps.pick !== 'todo'"
+                                @click="openGamesBoard()">Make a pick</button>
+                    </div>
+                </div>
+
+                <p class="gs-done" x-show="firstWeek.allComplete">You're all set. Your group is ready for the week.</p>
+            </div>
+
+            <div class="gs-card gs-nudge" x-show="firstWeek.pendingCount > 0">
+                <div class="gs-card-head">
+                    <h2 class="gs-card-title">Nudge friends to join</h2>
+                    <span class="gs-progress" x-text="firstWeek.joinedCount + ' joined · ' + firstWeek.pendingCount + ' pending'"></span>
+                </div>
+                <p class="gs-card-sub">Remind people who have not joined yet. A first-week prompt, not the Members list.</p>
+                <template x-for="inv in firstWeek.activeInvites" :key="inv.id">
+                    <div class="nudge-row">
+                        <span class="nudge-avatar" x-text="nudgeInitials(inv)"></span>
+                        <div class="gs-row-copy">
+                            <div class="gs-row-title" x-text="nudgeLabel(inv)"></div>
+                            <div class="gs-row-help">Invited, not yet joined</div>
+                        </div>
+                        <span class="badge badge-scheduled">Pending</span>
+                    </div>
+                </template>
+                <button type="button" class="btn btn-accent btn-block gs-nudge-cta" @click="showNudgeModal = true">Nudge to join</button>
+                <p class="gs-row-help gs-nudge-note">This copies a message you can share. Booki does not email or text them.</p>
+            </div>
+        </div>
+    </template>
+    <script>
+        // Same ordering rule as the game row: clone before Alpine's deferred start.
+        (function () {
+            var tpl = document.getElementById('tpl-get-started');
+            if (!tpl) return;
+            var slots = document.querySelectorAll('[data-get-started]');
+            for (var i = 0; i < slots.length; i++) {
+                slots[i].replaceWith(tpl.content.cloneNode(true));
+            }
+        })();
+    </script>
+
     <script src="/invite-handoff.js"></script>
+    <script src="pending-invites.js"></script>
+    <script src="first-week.js"></script>
+    <script src="join-nudge.js"></script>
     <script src="board_markets.js"></script>
     <script src="slip-payload.js"></script>
     <script src="paging.js"></script>

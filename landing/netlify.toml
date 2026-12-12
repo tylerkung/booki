@@ -32,6 +32,69 @@
   to = "/vs/payperhead"
   status = 301
 
+# Money page and the five vs pages. Canonicals and the sitemap already use the
+# clean URL (PR #1). These 301 the indexed .html copies. force is required
+# because the HTML file exists at the source path; without it Netlify serves
+# that file instead of redirecting. The clean path is not the source path, so
+# pretty URLs still return 200 and this does not loop.
+[[redirects]]
+  from = "/pph-software-alternative.html"
+  to = "/pph-software-alternative"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/vs/perhead-cr.html"
+  to = "/vs/perhead-cr"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/vs/realbookies.html"
+  to = "/vs/realbookies"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/vs/price-per-player.html"
+  to = "/vs/price-per-player"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/vs/ace-per-head.html"
+  to = "/vs/ace-per-head"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/vs/payperhead.html"
+  to = "/vs/payperhead"
+  status = 301
+  force = true
+
+# Bowl pool. The file stays cfb-bowl-pool.html so pretty URLs serve
+# /cfb-bowl-pool with 200. The .html copy and the two earlier slugs 301 here.
+# force keeps the real file from shadowing the .html rule. The clean path is
+# not a source, so this does not loop.
+[[redirects]]
+  from = "/cfb-bowl-pool.html"
+  to = "/cfb-bowl-pool"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/bowl-pool"
+  to = "/cfb-bowl-pool"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/cfp-bowl-pool"
+  to = "/cfb-bowl-pool"
+  status = 301
+  force = true
+
 [[headers]]
   for = "/*"
   [headers.values]
