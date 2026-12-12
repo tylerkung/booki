@@ -26,7 +26,7 @@
     <link rel="canonical" href="https://bookisports.com/blog/wagerlab-vs-booki.html">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="../tokens.css">
     <link rel="stylesheet" href="../styles.css">
 
@@ -60,17 +60,14 @@
     }
     </script>
 </head>
-<body>
+<body class="v2 v2-article">
     <nav class="site-nav">
         <div class="container nav-content">
-            <a href="../index.html" class="nav-logo">
-                <img src="../assets/logo-booki-blk.svg" alt="Booki" />
-            </a>
+            <a href="../index.html" class="nav-logo v2-logo">Booki<span>.</span></a>
             <div class="nav-links">
                 <a href="../features.html" class="nav-link">Features</a>
-                <a href="../help/" class="nav-link">Help</a>
-                <a href="../blog/" class="nav-link active">Blog</a>
                 <a href="../index.html#pricing" class="nav-link">Pricing</a>
+                <a href="../blog/" class="nav-link active">Blog</a>
             </div>
             <div class="nav-actions">
                 <a href="../dashboard/login.html" class="btn-nav-login">Log In</a>
@@ -104,6 +101,7 @@
                         <span>By <a href="../about.html" style="color:var(--accent);text-decoration:none;">Tyler Kung</a></span>
                     </div>
                 </header>
+                <div class="v2-read-surface">
 
                 <div class="blog-prose">
                     <p>WagerLab is a social betting game with virtual currency and leaderboards. Booki is a private sportsbook manager with real balances, credit limit enforcement, and settlement tracking. They solve fundamentally different problems: WagerLab is for bragging rights, Booki is for running an actual book where money changes hands.</p>
@@ -220,8 +218,9 @@
                 </div>
 
                 <!-- Related Articles -->
+                </div>
                 <section class="blog-related">
-                    <h2>Related Articles</h2>
+                    <h2>Read next</h2>
                     <div class="blog-grid">
                         <a href="pph-vs-manual-ledger-systems.html" class="blog-card">
                             <div class="blog-card-content">
@@ -255,15 +254,15 @@
         <section class="final-cta">
             <div class="container">
                 <h2 class="final-cta-headline"><span class="gradient-text">Ready to upgrade?</span></h2>
-                <p class="final-cta-sub">Start for free. No credit card required.</p>
-                <a href="../dashboard/?mode=signup" class="btn-primary" style="display:inline-block;padding:1rem 2.5rem;font-size:1.1rem;text-decoration:none;">Get Started Free</a>
+                <p class="final-cta-sub">Free for up to 3 members. Pro is $49.99/month for up to 50. Web only.</p>
+                <a href="../dashboard/?mode=signup" class="btn-primary">Get Started Free</a>
             </div>
         </section>
     </main>
 
     <footer class="footer">
         <div class="container footer-content">
-            <img src="../assets/logo-booki-blk.svg" alt="Booki" class="footer-logo" />
+            <a href="../index.html" class="v2-logo">Booki<span>.</span></a>
             <p class="footer-copyright">&copy; 2026 Booki. All rights reserved.</p>
             <div class="footer-links">
                 <a href="../features.html">Features</a>
