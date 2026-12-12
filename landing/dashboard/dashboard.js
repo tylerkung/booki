@@ -875,7 +875,28 @@ function dashboardApp() {
 
         // ── Invites ──
         invites: [],
+        showExpiredInvites: false,
         isDeletingInvite: null,
+
+        // Active pending excludes expired link invites and emails that already
+        // belong to a joined member. Expired links stay available underneath.
+        get partitionedInvites() {
+            if (!window.BookiPendingInvites) return { active: this.invites || [], expired: [] };
+            return window.BookiPendingInvites.partitionInvites(this.invites, this.players, new Date());
+        },
+        get activeInvites() {
+            return this.partitionedInvites.active;
+        },
+        get expiredInvites() {
+            return this.partitionedInvites.expired;
+        },
+        joinedMemberCount() {
+            return (this.players || []).filter(function (p) {
+                return window.BookiPendingInvites
+                    ? window.BookiPendingInvites.isJoinedMember(p)
+                    : !!(p && p.auth_user_id && p.status !== 'archived');
+            }).length;
+        },
 
         // ── Modals ──
         // Line-change confirmation. Populated when the server reports that a
@@ -1040,11 +1061,17 @@ function dashboardApp() {
             // This redirect is client-side: /dashboard/ itself still returns 200.
             const { data: { session } } = await this.supabase.auth.getSession();
             if (!session) {
-                const code = this.pendingInviteCode();
-                const mode = window.BookiInvite ? window.BookiInvite.readMode() : '';
-                window.location.href = window.BookiInvite
-                    ? window.BookiInvite.loginLocation({ invite: code, mode: mode, base: 'login.html' })
-                    : 'login.html';
+                let target = 'login.html';
+                if (window.BookiInvite && window.BookiInvite.loggedOutTarget) {
+                    const decision = window.BookiInvite.loggedOutTarget(window.location.search, {
+                        code: window.BookiInvite.readCode(),
+                        blocked: !!window.BookiInvite.readBlocked(),
+                    });
+                    if (decision.clearBlocked) window.BookiInvite.clearBlocked();
+                    if (decision.clearCode) window.BookiInvite.clearCode();
+                    target = decision.href;
+                }
+                window.location.href = target;
                 return;
             }
             this.session = session;
@@ -1338,6 +1365,28 @@ function dashboardApp() {
             }
 
             const alreadyMember = hasPlayer && !!playerData[0].bookie_id;
+
+            // A logged-out refusal lives in localStorage. On a normal organizer
+            // visit (no invite in the URL, no code left to claim) it must not
+            // block account creation. user_metadata.invite_blocked is separate
+            // and still stops a refused claim from inserting a bookies row.
+            if (window.BookiInvite && window.BookiInvite.inviteLockRelease && !this._reresolvingRole) {
+                const params = new URLSearchParams(window.location.search);
+                const decision = window.BookiInvite.inviteLockRelease({
+                    urlInvite: params.get('invite'),
+                    mode: params.get('mode'),
+                    blocked: !!window.BookiInvite.readBlocked(),
+                });
+                const storedCode = window.BookiInvite.readCode();
+                const urlCode = window.BookiInvite.normalize(params.get('invite'));
+                if (!urlCode && !storedCode) {
+                    if (decision.clearBlocked) window.BookiInvite.clearBlocked();
+                } else if (!urlCode && decision.clearCode) {
+                    if (decision.clearBlocked) window.BookiInvite.clearBlocked();
+                    window.BookiInvite.clearCode();
+                }
+            }
+
             const pendingCode = this._reresolvingRole ? null : this.pendingInviteCode();
 
             // A code in hand is a join, including for an existing account that

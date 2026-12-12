@@ -188,9 +188,13 @@
 
             <!-- ── Dashboard View ── -->
             <div x-show="route === 'dashboard'" x-cloak>
-                <div class="page-header">
-                    <h1>Dashboard</h1>
-                    <p>Overview of your organization</p>
+                <div class="page-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:var(--s-lg);">
+                    <div>
+                        <h1>Dashboard</h1>
+                        <p>Overview of your organization</p>
+                    </div>
+                    <button type="button" class="btn btn-accent" x-show="!isLoadingPlayers && joinedMemberCount() === 0" x-cloak
+                            @click="showInviteModal = true">Invite friends</button>
                 </div>
 
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:var(--s-lg);">
@@ -1007,18 +1011,18 @@
                 </div>
 
                 <!-- Pending Invites -->
-                <template x-if="invites.length > 0">
+                <template x-if="activeInvites.length > 0">
                     <div class="card" style="margin-bottom:var(--s-lg);padding:0;overflow:hidden;">
                         <div class="card-header" style="padding:var(--s-lg) var(--s-xl) 0;">
                             <span class="card-title">Pending Invites</span>
-                            <span class="t-caption" x-text="invites.length + ' pending'"></span>
+                            <span class="t-caption" x-text="activeInvites.length + ' pending'"></span>
                         </div>
                         <table class="data-table">
                             <thead>
                                 <tr><th>Kind</th><th>Sent to / Code</th><th>Credit Limit</th><th>Created</th><th>Expires</th><th>Actions</th></tr>
                             </thead>
                             <tbody>
-                                <template x-for="inv in invites" :key="inv.id">
+                                <template x-for="inv in activeInvites" :key="inv.id">
                                     <tr>
                                         <!-- Kind is the whole story: an email invite is bound to one
                                              address and never expires for them; a link is a bearer code
@@ -1048,6 +1052,39 @@
                                             <button class="btn btn-ghost" title="Copy Link" x-show="!inv.email" @click="copyInviteLink(inv.invite_code)">
                                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                                             </button>
+                                            <button class="btn btn-ghost" title="Delete" style="color:var(--danger);"
+                                                    @click="if(confirm('Delete this invite?')) deleteInvite(inv.id)"
+                                                    :disabled="isDeletingInvite === inv.id">
+                                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                                            </button>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </template>
+
+                <template x-if="expiredInvites.length > 0">
+                    <div class="card" style="margin-bottom:var(--s-lg);padding:0;overflow:hidden;">
+                        <button type="button" class="card-header" style="padding:var(--s-lg) var(--s-xl);width:100%;background:none;border:none;color:inherit;cursor:pointer;text-align:left;"
+                                @click="showExpiredInvites = !showExpiredInvites"
+                                :aria-expanded="showExpiredInvites">
+                            <span class="card-title">Expired</span>
+                            <span class="t-caption" x-text="expiredInvites.length + (expiredInvites.length === 1 ? ' invite' : ' invites')"></span>
+                        </button>
+                        <table class="data-table" x-show="showExpiredInvites" x-cloak>
+                            <thead>
+                                <tr><th>Kind</th><th>Sent to / Code</th><th>Created</th><th>Expires</th><th>Actions</th></tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="inv in expiredInvites" :key="inv.id">
+                                    <tr>
+                                        <td data-label="Kind"><span class="badge badge-link">Link</span></td>
+                                        <td data-label="Sent to / Code"><code style="font-size:var(--fs-sm);color:var(--text-muted);" x-text="inv.invite_code"></code></td>
+                                        <td data-label="Created" x-text="formatDate(inv.created_at)"></td>
+                                        <td data-label="Expires"><span class="t-caption" style="color:var(--danger);">Expired</span></td>
+                                        <td data-label="Actions">
                                             <button class="btn btn-ghost" title="Delete" style="color:var(--danger);"
                                                     @click="if(confirm('Delete this invite?')) deleteInvite(inv.id)"
                                                     :disabled="isDeletingInvite === inv.id">
@@ -3691,9 +3728,12 @@
                     </div>
 
                     <!-- CTA -->
-                    <a href="#/dashboard" class="btn btn-accent btn-block" style="display:flex;justify-content:center;max-width: var(--w-panel-lg);margin:0 auto;padding:var(--s-lg);font-size:var(--fs-body);text-decoration:none;" @click="loadBookie(); loadPlayers(); loadDashboard();">
-                        Go to Dashboard
-                    </a>
+                    <div style="display:flex;flex-wrap:wrap;gap:var(--s-md);justify-content:center;max-width: var(--w-panel-lg);margin:0 auto;">
+                        <button type="button" class="btn btn-accent" style="padding:var(--s-lg) var(--s-xl);font-size:var(--fs-body);" @click="showInviteModal = true">Invite friends</button>
+                        <a href="#/dashboard" class="btn btn-secondary" style="display:flex;justify-content:center;padding:var(--s-lg) var(--s-xl);font-size:var(--fs-body);text-decoration:none;" @click="loadBookie(); loadPlayers(); loadDashboard();">
+                            Go to Dashboard
+                        </a>
+                    </div>
                 </div>
             </div>
 
@@ -4572,6 +4612,7 @@
     </script>
 
     <script src="/invite-handoff.js"></script>
+    <script src="pending-invites.js"></script>
     <script src="board_markets.js"></script>
     <script src="slip-payload.js"></script>
     <script src="paging.js"></script>

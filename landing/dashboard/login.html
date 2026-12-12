@@ -107,14 +107,11 @@
                 </p>
             </div>
 
-            <!-- Invite could not be used. Organizer sign-up is not the fallback. -->
+            <!-- Invite could not be used. Either button clears the refusal so
+                 a later bare visit is a normal login or signup. -->
             <div id="invite-rejected" style="display:none;">
-                <div class="auth-links">
-                    <a href="#" onclick="showLoginKeepingBlock(); return false;">Already have an account? Log in</a>
-                </div>
-                <p class="auth-escape">
-                    <a href="#" onclick="becomeOrganizerInstead(); return false;">Want to run your own group instead? Create an organizer account</a>
-                </p>
+                <button type="button" class="btn btn-primary btn-block" onclick="recoverToAuth('login')">Log In</button>
+                <button type="button" class="btn btn-secondary btn-block" style="margin-top:var(--s-sm);" onclick="recoverToAuth('signup')">Sign Up</button>
             </div>
 
             <!-- Verification Pending -->
@@ -227,13 +224,20 @@
             showSignUp();
         }
 
-        // From the rejected screen, log in to an account that already exists.
-        // The rejection stays stored so a brand-new account is not silently
-        // turned into an organizer on the next page.
-        function showLoginKeepingBlock() {
-            holdingInviteBlock = true;
+        // Leave the invalid-invite screen for a normal Log In or Sign Up.
+        // Clears the stored refusal and any leftover code so the next bare
+        // visit cannot land back on this screen.
+        function recoverToAuth(which) {
+            if (window.BookiInvite) {
+                window.BookiInvite.clearBlocked();
+                window.BookiInvite.clearCode();
+                window.BookiInvite.stripFromUrl();
+            }
+            holdingInviteBlock = false;
             inviteMode = 'organizer';
-            showLogin();
+            inviteOrganizerName = '';
+            if (which === 'signup') showSignUp();
+            else showLogin();
         }
 
         function showRejected(title, detail) {
@@ -317,6 +321,17 @@
 
         function startInviteFlow() {
             if (!window.BookiInvite) return;
+            if (window.BookiInvite.inviteLockRelease) {
+                const params = new URLSearchParams(window.location.search);
+                const decision = window.BookiInvite.inviteLockRelease({
+                    urlInvite: params.get('invite'),
+                    mode: params.get('mode'),
+                    blocked: !!window.BookiInvite.readBlocked(),
+                });
+                if (decision.clearBlocked) window.BookiInvite.clearBlocked();
+                if (decision.clearCode) window.BookiInvite.clearCode();
+                if (decision.clearBlocked || decision.clearCode) holdingInviteBlock = false;
+            }
             const blocked = window.BookiInvite.readBlocked();
             const code = window.BookiInvite.readCode();
             if (code) {

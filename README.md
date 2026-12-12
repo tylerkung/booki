@@ -434,6 +434,7 @@ The app is **local-first** with cloud sync:
 ### Sprint 1: Signup opens Create Account
 
 - Logged-out **Get Started Free**, **Upgrade to Pro**, and **Start Pro** links go to `/dashboard/?mode=signup`. `/dashboard/` still returns HTTP 200. With no session, the page forwards `mode` (and an invite code, when the URL has one) to `login.html`, which opens Create Account for `mode=signup`. Log In links stay on the Log In form. A signed-in visit stays in the dashboard. `?invite=` still opens the player join flow.
+- A refused invite no longer sticks to later bare visits. Log In and Sign Up on that screen clear it. Landing pages forward `?invite=` onto the dashboard and login links. Pending Invites counts only invites that are still open: expired link invites sit in a collapsed Expired section, and an email that already belongs to a joined member is left off the list. The welcome screen and an empty dashboard offer Invite friends.
 
 ### Phase 22: RLS on agreements and idempotency keys
 
