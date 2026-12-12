@@ -251,14 +251,18 @@
         var invite = urlInvite;
         if (!urlInvite && !release.clearCode) invite = normalize(stored.code);
         return {
-            href: loginLocation({ invite: invite, mode: mode, base: 'login.html' }),
+            // Absolute, so a pretty URL of /dashboard or /dashboard/ both land on
+            // /dashboard/login.html with the invite still in the query string.
+            href: loginLocation({ invite: invite, mode: mode, base: '/dashboard/login.html' }),
             clearBlocked: release.clearBlocked,
             clearCode: release.clearCode,
         };
     }
 
     function isAuthHref(href) {
-        return /(?:^|[./])dashboard\/(?:login\.html)?(?:[?#]|$)/.test(String(href || ''));
+        // Pretty URLs rewrite login.html to /dashboard/login. Match that form,
+        // the .html form, and the dashboard root, including relative hrefs.
+        return /(?:^|[./])dashboard\/(?:login(?:\.html)?)?(?:[?#]|$)/.test(String(href || ''));
     }
 
     // Keep an invite code on dashboard and login links. Log In links gain
@@ -281,7 +285,7 @@
         }
         var params = new URLSearchParams(q);
         if (!params.get('invite')) params.set('invite', normalized);
-        if (/login\.html$/.test(base) && !params.get('mode')) params.set('mode', 'login');
+        if (/\/login(?:\.html)?$/.test(base) && !params.get('mode')) params.set('mode', 'login');
         var qs = params.toString();
         return base + (qs ? '?' + qs : '') + hash;
     }

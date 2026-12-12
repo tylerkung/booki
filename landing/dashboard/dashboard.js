@@ -903,6 +903,7 @@ function dashboardApp() {
                     joinedCount: 0,
                     pendingCount: 0,
                     activeInvites: [],
+                    subtitle: 'Three steps to set up your group this week.',
                 };
             }
             return window.BookiFirstWeek.checklistState({

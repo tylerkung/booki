@@ -85,22 +85,31 @@ assert.equal(bareClean.clearBlocked, false);
 assert.equal(bareClean.clearCode, false);
 
 const trapped = fresh.invite.loggedOutTarget('', { code: 'TESTCODE', blocked: true });
-assert.equal(trapped.href, 'login.html?invite=TESTCODE');
+assert.equal(trapped.href, '/dashboard/login.html?invite=TESTCODE');
 assert.equal(trapped.clearBlocked, true);
 assert.equal(trapped.clearCode, false);
 
 const signupEscape = fresh.invite.loggedOutTarget('?mode=signup', { code: 'TESTCODE', blocked: true });
-assert.equal(signupEscape.href, 'login.html?mode=signup');
+assert.equal(signupEscape.href, '/dashboard/login.html?mode=signup');
 assert.equal(signupEscape.clearCode, true);
 assert.equal(signupEscape.clearBlocked, true);
 
 const forward = fresh.invite.loggedOutTarget('?invite=ab12&mode=signup', { code: '', blocked: false });
-assert.equal(forward.href, 'login.html?invite=AB12&mode=signup');
+assert.equal(forward.href, '/dashboard/login.html?invite=AB12&mode=signup');
 assert.equal(forward.clearCode, false);
 
+const dashInvite = fresh.invite.loggedOutTarget('?invite=TESTCODE', { code: '', blocked: false });
+assert.equal(dashInvite.href, '/dashboard/login.html?invite=TESTCODE');
+assert.equal(dashInvite.clearCode, false);
+
+assert.equal(fresh.invite.isAuthHref('/dashboard/login'), true);
+assert.equal(fresh.invite.isAuthHref('/dashboard/login.html'), true);
+assert.equal(fresh.invite.isAuthHref('/dashboard/'), true);
+assert.equal(fresh.invite.isAuthHref('dashboard/login'), true);
 assert.equal(fresh.invite.isAuthHref('dashboard/?mode=signup'), true);
 assert.equal(fresh.invite.isAuthHref('../dashboard/login.html'), true);
 assert.equal(fresh.invite.isAuthHref('dashboard/dashboard.css'), false);
+assert.equal(fresh.invite.isAuthHref('/dashboard/login-extra'), false);
 assert.equal(
   fresh.invite.withInvite('dashboard/?mode=signup', 'ab12'),
   'dashboard/?mode=signup&invite=AB12'
@@ -108,6 +117,14 @@ assert.equal(
 assert.equal(
   fresh.invite.withInvite('dashboard/login.html', 'ab12'),
   'dashboard/login.html?invite=AB12&mode=login'
+);
+assert.equal(
+  fresh.invite.withInvite('/dashboard/login', 'ab12'),
+  '/dashboard/login?invite=AB12&mode=login'
+);
+assert.equal(
+  fresh.invite.withInvite('/dashboard/', 'ab12'),
+  '/dashboard/?invite=AB12'
 );
 
 const home = fs.readFileSync(new URL('../landing/index.html', import.meta.url), 'utf8');

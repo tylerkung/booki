@@ -63,6 +63,30 @@ const done = api.checklistState({
 assert.equal(done.allComplete, true);
 assert.equal(done.completeCount, 3);
 assert.equal(done.primary, null);
+assert.equal(done.subtitle, 'Your group is ready for the week.');
+assert.equal(done.subtitle.includes('still open'), false);
+assert.equal(done.subtitle.includes('in progress'), false);
+
+const doneWithOpenInvites = api.checklistState({
+  hasGroup: true,
+  hasPick: true,
+  invites: [liveInvite],
+  players: [joined],
+  now,
+});
+assert.equal(doneWithOpenInvites.allComplete, true);
+assert.equal(doneWithOpenInvites.steps.invite, 'done');
+assert.equal(doneWithOpenInvites.pendingCount, 1);
+assert.equal(doneWithOpenInvites.subtitle, 'Your group is ready for the week.');
+assert.equal(doneWithOpenInvites.subtitle.includes('still open'), false);
+
+assert.equal(joinedNoPick.steps.invite, 'done');
+assert.equal(joinedNoPick.subtitle, 'Three steps to set up your group this week.');
+assert.equal(joinedNoPick.subtitle.includes('still open'), false);
+assert.equal(joinedNoPick.subtitle.includes('in progress'), false);
+
+assert.equal(pending.subtitle, 'Your first week is in progress. The Invite friends step is still open.');
+assert.equal(empty.subtitle, 'Three steps to set up your group this week.');
 
 const html = fs.readFileSync(new URL('../landing/dashboard/index.html', import.meta.url), 'utf8');
 assert.match(html, /id="tpl-get-started"/);
@@ -71,6 +95,8 @@ assert.match(html, /Create group/);
 assert.match(html, /Invite friends/);
 assert.match(html, /Make a pick/);
 assert.match(html, /You're all set\. Your group is ready for the week\./);
+assert.match(html, /firstWeek\.subtitle/);
+assert.doesNotMatch(html, /pendingCount > 0 \? 'Your first week is in progress/);
 assert.doesNotMatch(html, /badge[^>]*>To do/);
 
 console.log('first-week: passed');

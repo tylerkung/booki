@@ -30,14 +30,24 @@
         else if (steps.invite === 'pending' && steps.pick !== 'done') primary = 'pick';
         else if (steps.invite === 'todo') primary = 'invite';
         else if (steps.pick !== 'done') primary = 'pick';
+        var allComplete = completeCount === 3;
+        // The "still open" line is only true while Invite friends is the open
+        // step. A joined member finishes that step even if other invites are
+        // still out, and a finished checklist must not say the week is in progress.
+        var subtitle = 'Three steps to set up your group this week.';
+        if (allComplete) subtitle = 'Your group is ready for the week.';
+        else if (steps.invite === 'pending') {
+            subtitle = 'Your first week is in progress. The Invite friends step is still open.';
+        }
         return {
             completeCount: completeCount,
             steps: steps,
             primary: primary,
-            allComplete: completeCount === 3,
+            allComplete: allComplete,
             joinedCount: joined.length,
             pendingCount: parts.active.length,
             activeInvites: parts.active,
+            subtitle: subtitle,
         };
     }
 
