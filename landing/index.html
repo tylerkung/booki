@@ -28,7 +28,7 @@
     <link rel="canonical" href="https://bookisports.com/index.html">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="tokens.css">
     <link rel="stylesheet" href="styles.css">
 
@@ -97,7 +97,7 @@
                 "name": "How much does Booki cost?",
                 "acceptedAnswer": {
                     "@type": "Answer",
-                    "text": "Booki is free for up to 3 members with no credit card required. The Pro plan is $49.99/month for up to 50 members. Unlike pay-per-head platforms that charge $10 or more per member per week, Booki is a flat monthly rate regardless of group size."
+                    "text": "Booki is free for up to 3 members. The Pro plan is $49.99/month for up to 50 members. Unlike pay-per-head platforms that charge $5–$10 per member per week, Booki is a flat monthly rate regardless of group size."
                 }
             },
             {
@@ -137,282 +137,277 @@
                 "name": "Can I try Booki for free?",
                 "acceptedAnswer": {
                     "@type": "Answer",
-                    "text": "Yes. Booki's free plan includes up to 3 members with odds integration, automated grading, settlement reconciliation, and a full organizer dashboard. No credit card required. Upgrade to Pro anytime for up to 50 members, parlay tracking, futures markets, and advanced bankroll management features."
+                    "text": "Yes. Booki's free plan includes up to 3 members with odds integration, automated grading, settlement reconciliation, and a full organizer dashboard. Upgrade to Pro anytime for up to 50 members, parlay tracking, futures markets, and advanced bankroll management features."
                 }
             }
         ]
     }
     </script>
 </head>
-<body>
+<body class="v2">
     <nav class="site-nav">
-        <div class="container nav-content">
-            <a href="index.html" class="nav-logo">
-                <img src="assets/logo-booki-blk.svg" alt="Booki" />
-            </a>
+        <div class="v2-nav-bar">
+            <a href="index.html" class="v2-logo">Booki<span>.</span></a>
             <div class="nav-links">
-                <a href="features.html" class="nav-link">Features</a>
-                <a href="help/" class="nav-link">Help</a>
-                <a href="blog/" class="nav-link">Blog</a>
+                <a href="#how" class="nav-link">How it works</a>
                 <a href="#pricing" class="nav-link">Pricing</a>
+                <a href="#faq" class="nav-link">FAQ</a>
             </div>
-            <div class="nav-actions">
-                <a href="dashboard/login.html" class="btn-nav-login">Log In</a>
-                <a href="dashboard/?mode=signup" class="btn-primary btn-nav">Get Started Free</a>
+            <div class="v2-nav-end">
+                <div class="nav-actions">
+                    <a href="dashboard/login.html" class="btn-nav-login">Log In</a>
+                    <a href="dashboard/?mode=signup" class="btn-primary btn-nav">Get Started Free</a>
+                </div>
+                <button class="nav-hamburger" aria-label="Toggle menu" type="button">
+                    <span></span><span></span><span></span>
+                </button>
             </div>
-            <button class="nav-hamburger" aria-label="Toggle menu">
-                <span></span><span></span><span></span>
-            </button>
         </div>
         <div class="nav-mobile">
-            <a href="features.html" class="nav-link">Features</a>
-            <a href="help/" class="nav-link">Help</a>
-            <a href="blog/" class="nav-link">Blog</a>
+            <a href="#how" class="nav-link">How it works</a>
             <a href="#pricing" class="nav-link">Pricing</a>
+            <a href="#faq" class="nav-link">FAQ</a>
+            <a href="features.html" class="nav-link">Features</a>
+            <a href="blog/" class="nav-link">Blog</a>
             <a href="dashboard/login.html" class="nav-link">Log In</a>
             <a href="dashboard/?mode=signup" class="btn-primary btn-nav-mobile">Get Started Free</a>
         </div>
     </nav>
 
     <main>
-        <!-- 1. Hero -->
-        <section id="hero" class="hero">
-            <div class="container hero-content">
-                <div class="hero-text">
-                    <span class="eyebrow fade-in">For Groups &amp; Leagues</span>
-                    <h1 class="fade-in fade-in--delay-1"><span class="gradient-text">Be The House.</span></h1>
-                    <p class="subheadline fade-in fade-in--delay-2">Run your group's book like a pro. Every bet, every line, and every limit on one board, built for friend groups and private leagues.</p>
-                    <div class="hero-buttons fade-in fade-in--delay-3">
+        <section class="v2-hero">
+            <div class="v2-wrap v2-hero-grid">
+                <div>
+                    <h1 class="v2-display">Be The House.</h1>
+                    <p class="v2-hero-sub">Run your group's book like a pro. Every bet, every line, and every limit on one board, built for friend groups and private leagues.</p>
+                    <p class="v2-lede">Live lines, auto-grading, and a clean Monday settle-up on one board.</p>
+                    <div class="v2-actions">
                         <a href="dashboard/?mode=signup" class="btn-primary">Get Started Free</a>
-                        <a href="#product" class="btn-secondary">View Demo</a>
                     </div>
-                    <p class="microcopy fade-in fade-in--delay-3">Pick tracking &amp; bankroll management platform. Not a sportsbook. No payment processing.</p>
-                    <p class="microcopy fade-in fade-in--delay-3">Bowl season runs through the CFP title game on January 25. <a href="/cfb-bowl-pool">Run your group's bowl pool &rarr;</a></p>
+                    <p class="v2-fine">Pick tracking and bankroll management. Not a sportsbook. Booki never holds money. Members settle among themselves.</p>
+                    <p class="v2-season">Bowl season runs through the CFP title game on January 25. <a href="/cfb-bowl-pool">Run your group's bowl pool &rarr;</a></p>
                 </div>
-                <div class="hero-phones fade-in">
-                    <div class="phone-frame phone-frame--back">
-                        <img src="assets/for-players-2.png" alt="Booki games view showing live odds, spreads, and totals" />
+                <div class="v2-board v2-board--cyan" aria-label="Sample Sunday board">
+                    <div class="v2-board-top">
+                        <span class="v2-board-title">Sunday Board</span>
+                        <span class="v2-tag">Sample snapshot</span>
                     </div>
-                    <div class="phone-frame phone-frame--front">
-                        <img src="assets/for-bookies-2.png" alt="Booki organizer dashboard showing earnings, exposure, and member management" />
+                    <div class="v2-cols"><span></span><span>Spread</span><span>Total</span><span>ML</span></div>
+                    <div class="v2-game">
+                        <div class="v2-game-time">Dec 13 · 10:00 AM PT</div>
+                        <div class="v2-side"><span class="v2-team">Kansas City Chiefs</span><span class="v2-cell"><b>−2.5</b><i>−114</i></span><span class="v2-cell"><b>O 48.5</b><i>−106</i></span><span class="v2-cell"><b>−145</b></span></div>
+                        <div class="v2-side"><span class="v2-team">Cincinnati Bengals</span><span class="v2-cell"><b>+2.5</b><i>−105</i></span><span class="v2-cell"><b>U 48.5</b><i>−113</i></span><span class="v2-cell"><b>+122</b></span></div>
                     </div>
-                </div>
-            </div>
-        </section>
-
-        <div class="section-divider"></div>
-
-        <!-- 2. Positioning -->
-        <section id="positioning" class="positioning">
-            <div class="container">
-                <h2 class="section-headline reveal">Your group already has a book. Give it a real board.</h2>
-                <p class="positioning-body reveal">Spreadsheets and group chats fall apart at scale. Booki is a <a href="/pph-software-alternative" style="color: var(--accent); text-decoration: underline;">modern pick tracking alternative</a> with real-time odds integration, automated grading, and built-in settlement reconciliation&mdash;designed for friend groups who demand speed, clarity, and full control from their browser.</p>
-            </div>
-        </section>
-
-        <div class="section-divider"></div>
-
-        <!-- 3. Pillars -->
-        <section id="pillars" class="pillars">
-            <div class="container">
-                <div class="pillars-grid reveal-stagger">
-                    <div class="pillar reveal">
-                        <h3>Control</h3>
-                        <p>Your group, your rules. Set credit limits and win limits, manage members, and approve or automate every pick. Full bankroll management in one place.</p>
+                    <div class="v2-game">
+                        <div class="v2-game-time">Dec 13 · 1:25 PM PT</div>
+                        <div class="v2-side"><span class="v2-team">Los Angeles Rams</span><span class="v2-cell"><b>+5.5</b><i>−104</i></span><span class="v2-cell"><b>O 46.5</b><i>−115</i></span><span class="v2-cell"><b>+219</b></span></div>
+                        <div class="v2-side"><span class="v2-team">San Francisco 49ers</span><span class="v2-cell"><b>−5.5</b><i>−116</i></span><span class="v2-cell"><b>U 46.5</b><i>−104</i></span><span class="v2-cell"><b>−266</b></span></div>
                     </div>
-                    <div class="pillar reveal">
-                        <h3>Clarity</h3>
-                        <p>Real-time dashboards with live line movement, transparent balances, and automatic settlement reconciliation. Know exactly where every member stands.</p>
+                    <div class="v2-game">
+                        <div class="v2-game-time">Dec 13 · 5:20 PM PT</div>
+                        <div class="v2-side"><span class="v2-team">Buffalo Bills</span><span class="v2-cell"><b>−2.5</b><i>−114</i></span><span class="v2-cell"><b>O 50.5</b><i>−118</i></span><span class="v2-cell"><b>−144</b></span></div>
+                        <div class="v2-side"><span class="v2-team">Green Bay Packers</span><span class="v2-cell"><b>+2.5</b><i>−105</i></span><span class="v2-cell"><b>U 50.5</b><i>−101</i></span><span class="v2-cell"><b>+122</b></span></div>
                     </div>
-                    <div class="pillar reveal">
-                        <h3>Confidence</h3>
-                        <p>Server-authoritative automated grading, tamper-evident audit trails, and exposure tracking. Every number is verifiable.</p>
-                    </div>
+                    <p class="v2-board-cap">DraftKings lines · Dec 11, 2026 · picks lock at kickoff</p>
                 </div>
             </div>
         </section>
 
-        <div class="section-divider"></div>
-
-        <!-- 4. Product -->
-        <section id="product" class="product">
-            <div class="container">
-                <h2 class="section-headline reveal">Built for Your Group.</h2>
-                <div class="product-toggle reveal">
-                    <button class="toggle-btn active" data-target="bookie">For Organizers</button>
-                    <button class="toggle-btn" data-target="player">For Members</button>
+        <section class="v2-section v2-promise">
+            <div class="v2-wrap">
+                <h2 class="v2-section-h">Your group already has a book. Give it a real board.</h2>
+                <div class="v2-stats">
+                    <div class="v2-stat"><strong>00:00</strong><span>Picks lock at kickoff</span></div>
+                    <div class="v2-stat"><strong>100%</strong><span>Of picks time-stamped</span></div>
+                    <div class="v2-stat"><strong>1</strong><span>Shared board for the group</span></div>
                 </div>
-                <div class="product-content reveal">
-                    <div class="product-features">
-                        <ul class="feature-list active" id="bookie-features">
-                            <li>Member management with credit &amp; win limits</li>
-                            <li>Bankroll management &amp; activity alerts</li>
-                            <li>Parlay tracking &amp; futures markets</li>
-                            <li>Automated grading &amp; settlement reconciliation</li>
-                            <li>Advanced analytics dashboard</li>
-                        </ul>
-                        <ul class="feature-list" id="player-features">
-                            <li>Live odds with real-time line movement</li>
-                            <li>One-tap pick submission</li>
-                            <li>Pending &amp; settled pick views</li>
-                            <li>Balance tracking &amp; transaction history</li>
-                        </ul>
-                    </div>
-                    <div class="product-phone">
-                        <div class="phone-frame phone-frame--solo">
-                            <img src="assets/rossy.png" alt="Booki organizer dashboard showing earnings, member management, and exposure tracking" class="product-img active" data-for="bookie" />
-                            <img src="assets/for-players-2.png" alt="Booki member game board with live NBA odds, spreads, and totals" class="product-img" data-for="player" />
+            </div>
+        </section>
+
+        <section class="v2-section" id="how">
+            <div class="v2-wrap v2-split">
+                <div class="v2-copy">
+                    <p class="v2-num">01</p>
+                    <h2 class="v2-section-h">Lines go live. Picks lock.</h2>
+                    <p>Every pick is time-stamped before kickoff, with one line.</p>
+                </div>
+                <div class="v2-visual">
+                    <div class="v2-board">
+                        <div class="v2-board-top">
+                            <span class="v2-board-title">Sunday Board</span>
+                            <span class="v2-tag">Sample snapshot</span>
                         </div>
+                        <div class="v2-lock-row"><p>Kansas City Chiefs −2.5 <span>−114</span></p><span class="v2-pill-lock">Locked 12:58 PM</span></div>
+                        <div class="v2-lock-row"><p>Cincinnati Bengals +2.5 <span>−105</span></p><span class="v2-pill-lock">Locked 12:58 PM</span></div>
+                        <div class="v2-lock-row"><p>Buffalo Bills −2.5 <span>−114</span></p><span class="v2-pill-lock">Locked 12:58 PM</span></div>
+                        <p class="v2-board-cap">Picks lock at kickoff</p>
                     </div>
                 </div>
             </div>
         </section>
 
-        <div class="section-divider"></div>
-
-        <!-- 5. Comparison -->
-        <section id="comparison" class="comparison">
-            <div class="container">
-                <h2 class="section-headline reveal">The Upgrade from Spreadsheets</h2>
-                <div class="comparison-grid reveal-stagger">
-                    <div class="comparison-col comparison-col--old reveal-scale">
-                        <h3>The Old Way</h3>
-                        <ul>
-                            <li>Spreadsheets and group chats</li>
-                            <li>Manual grading &amp; manual settlement</li>
-                            <li>No bankroll management</li>
-                            <li>No real-time line movement</li>
-                        </ul>
-                    </div>
-                    <div class="comparison-col comparison-col--new reveal-scale">
-                        <h3>Booki</h3>
-                        <ul>
-                            <li>Web app with full odds integration</li>
-                            <li>Automated grading &amp; settlement reconciliation</li>
-                            <li>Built-in member &amp; bankroll management</li>
-                            <li>Live dashboards &amp; parlay tracking</li>
-                        </ul>
+        <section class="v2-section v2-chalk">
+            <div class="v2-wrap v2-split v2-split--flip">
+                <div class="v2-copy">
+                    <p class="v2-num">02</p>
+                    <h2 class="v2-section-h">Graded at final. Zero math.</h2>
+                    <p>Wins, losses, and pushes post to the standings on their own.</p>
+                </div>
+                <div class="v2-visual">
+                    <div class="v2-board">
+                        <div class="v2-board-top">
+                            <span class="v2-board-title">Standings</span>
+                            <span class="v2-tag">Sample</span>
+                        </div>
+                        <table class="v2-stand">
+                            <thead><tr><th>#</th><th>Member</th><th>W–L</th><th>Last</th></tr></thead>
+                            <tbody>
+                                <tr><td>1</td><td>JM</td><td>8–1</td><td class="v2-result v2-result--win">WIN</td></tr>
+                                <tr><td>2</td><td>AK</td><td>6–3</td><td class="v2-result v2-result--win">WIN</td></tr>
+                                <tr><td>3</td><td>RT</td><td>7–6</td><td class="v2-result v2-result--push">PUSH</td></tr>
+                                <tr><td>4</td><td>DS</td><td>8–7</td><td class="v2-result v2-result--loss">LOSS</td></tr>
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </div>
         </section>
 
-        <div class="section-divider"></div>
+        <section class="v2-section">
+            <div class="v2-wrap v2-split">
+                <div class="v2-copy">
+                    <p class="v2-num">03</p>
+                    <h2 class="v2-section-h">Monday, settled.</h2>
+                    <p>One net tally per member, in units. Members settle among themselves.</p>
+                </div>
+                <div class="v2-visual">
+                    <div class="v2-board">
+                        <div class="v2-board-top">
+                            <span class="v2-board-title">Week · Net units</span>
+                            <span class="v2-tag">Sample</span>
+                        </div>
+                        <div class="v2-bar"><b>JM</b><span class="v2-track"><i class="is-up" style="width:100%"></i></span><em class="is-up">+5.4u</em></div>
+                        <div class="v2-bar"><b>AK</b><span class="v2-track"><i class="is-up" style="width:70%"></i></span><em class="is-up">+3.8u</em></div>
+                        <div class="v2-bar"><b>RT</b><span class="v2-track"><i class="is-down" style="width:18%"></i></span><em class="is-down">−1.0u</em></div>
+                        <div class="v2-bar"><b>DS</b><span class="v2-track"><i class="is-down" style="width:39%"></i></span><em class="is-down">−2.1u</em></div>
+                        <div class="v2-bar"><b>CL</b><span class="v2-track"><i class="is-down" style="width:74%"></i></span><em class="is-down">−4.0u</em></div>
+                        <p class="v2-board-cap">Exposure · by unit</p>
+                    </div>
+                </div>
+            </div>
+        </section>
 
-        <!-- 6. Pricing -->
-        <section id="pricing" class="pricing">
-            <div class="container">
-                <h2 class="section-headline reveal">Simple, Transparent Pricing.</h2>
-                <p class="pricing-subtitle reveal">Start free. Upgrade when your group grows.</p>
-                <div class="pricing-grid reveal-stagger">
-                    <div class="pricing-card reveal-scale">
+        <section class="v2-section" id="steps">
+            <div class="v2-wrap">
+                <ol class="v2-steps">
+                    <li><span class="v2-step-num">01</span><h3>Create</h3><p>Name your book. Set your rules.</p></li>
+                    <li><span class="v2-step-num">02</span><h3>Invite</h3><p>Share one link. Members join.</p></li>
+                    <li><span class="v2-step-num">03</span><h3>Run the board</h3><p>Picks lock. Books grade.</p></li>
+                </ol>
+            </div>
+        </section>
+
+        <section class="v2-section" id="pricing">
+            <div class="v2-wrap">
+                <h2 class="v2-section-h">Flat rate. Not per head.</h2>
+                <div class="v2-prices">
+                    <article class="v2-price">
                         <h3>Free</h3>
-                        <p class="pricing-price">$0</p>
-                        <p class="pricing-desc">Odds integration, automated grading, and settlement reconciliation for a small group of friends.</p>
-                        <ul class="pricing-features">
-                            <li>Up to 3 active members</li>
-                            <li>Singles pick tracking</li>
-                            <li>Live odds &amp; auto-grading</li>
-                            <li>Auto-settlement &amp; balances</li>
-                            <li>Dashboard summary cards</li>
-                            <li>Last 30 transactions</li>
+                        <p class="v2-fig">$0</p>
+                        <p class="v2-per">/ month</p>
+                        <ul>
+                            <li>Up to 3 members</li>
+                            <li>Live lines and grading</li>
+                            <li>Web only</li>
                         </ul>
-                        <a href="dashboard/?mode=signup" class="btn-secondary pricing-btn">Get Started Free</a>
-                    </div>
-                    <div class="pricing-card pricing-card--popular reveal-scale">
-                        <span class="badge pricing-popular-badge">Recommended</span>
+                        <a href="dashboard/?mode=signup" class="btn-secondary">Get Started Free</a>
+                    </article>
+                    <article class="v2-price v2-price--pro">
                         <h3>Pro</h3>
-                        <p class="pricing-price">$49.99<span class="pricing-period">/month</span></p>
-                        <p class="pricing-desc">Everything in Free, plus parlay tracking, futures markets, and advanced bankroll management for bigger groups.</p>
-                        <ul class="pricing-features">
-                            <li>Up to 50 active members</li>
-                            <li>Multi-pick parlay tracking</li>
-                            <li>Performance by sport analytics</li>
-                            <li>Smart filters &amp; attention tags</li>
-                            <li>Manual approval &amp; grading modes</li>
-                            <li>Override &amp; reverse settlements</li>
-                            <li>Futures tracking</li>
-                            <li>Unlimited transaction history</li>
-                            <li>CSV data export</li>
+                        <p class="v2-fig">$49.99</p>
+                        <p class="v2-per">/ month</p>
+                        <ul>
+                            <li>Up to 50 members</li>
+                            <li>Parlays and futures</li>
+                            <li>Exposure tools</li>
                         </ul>
                         <a href="dashboard/?mode=signup" class="btn-primary pricing-btn">Upgrade to Pro</a>
-                    </div>
-                    <div class="pricing-card pricing-card--faded reveal-scale">
+                    </article>
+                    <article class="v2-price v2-price--muted">
                         <h3>Traditional PPH</h3>
-                        <p class="pricing-price"><span class="pricing-period">Up to </span>$1,000<span class="pricing-period">/month</span></p>
-                        <p class="pricing-desc">The industry standard. Charges per active member, every week&mdash;whether they place a pick or not.</p>
-                        <ul class="pricing-features pricing-features--muted">
-                            <li>$5–$10 per member, per week</li>
-                            <li>Desktop-first interfaces</li>
-                            <li>Clunky, outdated interfaces</li>
-                            <li>Limited customization</li>
-                            <li>Setup fees &amp; contracts</li>
+                        <p class="v2-fig"><s>$5–$10</s></p>
+                        <p class="v2-per">/ member / week</p>
+                        <ul>
+                            <li>Charged per player</li>
+                            <li>Every week</li>
+                            <li>Not available on Booki</li>
                         </ul>
-                        <span class="pricing-btn pricing-btn--disabled">Not available on Booki</span>
-                    </div>
+                        <span class="v2-disabled">Not available on Booki</span>
+                    </article>
+                </div>
+                <p class="v2-comply">Booki is pick-tracking software, not a sportsbook. It never takes bets or holds money. Members settle among themselves.</p>
+                <p class="v2-switch">Already paying per head? <a href="/pph-software-alternative">See what Booki costs instead &rarr;</a></p>
+            </div>
+        </section>
+
+        <section class="v2-section" id="faq">
+            <div class="v2-wrap">
+                <h2 class="v2-section-h">FAQ</h2>
+                <div class="v2-faq">
+                    <details>
+                        <summary>What is Booki?</summary>
+                        <p>Booki is a pick tracking platform with built-in odds integration, automated grading, and settlement reconciliation for friend groups and private leagues. It replaces spreadsheets and group chats with auto-imported odds from major sportsbooks, real-time line movement updates, parlay tracking, and a tamper-evident ledger. Organizers invite members, set credit limits and win limits, and the system handles bankroll management automatically.</p>
+                    </details>
+                    <details>
+                        <summary>How much does Booki cost?</summary>
+                        <p>Booki is free for up to 3 members. The Pro plan is $49.99/month for up to 50 members. Unlike pay-per-head platforms that charge $5–$10 per member per week, Booki is a flat monthly rate regardless of group size.</p>
+                    </details>
+                    <details>
+                        <summary>Is Booki a sportsbook?</summary>
+                        <p>No. Booki is a pick tracking and group management platform. It does not process payments, hold funds, or operate as a sportsbook. Organizers use it to track picks, manage member balances, and settle up — but all actual payments happen between members directly.</p>
+                    </details>
+                    <details>
+                        <summary>Can I try Booki for free?</summary>
+                        <p>Yes. Booki's free plan includes up to 3 members with odds integration, automated grading, settlement reconciliation, and a full organizer dashboard. Upgrade to Pro anytime for up to 50 members, parlay tracking, futures markets, and advanced bankroll management features.</p>
+                    </details>
                 </div>
             </div>
         </section>
 
-        <!-- One line for the PPH switcher, directly under pricing. The
-             primary CTA above stays Free: that is the friend-group ICP.
-             This path deliberately does not pitch Free, because someone
-             already paying $600 a month is not shopping for a 3-member
-             tier. -->
-        <div class="container pph-switch-line">
-            <p>Already paying per head? <a href="/pph-software-alternative">See what Booki costs instead &rarr;</a></p>
-        </div>
-
-        <div class="section-divider"></div>
-
-        <!-- 7. Compliance -->
-        <section id="compliance" class="compliance">
-            <div class="container">
-                <h2 class="section-headline reveal">Built with Clarity.</h2>
-                <div class="compliance-statements reveal">
-                    <p>Booki is a SaaS pick tracking and bankroll management platform.</p>
-                    <p>We do not process payments or handle funds.</p>
-                    <p>Booki is not a sportsbook.</p>
+        <section class="v2-closer">
+            <div class="v2-wrap v2-closer-inner">
+                <div>
+                    <h2>Be The House.</h2>
+                    <p>Every bet, every line, every settle-up. One board for your whole group.</p>
                 </div>
-            </div>
-        </section>
-
-        <div class="section-divider"></div>
-
-        <!-- 8. Final CTA -->
-        <section id="waitlist" class="final-cta">
-            <div class="container">
-                <h2 class="final-cta-headline reveal"><span class="gradient-text">Be The House.</span></h2>
-                <p class="final-cta-sub reveal">Every bet, every line, every settle-up. One board for your whole group.</p>
-                <div class="hero-buttons reveal" style="justify-content: center; margin-top: 24px;">
-                    <a href="dashboard/?mode=signup" class="btn-primary">Get Started Free</a>
-                </div>
-                <p class="waitlist-privacy reveal">Free for up to 3 members. No credit card required.</p>
+                <a href="dashboard/?mode=signup" class="btn-primary">Get Started Free</a>
             </div>
         </section>
     </main>
+
     <footer class="footer">
-        <div class="container footer-content">
-            <img src="assets/logo-booki-blk.svg" alt="Booki" class="footer-logo" />
-            <p class="footer-copyright">&copy; 2026 Booki. All rights reserved.</p>
+        <div class="v2-footer-bar">
+            <a href="index.html" class="v2-logo">Booki<span>.</span></a>
             <div class="footer-links">
                 <a href="features.html">Features</a>
+                <a href="#pricing">Pricing</a>
                 <a href="blog/">Blog</a>
-                <a href="/pph-software-alternative">PPH Alternative</a>
-                <a href="about.html">About</a>
-                <a href="privacy.html">Privacy Policy</a>
-                <a href="terms.html">Terms of Service</a>
-                <a href="https://x.com/booki_sports" target="_blank" rel="noopener">Twitter</a>
+                <a href="help/">Help</a>
+                <a href="privacy.html">Privacy</a>
+                <a href="terms.html">Terms</a>
             </div>
+            <p class="v2-footer-copy">&copy; 2026 Booki · bookisports.com</p>
         </div>
     </footer>
     <script>
-        // Mobile nav toggle
         document.querySelector('.nav-hamburger').addEventListener('click', function() {
             document.querySelector('.site-nav').classList.toggle('nav-open');
         });
-
-        // Auth-aware nav: swap Log In / Get Started with profile link if logged in
+        document.querySelectorAll('.nav-mobile a').forEach(function(link) {
+            link.addEventListener('click', function() {
+                document.querySelector('.site-nav').classList.remove('nav-open');
+            });
+        });
         (function() {
             try {
                 var raw = localStorage.getItem('sb-vstfauqufwpdytmvjyfz-auth-token');
@@ -422,10 +417,8 @@
                 if (!user) return;
                 var name = (user.user_metadata && user.user_metadata.name) || user.email.split('@')[0];
                 var profileHTML = '<a href="dashboard/" class="btn-nav-profile"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>' + name + '</a>';
-                // Desktop nav
                 var actions = document.querySelector('.nav-actions');
                 if (actions) actions.innerHTML = profileHTML;
-                // Mobile nav
                 var mobile = document.querySelector('.nav-mobile');
                 if (mobile) {
                     var login = mobile.querySelector('a[href*="login"]');
@@ -433,64 +426,10 @@
                     if (login) login.remove();
                     if (cta) cta.outerHTML = profileHTML;
                 }
-            } catch(e) {}
-        })();
-
-        // Waitlist form submission with success state
-        document.querySelectorAll('.waitlist-form').forEach(function(form) {
-            form.addEventListener('submit', function(e) {
-                e.preventDefault();
-                var data = new URLSearchParams(new FormData(form)).toString();
-                fetch('/', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: data
-                }).then(function() {
-                    form.style.display = 'none';
-                    var success = form.parentElement.querySelector('.waitlist-success');
-                    if (success) success.style.display = 'block';
-                }).catch(function() {
-                    form.style.display = 'none';
-                    var success = form.parentElement.querySelector('.waitlist-success');
-                    if (success) success.style.display = 'block';
-                });
-            });
-        });
-
-        // Product toggle — swap features + phone image with crossfade
-        document.querySelectorAll('.toggle-btn').forEach(function(btn) {
-            btn.addEventListener('click', function() {
-                var target = btn.dataset.target;
-                document.querySelectorAll('.toggle-btn').forEach(function(b) { b.classList.remove('active'); });
-                document.querySelectorAll('.feature-list').forEach(function(l) { l.classList.remove('active'); });
-                document.querySelectorAll('.product-img').forEach(function(img) { img.classList.remove('active'); });
-                btn.classList.add('active');
-                document.getElementById(target + '-features').classList.add('active');
-                document.querySelector('.product-img[data-for="' + target + '"]').classList.add('active');
-            });
-        });
-
-        // Scroll-reveal — IntersectionObserver for .reveal and .reveal-scale elements
-        (function() {
-            var revealEls = document.querySelectorAll('.reveal, .reveal-scale, .section-divider');
-            if (!('IntersectionObserver' in window)) {
-                // Fallback: show everything immediately
-                revealEls.forEach(function(el) { el.classList.add('is-visible'); });
-                return;
-            }
-            var observer = new IntersectionObserver(function(entries) {
-                entries.forEach(function(entry) {
-                    if (entry.isIntersecting) {
-                        entry.target.classList.add('is-visible');
-                        observer.unobserve(entry.target);
-                    }
-                });
-            }, { threshold: 0.15, rootMargin: '0px 0px -40px 0px' });
-            revealEls.forEach(function(el) { observer.observe(el); });
+            } catch (e) {}
         })();
     </script>
     <script src="attribution.js"></script>
-
     <script src="/invite-handoff.js"></script>
     <script src="/cta-params.js"></script>
 </body>
