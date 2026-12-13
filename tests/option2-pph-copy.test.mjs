@@ -22,6 +22,18 @@ for (const file of pages) {
 }
 
 const home = fs.readFileSync(new URL('../landing/index.html', import.meta.url), 'utf8');
+const heroStart = home.indexOf('<section class="v2-hero">');
+const heroEnd = home.indexOf('</section>', heroStart);
+const hero = home.slice(heroStart, heroEnd);
+const oddsButtons = hero.match(/<button type="button" class="pg-odds-btn" aria-pressed="false"/g) || [];
+assert.equal(oddsButtons.length, 18);
+assert.equal((hero.match(/aria-pressed="false"/g) || []).length, 18);
+assert.match(home, /querySelectorAll\('\.v2-product-board \.pg-odds-btn'\)/);
+assert.match(home, /setAttribute\('aria-pressed', pressed \? 'false' : 'true'\)/);
+assert.match(home, /classList\.toggle\('pg-odds-active', !pressed\)/);
+assert.equal(home.includes('Sunday Board'), false);
+assert.equal(home.includes('Sample snapshot'), false);
+assert.equal(home.includes('DraftKings lines · Dec 11, 2026 · picks lock at kickoff'), false);
 assert.match(home, /Player Ledger/);
 assert.match(home, /Running Balances/);
 assert.match(home, /Set credit limits/);

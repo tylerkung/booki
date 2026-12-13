@@ -194,28 +194,78 @@
                         <a href="dashboard/?mode=signup" class="btn-primary">Get Started Free</a>
                     </div>
                 </div>
-                <div class="v2-board v2-board--cyan" aria-label="Sample Sunday board">
-                    <div class="v2-board-top">
-                        <span class="v2-board-title">Sunday Board</span>
-                        <span class="v2-tag">Sample snapshot</span>
+                <div class="v2-product-board" aria-label="NFL games">
+                    <div class="pg-board-head">
+                        <span class="pg-board-league">NFL</span>
+                        <div class="pg-col-labels">
+                            <span>SPREAD</span>
+                            <span>MONEY</span>
+                            <span>TOTAL</span>
+                        </div>
                     </div>
-                    <div class="v2-cols"><span></span><span>Spread</span><span>Total</span><span>ML</span></div>
-                    <div class="v2-game">
-                        <div class="v2-game-time">Dec 13 · 10:00 AM PT</div>
-                        <div class="v2-side"><span class="v2-team">Kansas City Chiefs</span><span class="v2-cell"><b>−2.5</b><i>−114</i></span><span class="v2-cell"><b>O 48.5</b><i>−106</i></span><span class="v2-cell"><b>−145</b></span></div>
-                        <div class="v2-side"><span class="v2-team">Cincinnati Bengals</span><span class="v2-cell"><b>+2.5</b><i>−105</i></span><span class="v2-cell"><b>U 48.5</b><i>−113</i></span><span class="v2-cell"><b>+122</b></span></div>
+                    <div class="pg-game-row">
+                        <div class="pg-game-head"><span class="pg-game-time">Dec 13 · 10:00 AM PT</span></div>
+                        <div class="pg-game-grid">
+                            <div class="pg-team-row">
+                                <div class="pg-team-name">Kansas City Chiefs</div>
+                                <div class="pg-odds-cells">
+                                    <button type="button" class="pg-odds-btn" aria-pressed="false" aria-label="Kansas City Chiefs −2.5, −114"><span class="pg-odds-stack"><span class="pg-odds-line">−2.5</span><span class="pg-odds-val">−114</span></span></button>
+                                    <button type="button" class="pg-odds-btn" aria-pressed="false" aria-label="Kansas City Chiefs moneyline −145"><span class="pg-odds-val">−145</span></button>
+                                    <button type="button" class="pg-odds-btn" aria-pressed="false" aria-label="Over 48.5, −106"><span class="pg-odds-stack"><span class="pg-odds-line">O 48.5</span><span class="pg-odds-val">−106</span></span></button>
+                                </div>
+                            </div>
+                            <div class="pg-team-row">
+                                <div class="pg-team-name">Cincinnati Bengals</div>
+                                <div class="pg-odds-cells">
+                                    <button type="button" class="pg-odds-btn" aria-pressed="false" aria-label="Cincinnati Bengals +2.5, −105"><span class="pg-odds-stack"><span class="pg-odds-line">+2.5</span><span class="pg-odds-val">−105</span></span></button>
+                                    <button type="button" class="pg-odds-btn" aria-pressed="false" aria-label="Cincinnati Bengals moneyline +122"><span class="pg-odds-val">+122</span></button>
+                                    <button type="button" class="pg-odds-btn" aria-pressed="false" aria-label="Under 48.5, −113"><span class="pg-odds-stack"><span class="pg-odds-line">U 48.5</span><span class="pg-odds-val">−113</span></span></button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                    <div class="v2-game">
-                        <div class="v2-game-time">Dec 13 · 1:25 PM PT</div>
-                        <div class="v2-side"><span class="v2-team">Los Angeles Rams</span><span class="v2-cell"><b>+5.5</b><i>−104</i></span><span class="v2-cell"><b>O 46.5</b><i>−115</i></span><span class="v2-cell"><b>+219</b></span></div>
-                        <div class="v2-side"><span class="v2-team">San Francisco 49ers</span><span class="v2-cell"><b>−5.5</b><i>−116</i></span><span class="v2-cell"><b>U 46.5</b><i>−104</i></span><span class="v2-cell"><b>−266</b></span></div>
+                    <div class="pg-game-row">
+                        <div class="pg-game-head"><span class="pg-game-time">Dec 13 · 1:25 PM PT</span></div>
+                        <div class="pg-game-grid">
+                            <div class="pg-team-row">
+                                <div class="pg-team-name">Los Angeles Rams</div>
+                                <div class="pg-odds-cells">
+                                    <button type="button" class="pg-odds-btn" aria-pressed="false" aria-label="Los Angeles Rams +5.5, −104"><span class="pg-odds-stack"><span class="pg-odds-line">+5.5</span><span class="pg-odds-val">−104</span></span></button>
+                                    <button type="button" class="pg-odds-btn" aria-pressed="false" aria-label="Los Angeles Rams moneyline +219"><span class="pg-odds-val">+219</span></button>
+                                    <button type="button" class="pg-odds-btn" aria-pressed="false" aria-label="Over 46.5, −115"><span class="pg-odds-stack"><span class="pg-odds-line">O 46.5</span><span class="pg-odds-val">−115</span></span></button>
+                                </div>
+                            </div>
+                            <div class="pg-team-row">
+                                <div class="pg-team-name">San Francisco 49ers</div>
+                                <div class="pg-odds-cells">
+                                    <button type="button" class="pg-odds-btn" aria-pressed="false" aria-label="San Francisco 49ers −5.5, −116"><span class="pg-odds-stack"><span class="pg-odds-line">−5.5</span><span class="pg-odds-val">−116</span></span></button>
+                                    <button type="button" class="pg-odds-btn" aria-pressed="false" aria-label="San Francisco 49ers moneyline −266"><span class="pg-odds-val">−266</span></button>
+                                    <button type="button" class="pg-odds-btn" aria-pressed="false" aria-label="Under 46.5, −104"><span class="pg-odds-stack"><span class="pg-odds-line">U 46.5</span><span class="pg-odds-val">−104</span></span></button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                    <div class="v2-game">
-                        <div class="v2-game-time">Dec 13 · 5:20 PM PT</div>
-                        <div class="v2-side"><span class="v2-team">Buffalo Bills</span><span class="v2-cell"><b>−2.5</b><i>−114</i></span><span class="v2-cell"><b>O 50.5</b><i>−118</i></span><span class="v2-cell"><b>−144</b></span></div>
-                        <div class="v2-side"><span class="v2-team">Green Bay Packers</span><span class="v2-cell"><b>+2.5</b><i>−105</i></span><span class="v2-cell"><b>U 50.5</b><i>−101</i></span><span class="v2-cell"><b>+122</b></span></div>
+                    <div class="pg-game-row">
+                        <div class="pg-game-head"><span class="pg-game-time">Dec 13 · 5:20 PM PT</span></div>
+                        <div class="pg-game-grid">
+                            <div class="pg-team-row">
+                                <div class="pg-team-name">Buffalo Bills</div>
+                                <div class="pg-odds-cells">
+                                    <button type="button" class="pg-odds-btn" aria-pressed="false" aria-label="Buffalo Bills −2.5, −114"><span class="pg-odds-stack"><span class="pg-odds-line">−2.5</span><span class="pg-odds-val">−114</span></span></button>
+                                    <button type="button" class="pg-odds-btn" aria-pressed="false" aria-label="Buffalo Bills moneyline −144"><span class="pg-odds-val">−144</span></button>
+                                    <button type="button" class="pg-odds-btn" aria-pressed="false" aria-label="Over 50.5, −118"><span class="pg-odds-stack"><span class="pg-odds-line">O 50.5</span><span class="pg-odds-val">−118</span></span></button>
+                                </div>
+                            </div>
+                            <div class="pg-team-row">
+                                <div class="pg-team-name">Green Bay Packers</div>
+                                <div class="pg-odds-cells">
+                                    <button type="button" class="pg-odds-btn" aria-pressed="false" aria-label="Green Bay Packers +2.5, −105"><span class="pg-odds-stack"><span class="pg-odds-line">+2.5</span><span class="pg-odds-val">−105</span></span></button>
+                                    <button type="button" class="pg-odds-btn" aria-pressed="false" aria-label="Green Bay Packers moneyline +122"><span class="pg-odds-val">+122</span></button>
+                                    <button type="button" class="pg-odds-btn" aria-pressed="false" aria-label="Under 50.5, −101"><span class="pg-odds-stack"><span class="pg-odds-line">U 50.5</span><span class="pg-odds-val">−101</span></span></button>
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                    <p class="v2-board-cap">DraftKings lines · Dec 11, 2026 · picks lock at kickoff</p>
                 </div>
             </div>
         </section>
@@ -258,10 +308,6 @@
                 </div>
                 <div class="v2-visual">
                     <div class="v2-board">
-                        <div class="v2-board-top">
-                            <span class="v2-board-title">Sunday Board</span>
-                            <span class="v2-tag">Sample snapshot</span>
-                        </div>
                         <div class="v2-lock-row"><p>Kansas City Chiefs −2.5 <span>−114</span></p><span class="v2-pill-lock">Locked 12:58 PM</span></div>
                         <div class="v2-lock-row"><p>Cincinnati Bengals +2.5 <span>−105</span></p><span class="v2-pill-lock">Locked 12:58 PM</span></div>
                         <div class="v2-lock-row"><p>Buffalo Bills −2.5 <span>−114</span></p><span class="v2-pill-lock">Locked 12:58 PM</span></div>
@@ -437,6 +483,13 @@
         </div>
     </footer>
     <script>
+        document.querySelectorAll('.v2-product-board .pg-odds-btn').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                var pressed = btn.getAttribute('aria-pressed') === 'true';
+                btn.setAttribute('aria-pressed', pressed ? 'false' : 'true');
+                btn.classList.toggle('pg-odds-active', !pressed);
+            });
+        });
         document.querySelector('.nav-hamburger').addEventListener('click', function() {
             document.querySelector('.site-nav').classList.toggle('nav-open');
         });

@@ -3019,6 +3019,219 @@ body.v2 .v2-hero-grid {
     align-items: center;
 }
 
+/* Hero games use the dashboard board (dashboard.css .pg-game-row / .pg-odds-btn).
+   Aliases match that file's :root block so the rules resolve on marketing pages. */
+body.v2 .v2-product-board {
+    --bg: var(--background);
+    --bg-card: var(--card);
+    --bg-elevated: var(--elevated);
+    --s-xxs: var(--s05);
+    --s-xs: var(--s1);
+    --s-sm: var(--s2);
+    --s-md: var(--s3);
+    --s-lg: var(--s4);
+    min-width: 0;
+    max-width: 100%;
+    background: var(--bg-card);
+    border: var(--hairline) solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+}
+
+body.v2 .v2-product-board .pg-board-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: var(--s-sm) var(--s-lg);
+    border-bottom: var(--hairline) solid var(--divider);
+}
+
+body.v2 .v2-product-board .pg-board-league {
+    font-size: var(--fs-micro);
+    font-weight: var(--fw-semibold);
+    color: var(--text-secondary);
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+}
+
+body.v2 .v2-product-board .pg-col-labels {
+    display: flex;
+    gap: var(--s-xs);
+}
+
+body.v2 .v2-product-board .pg-col-labels span {
+    width: var(--odds-col);
+    text-align: center;
+    font-size: var(--fs-micro);
+    font-weight: var(--fw-bold);
+    color: var(--text-muted);
+    letter-spacing: var(--ls-caps);
+}
+
+body.v2 .v2-product-board .pg-game-row {
+    padding: var(--s-md) var(--s-lg);
+    border-bottom: var(--hairline) solid var(--divider);
+    position: relative;
+}
+
+body.v2 .v2-product-board .pg-game-row:last-child { border-bottom: none; }
+
+body.v2 .v2-product-board .pg-game-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-sm);
+    margin-bottom: var(--s-sm);
+}
+
+body.v2 .v2-product-board .pg-game-time {
+    font-size: var(--fs-micro);
+    color: var(--text-muted);
+}
+
+body.v2 .v2-product-board .pg-game-grid {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-xs);
+}
+
+body.v2 .v2-product-board .pg-team-row {
+    display: flex;
+    align-items: center;
+    gap: var(--s-sm);
+    min-width: 0;
+}
+
+body.v2 .v2-product-board .pg-team-name {
+    flex: 1;
+    font-size: var(--fs-sm);
+    font-weight: var(--fw-semibold);
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+}
+
+body.v2 .v2-product-board .pg-odds-cells {
+    display: flex;
+    gap: var(--s-xs);
+    flex-shrink: 0;
+}
+
+body.v2 .v2-product-board .pg-odds-btn {
+    width: var(--odds-col);
+    min-height: var(--odds-height);
+    padding: var(--s-xs);
+    background: var(--bg-elevated);
+    border: var(--hairline) solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: var(--fs-caption);
+    font-weight: var(--fw-semibold);
+    cursor: pointer;
+    text-align: center;
+    transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    white-space: nowrap;
+}
+
+body.v2 .v2-product-board .pg-odds-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--s-xxs);
+    line-height: var(--lh-tight);
+}
+
+body.v2 .v2-product-board .pg-odds-btn:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: var(--fill-accent-faint);
+    color: var(--accent);
+}
+
+body.v2 .v2-product-board .pg-odds-btn:hover:not(:disabled) .pg-odds-line { color: var(--accent); }
+
+body.v2 .v2-product-board .pg-odds-btn:hover:not(:disabled) .pg-odds-val {
+    color: var(--accent);
+    opacity: 0.7;
+}
+
+body.v2 .v2-product-board .pg-odds-btn.pg-odds-active,
+body.v2 .v2-product-board .pg-odds-btn[aria-pressed="true"] {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+}
+
+body.v2 .v2-product-board .pg-odds-btn.pg-odds-active .pg-odds-line,
+body.v2 .v2-product-board .pg-odds-btn[aria-pressed="true"] .pg-odds-line { color: var(--bg); }
+
+body.v2 .v2-product-board .pg-odds-btn.pg-odds-active .pg-odds-val,
+body.v2 .v2-product-board .pg-odds-btn[aria-pressed="true"] .pg-odds-val {
+    color: var(--bg);
+    opacity: 0.7;
+}
+
+body.v2 .v2-product-board .pg-odds-line {
+    font-size: var(--fs-micro);
+    color: var(--text-secondary);
+}
+
+body.v2 .v2-product-board .pg-odds-line::after { content: '\00a0'; }
+
+body.v2 .v2-product-board .pg-odds-val {
+    font-size: var(--fs-caption);
+    color: var(--text-primary);
+}
+
+body.v2 .v2-product-board .pg-odds-btn .pg-odds-val { color: var(--accent); }
+
+body.v2 .v2-product-board .pg-odds-btn.pg-odds-active .pg-odds-val,
+body.v2 .v2-product-board .pg-odds-btn[aria-pressed="true"] .pg-odds-val { color: var(--bg); }
+
+body.v2 .v2-product-board .pg-odds-btn.pg-odds-active:hover,
+body.v2 .v2-product-board .pg-odds-btn[aria-pressed="true"]:hover {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--bg);
+}
+
+body.v2 .v2-product-board .pg-odds-btn.pg-odds-active:hover .pg-odds-line,
+body.v2 .v2-product-board .pg-odds-btn[aria-pressed="true"]:hover .pg-odds-line,
+body.v2 .v2-product-board .pg-odds-btn.pg-odds-active:hover .pg-odds-val,
+body.v2 .v2-product-board .pg-odds-btn[aria-pressed="true"]:hover .pg-odds-val { color: var(--bg); }
+
+@media (max-width: 767.98px) {
+    body.v2 .v2-product-board .pg-col-labels { display: none; }
+    body.v2 .v2-product-board .pg-odds-btn {
+        width: var(--avatar);
+        padding: var(--s-sm) var(--s-xxs);
+        font-size: var(--fs-micro);
+        min-height: var(--tap-target);
+    }
+    body.v2 .v2-product-board .pg-odds-line { font-size: var(--fs-micro); display: block; }
+    body.v2 .v2-product-board .pg-odds-line::after { content: none; }
+    body.v2 .v2-product-board .pg-odds-val { display: block; }
+    body.v2 .v2-product-board .pg-team-name { font-size: var(--fs-caption); }
+}
+
+@media (max-width: 480px) {
+    body.v2 .v2-product-board .pg-odds-btn {
+        width: var(--avatar-sm);
+        font-size: var(--fs-micro);
+        padding: var(--s-xs) var(--s-xxs);
+    }
+    body.v2 .v2-product-board .pg-odds-val { font-size: var(--fs-micro); }
+    body.v2 .v2-product-board .pg-team-name { font-size: var(--fs-micro); }
+    body.v2 .v2-product-board .pg-game-row { padding: var(--s-sm) var(--s-md); }
+}
+
 body.v2 .v2-display {
     font-size: 88px;
     line-height: 0.92;
