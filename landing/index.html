@@ -188,7 +188,8 @@
             <div class="v2-wrap v2-hero-grid">
                 <div>
                     <h1 class="v2-display">Be The House.</h1>
-                    <p class="v2-hero-sub">Run your group's book like a pro. Live lines, auto-grading, and Monday settle-up on one board.</p>
+                    <p class="v2-hero-sub">Modern flat-rate PPH software.</p>
+                    <p class="v2-lede">Set player credit limits. Booki auto-grades picks and tracks balances. Settle up anytime.</p>
                     <div class="v2-actions">
                         <a href="dashboard/?mode=signup" class="btn-primary">Get Started Free</a>
                     </div>
@@ -221,11 +222,29 @@
 
         <section class="v2-section v2-promise">
             <div class="v2-wrap">
-                <h2 class="v2-section-h">Your group already has a book. Give it a real board.</h2>
-                <div class="v2-stats">
-                    <div class="v2-stat"><strong>00:00</strong><span>Picks lock at kickoff</span></div>
-                    <div class="v2-stat"><strong>100%</strong><span>Of picks time-stamped</span></div>
-                    <div class="v2-stat"><strong>1</strong><span>Shared board for the group</span></div>
+                <h2 class="v2-section-h">Flat-rate PPH software for your group.</h2>
+                <p class="v2-lede">You set the limits. Booki runs the book.</p>
+                <div class="v2-pillars">
+                    <article>
+                        <h3>Lines across popular sports</h3>
+                        <p>NBA, NFL, MLB, and more.</p>
+                    </article>
+                    <article>
+                        <h3>Automatic grading</h3>
+                        <p>Every pick grades itself at final.</p>
+                    </article>
+                    <article>
+                        <h3>Parlays</h3>
+                        <p>Players build parlays on the same board.</p>
+                    </article>
+                    <article>
+                        <h3>Tracking &amp; settle-up anytime</h3>
+                        <p>Running balances. Settle off-platform.</p>
+                    </article>
+                    <article>
+                        <h3>Group monitoring</h3>
+                        <p>Credit limits, exposure, and player activity.</p>
+                    </article>
                 </div>
             </div>
         </section>
@@ -234,8 +253,8 @@
             <div class="v2-wrap v2-split">
                 <div class="v2-copy">
                     <p class="v2-num">01</p>
-                    <h2 class="v2-section-h">Lines go live. Picks lock.</h2>
-                    <p>Every pick is time-stamped before kickoff, with one line.</p>
+                    <h2 class="v2-section-h">Lines across popular sports.</h2>
+                    <p>NBA, NFL, MLB, and more. Straight picks and parlays lock at start time.</p>
                 </div>
                 <div class="v2-visual">
                     <div class="v2-board">
@@ -246,7 +265,7 @@
                         <div class="v2-lock-row"><p>Kansas City Chiefs −2.5 <span>−114</span></p><span class="v2-pill-lock">Locked 12:58 PM</span></div>
                         <div class="v2-lock-row"><p>Cincinnati Bengals +2.5 <span>−105</span></p><span class="v2-pill-lock">Locked 12:58 PM</span></div>
                         <div class="v2-lock-row"><p>Buffalo Bills −2.5 <span>−114</span></p><span class="v2-pill-lock">Locked 12:58 PM</span></div>
-                        <p class="v2-board-cap">Picks lock at kickoff</p>
+                        <p class="v2-board-cap">Straight picks and parlays lock at start time</p>
                     </div>
                 </div>
             </div>
@@ -257,23 +276,29 @@
                 <div class="v2-copy">
                     <p class="v2-num">02</p>
                     <h2 class="v2-section-h">Graded at final. Zero math.</h2>
-                    <p>Wins, losses, and pushes post to the standings on their own.</p>
+                    <p>Wins, losses, and pushes grade at final. Balances update on their own.</p>
                 </div>
                 <div class="v2-visual">
                     <div class="v2-board">
                         <div class="v2-board-top">
-                            <span class="v2-board-title">Standings</span>
+                            <span class="v2-board-title">Player Ledger</span>
                             <span class="v2-tag">Sample</span>
                         </div>
-                        <table class="v2-stand">
-                            <thead><tr><th>#</th><th>Member</th><th>W–L</th><th>Last</th></tr></thead>
-                            <tbody>
-                                <tr><td>1</td><td>JM</td><td>8–1</td><td class="v2-result v2-result--win">WIN</td></tr>
-                                <tr><td>2</td><td>AK</td><td>6–3</td><td class="v2-result v2-result--win">WIN</td></tr>
-                                <tr><td>3</td><td>RT</td><td>7–6</td><td class="v2-result v2-result--push">PUSH</td></tr>
-                                <tr><td>4</td><td>DS</td><td>8–7</td><td class="v2-result v2-result--loss">LOSS</td></tr>
-                            </tbody>
-                        </table>
+                        <div class="v2-ledger-scroll">
+                            <table class="v2-ledger">
+                                <thead><tr><th>Player</th><th>Credit Limit</th><th>Open Picks</th><th>Last Graded</th><th>Balance</th></tr></thead>
+                                <tbody>
+                                    <tr><td>JM</td><td>50u</td><td>2 open</td><td class="v2-result v2-result--win">WIN</td><td class="is-up">+5.4u</td></tr>
+                                    <tr><td>AK</td><td>25u</td><td>1 open</td><td class="v2-result v2-result--win">WIN</td><td class="is-up">+3.8u</td></tr>
+                                    <tr><td>RT</td><td>20u</td><td>0 open</td><td class="v2-result v2-result--push">PUSH</td><td class="is-down">−1.0u</td></tr>
+                                    <tr><td>DS</td><td>25u</td><td>3 open</td><td class="v2-result v2-result--loss">LOSS</td><td class="is-down">−2.1u</td></tr>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="v2-ledger-foot">
+                            <span>Settle up anytime · Off-platform</span>
+                            <span class="v2-settle">Settle Up</span>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -283,13 +308,13 @@
             <div class="v2-wrap v2-split">
                 <div class="v2-copy">
                     <p class="v2-num">03</p>
-                    <h2 class="v2-section-h">Monday, settled.</h2>
-                    <p>One net tally per member, in units. Members settle among themselves.</p>
+                    <h2 class="v2-section-h">Track every balance. Settle up anytime.</h2>
+                    <p>Credit limits, exposure, and player activity in one view. Settle off-platform, anytime.</p>
                 </div>
                 <div class="v2-visual">
                     <div class="v2-board">
                         <div class="v2-board-top">
-                            <span class="v2-board-title">Week · Net units</span>
+                            <span class="v2-board-title">Running Balances</span>
                             <span class="v2-tag">Sample</span>
                         </div>
                         <div class="v2-bar"><b>JM</b><span class="v2-track"><i class="is-up" style="width:100%"></i></span><em class="is-up">+5.4u</em></div>
@@ -306,9 +331,9 @@
         <section class="v2-section" id="steps">
             <div class="v2-wrap">
                 <ol class="v2-steps">
-                    <li><span class="v2-step-num">01</span><h3>Create</h3><p>Name your book. Set your rules.</p></li>
-                    <li><span class="v2-step-num">02</span><h3>Invite</h3><p>Share one link. Members join.</p></li>
-                    <li><span class="v2-step-num">03</span><h3>Run the board</h3><p>Picks lock. Books grade.</p></li>
+                    <li><span class="v2-step-num">01</span><h3>Create</h3><p>Name your book. Set credit limits.</p></li>
+                    <li><span class="v2-step-num">02</span><h3>Invite</h3><p>Share one link. Players join.</p></li>
+                    <li><span class="v2-step-num">03</span><h3>Run the board</h3><p>Booki grades. Balances track.</p></li>
                 </ol>
             </div>
         </section>
@@ -351,7 +376,7 @@
                         <span class="v2-disabled">Not available on Booki</span>
                     </article>
                 </div>
-                <p class="v2-comply">Booki is pick-tracking software, not a sportsbook. It never takes bets or holds money. Members settle among themselves.</p>
+                <p class="v2-comply">Booki is pick-tracking software, not a sportsbook. No money moves through Booki. Organizers settle off-platform.</p>
                 <p class="v2-switch">Already paying per head? <a href="/pph-software-alternative">See what Booki costs instead &rarr;</a></p>
             </div>
         </section>
