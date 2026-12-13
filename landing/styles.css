@@ -3373,8 +3373,8 @@ body.v2 .v2-ledger td {
     white-space: nowrap;
 }
 
-body.v2 .v2-ledger td.is-up { color: var(--v2-cyan); }
-body.v2 .v2-ledger td.is-down { color: var(--v2-loss); }
+body.v2 .v2-ledger td.is-up { color: var(--v2-cyan); background: none; }
+body.v2 .v2-ledger td.is-down { color: var(--v2-loss); background: none; }
 
 body.v2 .v2-ledger-foot {
     display: flex;
