@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const pages = [
+  'landing/index.html',
+  'landing/features.html',
+  'landing/pph-software-alternative.html',
+  'landing/vs/payperhead.html',
+  'landing/vs/perhead-cr.html',
+  'landing/vs/realbookies.html',
+  'landing/vs/price-per-player.html',
+  'landing/vs/ace-per-head.html',
+];
+
+for (const file of pages) {
+  const html = fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+  assert.equal(/standings/i.test(html), false, file + ' standings');
+  assert.equal(/monday/i.test(html), false, file + ' Monday settle-up');
+  assert.equal(/no credit card required/i.test(html), false, file + ' credit card');
+  assert.match(html, /logo-booki-blk\.svg/, file + ' logo');
+  assert.match(html, /alt="Booki"/, file + ' alt');
+}
+
+const home = fs.readFileSync(new URL('../landing/index.html', import.meta.url), 'utf8');
+const heroStart = home.indexOf('<section class="v2-hero">');
+const heroEnd = home.indexOf('</section>', heroStart);
+const hero = home.slice(heroStart, heroEnd);
+const oddsButtons = hero.match(/<button type="button" class="pg-odds-btn" aria-pressed="false"/g) || [];
+assert.equal(oddsButtons.length, 18);
+assert.equal((hero.match(/aria-pressed="false"/g) || []).length, 18);
+assert.match(home, /querySelectorAll\('\.v2-product-board \.pg-odds-btn'\)/);
+assert.match(home, /setAttribute\('aria-pressed', pressed \? 'false' : 'true'\)/);
+assert.match(home, /classList\.toggle\('pg-odds-active', !pressed\)/);
+assert.equal(home.includes('Sunday Board'), false);
+assert.equal(home.includes('Sample snapshot'), false);
+assert.equal(home.includes('DraftKings lines · Dec 11, 2026 · picks lock at kickoff'), false);
+assert.match(home, /Player Ledger/);
+assert.match(home, /Running Balances/);
+assert.match(home, /Set credit limits/);
+assert.match(home, /Players join/);
+assert.match(home, /Booki grades\. Balances track\./);
+assert.match(home, /<s>\$5–\$10<\/s>/);
+assert.equal(home.includes('$10–$20'), false);
+assert.equal(home.includes('$10-$20'), false);
+assert.match(home, /href="dashboard\/\?mode=signup"/);
+assert.match(home, /src="\/cta-params\.js"/);
+const seasonAt = home.indexOf('class="v2-season"');
+const closerAt = home.indexOf('class="v2-closer"');
+assert.equal(seasonAt > closerAt, true);
+
+const features = fs.readFileSync(new URL('../landing/features.html', import.meta.url), 'utf8');
+assert.match(features, /Flat-rate PPH software for organizers\./);
+assert.match(features, /Lines across popular sports\./);
+assert.match(features, /href="\/cfb-bowl-pool"/);
+assert.match(features, /rel="canonical" href="https:\/\/bookisports\.com\/features\.html"/);
+assert.match(features, /Settle up anytime/);
+
+const pph = fs.readFileSync(new URL('../landing/pph-software-alternative.html', import.meta.url), 'utf8');
+assert.match(pph, /Start Pro &mdash; \$49\.99\/month/);
+assert.match(pph, /\$5–\$10/);
+assert.match(pph, /Grading &amp; balances/);
+assert.equal(pph.includes('live standings'), false);
+assert.match(pph, /rel="canonical" href="https:\/\/bookisports\.com\/pph-software-alternative"/);
+
+for (const file of pages.filter((name) => name.includes('/vs/'))) {
+  const html = fs.readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+  assert.match(html, /Start Pro &mdash; \$49\.99\/month/, file);
+}
+
+console.log('option2-pph-copy: passed');

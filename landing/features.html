@@ -33,7 +33,7 @@
 <body class="v2">
     <nav class="site-nav">
         <div class="v2-nav-bar">
-            <a href="index.html" class="v2-logo">Booki<span>.</span></a>
+            <a href="index.html" class="v2-logo"><img src="assets/logo-booki-blk.svg" alt="Booki" /></a>
             <div class="nav-links">
                 <a href="features.html" class="nav-link active">Features</a>
                 <a href="index.html#pricing" class="nav-link">Pricing</a>
@@ -59,8 +59,8 @@
     <main>
         <section class="v2-page-hero">
             <div class="v2-wrap">
-                <h1 class="v2-page-h">Everything you need to run your group's book.</h1>
-                <p class="v2-lede">Live lines, one-tap picks, auto-grading, and a clean Monday settle-up, all on one web board.</p>
+                <h1 class="v2-page-h">Flat-rate PPH software for organizers.</h1>
+                <p class="v2-lede">Bring your players, set credit limits, and run lines across NBA, NFL, MLB, and more. Auto-grading, parlays, balances, and settle-up anytime.</p>
                 <div class="v2-actions">
                     <a href="dashboard/?mode=signup" class="btn-primary">Get Started Free</a>
                 </div>
@@ -76,12 +76,12 @@
         <section class="v2-section" id="live-board">
             <div class="v2-wrap v2-split">
                 <div class="v2-copy">
-                    <h2 class="v2-section-h">Live board. One-tap picks.</h2>
-                    <p>Every game and line sits on one board. Members tap a side, and picks lock at kickoff.</p>
+                    <h2 class="v2-section-h">Lines across popular sports.</h2>
+                    <p>NBA, NFL, MLB, and more on one board. Straight picks and parlays lock at start time.</p>
                     <ul class="v2-bullets">
                         <li>Spreads, totals, and moneylines</li>
-                        <li>Picks lock automatically at kickoff</li>
-                        <li>Works in any phone browser</li>
+                        <li>Parlays on the same board</li>
+                        <li>Picks lock at start time</li>
                     </ul>
                     <p class="v2-fine">Running a bowl pool or CFP pick'em this season? <a href="/cfb-bowl-pool">See the bowl pool board</a>.</p>
                 </div>
@@ -111,25 +111,28 @@
         <section class="v2-section v2-chalk" id="auto-grading">
             <div class="v2-wrap v2-split v2-split--flip">
                 <div class="v2-copy">
-                    <h2 class="v2-section-h">Auto-grading. Live standings.</h2>
-                    <p>Picks grade themselves when the game goes final, and standings update on their own.</p>
+                    <h2 class="v2-section-h">Graded at final. Zero math.</h2>
+                    <p>Wins, losses, and pushes grade at final. Balances update on their own.</p>
                     <ul class="v2-bullets">
                         <li>Win, loss, and push graded for you</li>
-                        <li>Standings refresh after every final</li>
-                        <li>Full pick history for each member</li>
+                        <li>Balances update after every final</li>
+                        <li>Full pick history for each player</li>
                     </ul>
                 </div>
                 <div class="v2-board">
-                    <div class="v2-board-top"><span class="v2-board-title">Standings · Week 15</span><span class="v2-tag">Sample</span></div>
-                    <table class="v2-stand">
-                        <thead><tr><th>#</th><th>Member</th><th>W–L–P</th><th>Last</th></tr></thead>
-                        <tbody>
-                            <tr><td>1</td><td>JM</td><td>9–4–1</td><td class="v2-result v2-result--win">WIN</td></tr>
-                            <tr><td>2</td><td>AK</td><td>8–5–1</td><td class="v2-result v2-result--win">WIN</td></tr>
-                            <tr><td>3</td><td>RT</td><td>7–6–1</td><td class="v2-result v2-result--push">PUSH</td></tr>
-                            <tr><td>4</td><td>DS</td><td>5–8–1</td><td class="v2-result v2-result--loss">LOSS</td></tr>
-                        </tbody>
-                    </table>
+                    <div class="v2-board-top"><span class="v2-board-title">Player Ledger</span><span class="v2-tag">Sample</span></div>
+                    <div class="v2-ledger-scroll">
+                        <table class="v2-ledger">
+                            <thead><tr><th>Player</th><th>Credit Limit</th><th>Open Picks</th><th>Last Graded</th><th>Balance</th></tr></thead>
+                            <tbody>
+                                <tr><td>JM</td><td>50u</td><td>2 open</td><td class="v2-result v2-result--win">WIN</td><td class="is-up">+5.4u</td></tr>
+                                <tr><td>AK</td><td>25u</td><td>1 open</td><td class="v2-result v2-result--win">WIN</td><td class="is-up">+3.8u</td></tr>
+                                <tr><td>RT</td><td>20u</td><td>0 open</td><td class="v2-result v2-result--push">PUSH</td><td class="is-down">−1.0u</td></tr>
+                                <tr><td>DS</td><td>25u</td><td>3 open</td><td class="v2-result v2-result--loss">LOSS</td><td class="is-down">−2.1u</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="v2-ledger-foot"><span>Settle up anytime · Off-platform</span><span class="v2-settle">Settle Up</span></div>
                 </div>
             </div>
         </section>
@@ -137,11 +140,11 @@
         <section class="v2-section" id="exposure">
             <div class="v2-wrap v2-split">
                 <div class="v2-copy">
-                    <h2 class="v2-section-h">Bankroll &amp; exposure. <span class="v2-tag v2-tag--pro">Pro</span></h2>
-                    <p>See how much action sits on each side before kickoff, and set limits for each member.</p>
+                    <h2 class="v2-section-h">Group monitoring. <span class="v2-tag v2-tag--pro">Pro</span></h2>
+                    <p>Credit limits, exposure, and player activity in one view, before the game starts.</p>
                     <ul class="v2-bullets">
                         <li>Exposure by game and by side</li>
-                        <li>Weekly limits per member</li>
+                        <li>Credit limits per player</li>
                         <li>Parlays and futures on the board</li>
                     </ul>
                 </div>
@@ -162,7 +165,7 @@
             <div class="v2-wrap v2-split">
                 <div class="v2-visual">
                     <div class="v2-board">
-                        <div class="v2-board-top"><span class="v2-board-title">Week 15 · Net units</span><span class="v2-tag">Sample</span></div>
+                        <div class="v2-board-top"><span class="v2-board-title">Running Balances</span><span class="v2-tag">Sample</span></div>
                         <div class="v2-bar"><b>JM</b><span class="v2-track"><i class="is-up" style="width:100%"></i></span><em class="is-up">+9.4u</em></div>
                         <div class="v2-bar"><b>AK</b><span class="v2-track"><i class="is-up" style="width:40%"></i></span><em class="is-up">+3.8u</em></div>
                         <div class="v2-bar"><b>RT</b><span class="v2-track"><i class="is-down" style="width:22%"></i></span><em class="is-down">−2.1u</em></div>
@@ -171,11 +174,11 @@
                     </div>
                 </div>
                 <div class="v2-copy">
-                    <h2 class="v2-section-h">Monday settle-up.</h2>
-                    <p>Every member's week nets to one number in units. Members settle among themselves.</p>
+                    <h2 class="v2-section-h">Track every balance. Settle up anytime.</h2>
+                    <p>Balances stay current in units. Players settle off-platform, whenever you do.</p>
                     <ul class="v2-bullets">
-                        <li>Weekly net in units per member</li>
-                        <li>Week-over-week history</li>
+                        <li>Running balance in units per player</li>
+                        <li>Settle up anytime, off-platform</li>
                         <li>Booki never holds or moves money</li>
                     </ul>
                 </div>
@@ -223,7 +226,7 @@
     </main>
     <footer class="footer">
         <div class="v2-footer-bar">
-            <a href="index.html" class="v2-logo">Booki<span>.</span></a>
+            <a href="index.html" class="v2-logo"><img src="assets/logo-booki-blk.svg" alt="Booki" /></a>
             <div class="footer-links">
                 <a href="features.html">Features</a>
                 <a href="index.html#pricing">Pricing</a>
