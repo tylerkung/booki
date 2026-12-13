@@ -2962,23 +2962,57 @@ body.v2 .footer-links a:hover { color: var(--v2-chalk); }
 /* Homepage + shared sections */
 body.v2 .v2-hero {
     position: relative;
-    padding: 72px 0 64px;
+    /* Fixed nav is 80px. Extra space keeps the headline off the bar. */
+    padding: 152px 0 72px;
     overflow: hidden;
+    background:
+        radial-gradient(880px 520px at 78% 46%, rgba(0, 90, 96, 0.45), transparent 64%),
+        radial-gradient(640px 420px at 72% 42%, rgba(0, 245, 212, 0.09), transparent 62%),
+        var(--v2-bg);
 }
 
 body.v2 .v2-hero::before {
     content: "";
     position: absolute;
-    width: 640px;
-    height: 420px;
-    right: -80px;
-    top: -40px;
-    background: radial-gradient(closest-side, rgba(0, 245, 212, 0.16), transparent 70%);
+    width: 720px;
+    height: 480px;
+    right: -40px;
+    top: 40px;
+    background: radial-gradient(closest-side, rgba(0, 245, 212, 0.12), transparent 72%);
     pointer-events: none;
+    z-index: 0;
+}
+
+body.v2 .v2-depth {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    overflow: hidden;
+    background-image: radial-gradient(rgba(196, 232, 224, 0.55) 0.85px, transparent 0.95px);
+    background-size: 18px 18px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0%, transparent 16%, rgba(0, 0, 0, 0.2) 36%, #000 58%, rgba(0, 0, 0, 0.35) 100%);
+    mask-image: linear-gradient(90deg, transparent 0%, transparent 16%, rgba(0, 0, 0, 0.2) 36%, #000 58%, rgba(0, 0, 0, 0.35) 100%);
+}
+
+body.v2 .v2-radar {
+    position: absolute;
+    width: 860px;
+    height: 860px;
+    right: -70px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+body.v2 .v2-radar circle {
+    fill: none;
+    stroke: rgba(0, 245, 212, 0.22);
+    stroke-width: 1.25;
 }
 
 body.v2 .v2-hero-grid {
     position: relative;
+    z-index: 1;
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
     gap: 48px;
@@ -3032,7 +3066,23 @@ body.v2 .v2-fine {
 body.v2 .v2-season a,
 body.v2 .v2-fine a { color: var(--v2-cyan); }
 
-body.v2 .v2-section { padding: 72px 0; }
+body.v2 .v2-section {
+    position: relative;
+    padding: 72px 0;
+    overflow: hidden;
+}
+
+body.v2 .v2-section:not(.v2-chalk)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(560px 240px at 8% 0%, rgba(0, 245, 212, 0.045), transparent 70%),
+        radial-gradient(480px 280px at 100% 100%, rgba(8, 42, 48, 0.55), transparent 68%);
+}
+
+body.v2 .v2-section > .v2-wrap { position: relative; z-index: 1; }
 
 body.v2 .v2-section-h {
     font-size: 44px;
@@ -3098,6 +3148,16 @@ body.v2 .v2-chalk {
     background: var(--v2-chalk);
     color: var(--v2-ink);
     clip-path: polygon(72px 0, 100% 0, 100% calc(100% - 72px), calc(100% - 72px) 100%, 0 100%, 0 72px);
+}
+
+body.v2 .v2-chalk::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background-image: radial-gradient(rgba(11, 14, 20, 0.28) 0.7px, transparent 0.85px);
+    background-size: 13px 13px;
+    opacity: 0.35;
 }
 
 body.v2 .v2-chalk h2,
@@ -3453,8 +3513,8 @@ body.v2 .v2-filters button[aria-pressed="true"] {
     border-color: var(--v2-cyan);
 }
 
-/* Page heroes (features, blog, pph) */
-body.v2 .v2-page-hero { padding: 64px 0 36px; position: relative; overflow: hidden; }
+/* Page heroes (features, blog, pph). 80px clears the fixed nav. */
+body.v2 .v2-page-hero { padding: 136px 0 48px; position: relative; overflow: hidden; }
 body.v2 .v2-page-hero::before {
     content: "";
     position: absolute;
@@ -3888,6 +3948,20 @@ body.v2 .pph-chip.is-active { background: #00F5D4; color: #06231C; border-color:
     body.v2 .footer-copyright { margin-left: 0; }
     body.v2 .v2-chalk { clip-path: polygon(28px 0, 100% 0, 100% calc(100% - 28px), calc(100% - 28px) 100%, 0 100%, 0 28px); }
     body.v2-article .blog-article-header h1 { font-size: 34px; line-height: 1.15; }
+    body.v2 .v2-hero { padding-top: 120px; padding-bottom: 48px; }
+    body.v2 .v2-page-hero { padding-top: 112px; }
+    body.v2 .v2-depth {
+        -webkit-mask-image: linear-gradient(180deg, transparent 0%, transparent 42%, rgba(0, 0, 0, 0.85) 68%, transparent 100%);
+        mask-image: linear-gradient(180deg, transparent 0%, transparent 42%, rgba(0, 0, 0, 0.85) 68%, transparent 100%);
+    }
+    body.v2 .v2-radar {
+        width: 640px;
+        height: 640px;
+        right: -180px;
+        top: auto;
+        bottom: -220px;
+        transform: none;
+    }
     body.v2 .v2-nav-bar { padding: 0 16px; height: 64px; }
     body.v2 .site-nav .v2-logo img { height: 28px; }
     /* Three-column .nav-content leaves ~88px for the mark beside the CTA. */
