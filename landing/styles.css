@@ -2865,16 +2865,20 @@ body.v2 .v2-nav-bar {
 }
 
 body.v2 .v2-logo {
-    font-family: "Space Grotesk", sans-serif;
-    font-weight: 700;
-    font-size: 26px;
-    line-height: 1;
-    color: var(--v2-chalk);
-    letter-spacing: -0.04em;
+    display: inline-flex;
+    align-items: center;
     justify-self: start;
+    line-height: 0;
+    max-width: 100%;
 }
 
-body.v2 .v2-logo span { color: var(--v2-cyan); }
+body.v2 .v2-logo img {
+    display: block;
+    width: auto;
+    height: 34px;
+    max-width: 100%;
+    flex-shrink: 0;
+}
 
 body.v2 .nav-links {
     display: flex;
@@ -3885,6 +3889,9 @@ body.v2 .pph-chip.is-active { background: #00F5D4; color: #06231C; border-color:
     body.v2 .v2-chalk { clip-path: polygon(28px 0, 100% 0, 100% calc(100% - 28px), calc(100% - 28px) 100%, 0 100%, 0 28px); }
     body.v2-article .blog-article-header h1 { font-size: 34px; line-height: 1.15; }
     body.v2 .v2-nav-bar { padding: 0 16px; height: 64px; }
+    body.v2 .site-nav .v2-logo img { height: 28px; }
+    /* Three-column .nav-content leaves ~88px for the mark beside the CTA. */
+    body.v2 .site-nav .nav-content .v2-logo img { height: 24px; }
     body.v2 .v2-wrap,
     body.v2 .v2-footer-bar,
     body.v2 .footer-content { padding-left: 20px; padding-right: 20px; }
