@@ -171,6 +171,12 @@
   force = true
 
 [[redirects]]
+  from = "/blog/cheapest-pay-per-head-small-groups.html"
+  to = "/blog/cheapest-pay-per-head-small-groups"
+  status = 301
+  force = true
+
+[[redirects]]
   from = "/blog/common-mistakes-independent-organizers.html"
   to = "/blog/common-mistakes-independent-organizers"
   status = 301
