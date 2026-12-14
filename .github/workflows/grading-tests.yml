@@ -31,6 +31,7 @@ jobs:
           node tests/pending-invites.test.mjs
           node tests/sprint2-bowl-pool.test.mjs
           node tests/brand-2027.test.mjs
+          node tests/local-sign-out.test.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x

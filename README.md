@@ -364,6 +364,7 @@ The app is **local-first** with cloud sync:
 - **Server enforcement**: `submit_bets` and `submit_parlay` check net winnings against win limit — block returns 403, require_approval creates pending bets
 - **iOS UI**: Editable win limit on member detail, default win limit in Member Settings, bet slip warning/block banners
 - **Web dashboard**: 3-column member detail grid (Balance/Credit Limit/Win Limit), inline editing, styled tooltips, bet slip validation
+- **Web sign-out**: Log Out, account deletion, and organizer step-down end only this browser's session. The browser goes to `login.html` after `signOut({ scope: 'local' })` settles, or after 3 seconds if that call does not finish.
 - **Web bet slip sidebar**: Desktop persistent sidebar with bidirectional staking (Stake/Potential fields), mobile keeps floating bar + modal
 - **Web-first repositioning**: Landing pages updated from iOS-first to web-first messaging, become an organizer flow
 - **Settlement fix**: Fixed `settlementMarkPaid()` error handling, removed last-row table border
