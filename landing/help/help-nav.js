@@ -10,33 +10,33 @@ const KB_CONTENTS = [
     {
         group: 'Getting started',
         items: [
-            { href: 'index.html', title: 'Overview' },
-            { href: 'how-to-run-your-group.html', title: 'How to run your group' },
+            { href: '/help/', title: 'Overview' },
+            { href: '/help/how-to-run-your-group', title: 'How to run your group' },
         ],
     },
     {
         group: 'How odds work',
         items: [
-            { href: 'how-odds-work.html', title: 'Where odds come from' },
+            { href: '/help/how-odds-work', title: 'Where odds come from' },
         ],
     },
     {
         group: 'Running your group',
         items: [
-            { href: 'settling-up.html', title: 'Settling up' },
+            { href: '/help/settling-up', title: 'Settling up' },
         ],
     },
     {
         group: 'Limits and rules',
         items: [
-            { href: 'credit-and-win-limits.html', title: 'Credit and win limits' },
-            { href: 'how-picks-are-graded.html', title: 'How picks are graded' },
+            { href: '/help/credit-and-win-limits', title: 'Credit and win limits' },
+            { href: '/help/how-picks-are-graded', title: 'How picks are graded' },
         ],
     },
     {
         group: 'Billing',
         items: [
-            { href: 'free-vs-pro.html', title: 'Free and Pro' },
+            { href: '/help/free-vs-pro', title: 'Free and Pro' },
         ],
     },
 ];
@@ -45,14 +45,20 @@ const KB_CONTENTS = [
     const rail = document.getElementById('kb-rail');
     if (!rail) return;
 
-    // Match the current page whether it was reached as /help/, /help/ or
-    // /help/index.html — the dev server and Netlify differ on trailing slashes.
-    const path = window.location.pathname.replace(/\/$/, '/index.html');
-    const current = path.split('/').pop() || 'index.html';
+    // Visitors land on clean paths (/help/ and /help/<article>). A direct
+    // .html open still highlights the same item. /help/ matches Overview.
+    function pageKey(value) {
+        let path = String(value || '').split('?')[0].split('#')[0];
+        if (path.endsWith('/')) path += 'index';
+        path = path.replace(/\.html$/, '');
+        const parts = path.split('/').filter(Boolean);
+        return parts.pop() || 'index';
+    }
+    const current = pageKey(window.location.pathname);
 
     const markup = KB_CONTENTS.map((section) => {
         const links = section.items.map((item) => {
-            const isCurrent = item.href === current;
+            const isCurrent = pageKey(item.href) === current;
             return `<li><a href="${item.href}"${isCurrent ? ' class="is-current" aria-current="page"' : ''}>${item.title}</a></li>`;
         }).join('');
         return `<div class="kb-group">
