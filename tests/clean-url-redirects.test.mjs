@@ -22,6 +22,43 @@ for (const [from, to] of rules) {
   assert.equal(fs.existsSync(new URL('../landing/' + file, import.meta.url)), true, file);
 }
 
+const canonicalCleanup = [
+  ['/index.html', '/'],
+  ['/blog/index.html', '/blog/'],
+  ['/help/index.html', '/help/'],
+  ['/about.html', '/about'],
+  ['/features.html', '/features'],
+  ['/privacy.html', '/privacy'],
+  ['/terms.html', '/terms'],
+  ['/invite.html', '/invite'],
+  ['/bookie-ledger-software.html', '/bookie-ledger-software'],
+  ['/how-to-run-your-own-sportsbook.html', '/how-to-run-your-own-sportsbook'],
+  ['/blog/best-bookie-software-small-books.html', '/blog/best-bookie-software-small-books'],
+  ['/blog/best-pph-software-small-bookies.html', '/blog/best-pph-software-small-bookies'],
+  ['/blog/common-mistakes-independent-organizers.html', '/blog/common-mistakes-independent-organizers'],
+  ['/blog/how-organizers-track-weekly-settlements.html', '/blog/how-organizers-track-weekly-settlements'],
+  ['/blog/how-to-be-a-bookie-for-friends.html', '/blog/how-to-be-a-bookie-for-friends'],
+  ['/blog/how-we-built-booki.html', '/blog/how-we-built-booki'],
+  ['/blog/pay-per-head-pricing-breakdown.html', '/blog/pay-per-head-pricing-breakdown'],
+  ['/blog/pph-vs-manual-ledger-systems.html', '/blog/pph-vs-manual-ledger-systems'],
+  ['/blog/spreadsheet-template-tracking-picks.html', '/blog/spreadsheet-template-tracking-picks'],
+  ['/blog/wagerlab-vs-booki.html', '/blog/wagerlab-vs-booki'],
+  ['/help/credit-and-win-limits.html', '/help/credit-and-win-limits'],
+  ['/help/free-vs-pro.html', '/help/free-vs-pro'],
+  ['/help/how-odds-work.html', '/help/how-odds-work'],
+  ['/help/how-picks-are-graded.html', '/help/how-picks-are-graded'],
+  ['/help/how-to-run-your-group.html', '/help/how-to-run-your-group'],
+  ['/help/settling-up.html', '/help/settling-up'],
+];
+for (const [from, to] of canonicalCleanup) {
+  const block = toml.slice(toml.indexOf(`from = "${from}"`));
+  assert.equal(block.startsWith(`from = "${from}"`), true, from);
+  assert.match(block.slice(0, 220), new RegExp(`to = "${to.replace(/[\\/]/g, '\\$&')}"`));
+  assert.match(block.slice(0, 220), /status = 301/);
+  assert.match(block.slice(0, 260), /force = true/);
+  assert.equal(fs.existsSync(new URL('../landing/' + from.replace(/^\//, ''), import.meta.url)), true, from);
+}
+
 const bowlRedirects = [
   ['/cfb-bowl-pool.html', '/cfb-bowl-pool'],
   ['/bowl-pool', '/cfb-bowl-pool'],
