@@ -52,7 +52,7 @@ const features = fs.readFileSync(new URL('../landing/features.html', import.meta
 assert.match(features, /Flat-rate PPH software for organizers\./);
 assert.match(features, /Lines across popular sports\./);
 assert.match(features, /href="\/cfb-bowl-pool"/);
-assert.match(features, /rel="canonical" href="https:\/\/bookisports\.com\/features\.html"/);
+assert.match(features, /rel="canonical" href="https:\/\/bookisports\.com\/features"/);
 assert.match(features, /Settle up anytime/);
 
 const pph = fs.readFileSync(new URL('../landing/pph-software-alternative.html', import.meta.url), 'utf8');
