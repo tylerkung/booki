@@ -4,6 +4,7 @@ import { emitAuditEvent } from '../_shared/audit.ts';
 import { checkIdempotency, storeIdempotency } from '../_shared/idempotency.ts';
 import { gradeBet, isDeferredMarket, leaveOpen, type BetInfo, type EventScores } from '../_shared/grading.ts';
 import { settleReadyParlays } from '../_shared/parlay_apply.ts';
+import { gradeSettledParlayLegsFromScores } from '../_shared/parlay_leg_grade.ts';
 import { settleBetTx } from '../_shared/settle_tx.ts';
 import { sendNotification } from '../_shared/notifications.ts';
 import { recordQuota, resetQuota, getQuotaSnapshot } from '../_shared/odds_quota.ts';
@@ -787,6 +788,18 @@ async function runCatchupGrading(client: ReturnType<typeof createServiceClient>)
   } catch (voidError) {
     console.error('Catch-up void error:', voidError);
     debug.voidError = voidError instanceof Error ? voidError.message : 'Unknown';
+  }
+
+  // Early-loss parlays are already settled. Fill the unfinished legs once
+  // their games are final. This does not post a ledger row. Manual grading
+  // is left to the organizer, same as the accepted-bet catch-up above.
+  try {
+    const filled = await gradeSettledParlayLegsFromScores(client, { respectManual: true });
+    debug.settledParlayLegsGraded = filled.graded;
+    debug.settledParlayLegsSkipped = filled.skipped;
+  } catch (settledLegError) {
+    console.error('Catch-up settled parlay legs:', settledLegError);
+    debug.settledParlayLegsError = settledLegError instanceof Error ? settledLegError.message : 'Unknown';
   }
 
   return { catchupBetsSettled, catchupEventsProcessed, catchupBetsVoided, gradedBets: catchupGradedBets, debug };

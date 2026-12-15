@@ -16,6 +16,17 @@ import {
 } from './outright.ts';
 import { deployedSingleSideAccepted, legStorageError, resolveStoredLeg, singleBetIndicator } from './market_validation.ts';
 import { decideParlay, parlaySettlementKey, parlayTooManyLegs, placeParlayIfAllowed, roundCents } from './parlay_settle.ts';
+import {
+  gradeSettledLegInPlace,
+  gradeSettledParlayLegsFromScores,
+  isUngradedSettledParlayLeg,
+  propResultForSettledLeg,
+  scoreResultForSettledLeg,
+  settledParlayLegPatch,
+  settleParlayOnce,
+  writeSettledParlayLegResult,
+  type TicketModel,
+} from './parlay_leg_grade.ts';
 import { gradeProp, parsePropSide, resolvePropTarget } from './prop_stats.ts';
 import { settlementAmount } from './settlement_math.ts';
 import { runGradeDryRun } from './grade_dry_run.ts';
@@ -622,6 +633,300 @@ test('manual settle_parlay uses the shared RPC and reprices voids', () => {
   assert.equal(decision.outcome, 'loss');
   assert.equal(decision.amount, 100);
   assert.equal(-decision.amount, -100);
+});
+
+function openLeg(id, odds) {
+  return { id, status: 'accepted', grade_result: null, odds, is_parlay: true };
+}
+
+function gradedLeg(id, result, odds) {
+  return { id, status: 'graded', grade_result: result, odds, is_parlay: true };
+}
+
+test('an early loss still settles once, and later legs get results without a new ledger row', () => {
+  const ticket: TicketModel = {
+    stake: 10,
+    legs: [
+      gradedLeg('lost', 'loss', -110),
+      openLeg('later', 150),
+      openLeg('tied', -120),
+    ],
+    ledger: [],
+  };
+
+  assert.equal(settleParlayOnce(ticket), 'settled');
+  assert.equal(ticket.ledger.length, 1);
+  assert.equal(ticket.ledger[0].amount, 10);
+  assert.equal(ticket.ledger[0].type, 'settlement');
+  assert.equal(ticket.legs[1].status, 'settled');
+  assert.equal(ticket.legs[1].grade_result, null);
+  assert.equal(isUngradedSettledParlayLeg(ticket.legs[1]), true);
+
+  assert.equal(gradeSettledLegInPlace(ticket, 'later', 'win'), true);
+  assert.equal(gradeSettledLegInPlace(ticket, 'tied', 'push'), true);
+  assert.equal(ticket.legs[1].grade_result, 'win');
+  assert.equal(ticket.legs[2].grade_result, 'push');
+  assert.equal(ticket.legs[1].status, 'settled');
+  assert.equal(ticket.legs[2].status, 'settled');
+  assert.equal(ticket.ledger.length, 1);
+  assert.equal(ticket.ledger[0].amount, 10);
+
+  assert.equal(gradeSettledLegInPlace(ticket, 'later', 'loss'), false);
+  assert.equal(ticket.legs[1].grade_result, 'win');
+  assert.equal(settleParlayOnce(ticket), 'idempotent');
+  assert.equal(ticket.ledger.length, 1);
+  assert.equal(ticket.ledger[0].amount, 10);
+});
+
+test('a void on an already-settled leg is recorded and does not reopen the ticket', () => {
+  const ticket: TicketModel = {
+    stake: 5,
+    legs: [gradedLeg('lost', 'loss', -110), openLeg('prop', -130)],
+    ledger: [],
+  };
+  assert.equal(settleParlayOnce(ticket), 'settled');
+  assert.equal(gradeSettledLegInPlace(ticket, 'prop', 'void'), true);
+  assert.equal(ticket.legs[1].grade_result, 'void');
+  assert.equal(ticket.legs[1].status, 'settled');
+  assert.equal(ticket.ledger.length, 1);
+  assert.equal(ticket.ledger[0].amount, 5);
+  assert.equal(scoreResultForSettledLeg('deferred'), null);
+  assert.equal(scoreResultForSettledLeg('push'), 'push');
+  assert.equal(propResultForSettledLeg('void'), 'void');
+  assert.equal(propResultForSettledLeg('pending'), null);
+  assert.deepEqual(Object.keys(settledParlayLegPatch('win', 't')).sort(), ['grade_result', 'updated_at']);
+  assert.equal(isUngradedSettledParlayLeg({ is_parlay: false, status: 'settled', grade_result: null }), false);
+});
+
+test('a winning parlay still settles once from legs that were graded first', () => {
+  const ticket: TicketModel = {
+    stake: 100,
+    legs: [
+      gradedLeg('a', 'win', -110),
+      gradedLeg('b', 'win', -110),
+      gradedLeg('c', 'win', -110),
+    ],
+    ledger: [],
+  };
+  const decision = decideParlay(ticket.stake, ticket.legs);
+  assert.equal(decision.action, 'settle');
+  assert.equal(decision.outcome, 'win');
+  assert.equal(settleParlayOnce(ticket), 'settled');
+  assert.equal(ticket.ledger.length, 1);
+  assert.equal(ticket.ledger[0].amount, decision.amount);
+  assert.ok(ticket.ledger[0].amount < 0);
+  for (const leg of ticket.legs) {
+    assert.equal(gradeSettledLegInPlace(ticket, leg.id, 'loss'), false);
+    assert.equal(leg.grade_result, 'win');
+    assert.equal(leg.status, 'settled');
+  }
+  assert.equal(settleParlayOnce(ticket), 'idempotent');
+  assert.equal(ticket.ledger.length, 1);
+  assert.equal(ticket.ledger[0].amount, decision.amount);
+});
+
+test('a fully graded loss does not wait and does not gain a second settlement', () => {
+  const ticket: TicketModel = {
+    stake: 25,
+    legs: [
+      gradedLeg('a', 'win', -110),
+      gradedLeg('b', 'loss', 120),
+      gradedLeg('c', 'push', -105),
+    ],
+    ledger: [],
+  };
+  const decision = decideParlay(ticket.stake, ticket.legs);
+  assert.equal(decision.outcome, 'loss');
+  assert.equal(decision.amount, 25);
+  assert.equal(settleParlayOnce(ticket), 'settled');
+  assert.equal(gradeSettledLegInPlace(ticket, 'a', 'loss'), false);
+  assert.equal(ticket.legs[0].grade_result, 'win');
+  assert.equal(ticket.ledger.length, 1);
+  assert.equal(ticket.ledger[0].amount, 25);
+});
+
+test('the settled-leg write touches bets only and keeps the settled filters', async () => {
+  const calls = [];
+  const chain = {
+    update(patch) {
+      calls.push({ op: 'update', patch });
+      return chain;
+    },
+    eq(column, value) {
+      calls.push({ op: 'eq', column, value });
+      return chain;
+    },
+    is(column, value) {
+      calls.push({ op: 'is', column, value });
+      return chain;
+    },
+    select(columns) {
+      calls.push({ op: 'select', columns });
+      return chain;
+    },
+    maybeSingle() {
+      return Promise.resolve({
+        data: { id: 'leg', status: 'settled', grade_result: 'win' },
+        error: null,
+      });
+    },
+  };
+  const client = {
+    from(table) {
+      calls.push({ op: 'from', table });
+      return chain;
+    },
+  };
+  const written = await writeSettledParlayLegResult(client, 'leg-1', 'win', '2026-12-15T00:00:00.000Z');
+  assert.equal(written.wrote, true);
+  assert.equal(written.error, null);
+  assert.deepEqual(calls.filter((call) => call.op === 'from').map((call) => call.table), ['bets']);
+  const patch = calls.find((call) => call.op === 'update').patch;
+  assert.deepEqual(patch, { grade_result: 'win', updated_at: '2026-12-15T00:00:00.000Z' });
+  assert.equal('status' in patch, false);
+  assert.deepEqual(
+    calls.filter((call) => call.op === 'eq').map((call) => [call.column, call.value]),
+    [['id', 'leg-1'], ['is_parlay', true], ['status', 'settled']],
+  );
+  assert.deepEqual(calls.find((call) => call.op === 'is'), { op: 'is', column: 'grade_result', value: null });
+});
+
+test('score catch-up grades a settled leg and does not open a ledger table', async () => {
+  const tables = [];
+  const updates = [];
+  function builder(table, rows) {
+    const state = { patch: null };
+    const done = () => {
+      if (state.patch) {
+        updates.push({ table, patch: state.patch });
+        return { data: { id: 'leg', status: 'settled', grade_result: state.patch.grade_result }, error: null };
+      }
+      return { data: rows, error: null };
+    };
+    const chain = {
+      select() { return chain; },
+      eq() { return chain; },
+      is() { return chain; },
+      in() { return chain; },
+      not() { return chain; },
+      update(patch) { state.patch = patch; return chain; },
+      maybeSingle() { return Promise.resolve(done()); },
+      then(resolve, reject) { return Promise.resolve(done()).then(resolve, reject); },
+    };
+    return chain;
+  }
+  const client = {
+    from(table) {
+      tables.push(table);
+      if (table === 'bets' && tables.filter((name) => name === 'bets').length === 1) {
+        return builder(table, [{
+          id: 'leg-1',
+          event_id: 'event-1',
+          market: 'moneyline',
+          side: 'Eagles',
+          bookie_id: 'book',
+          is_parlay: true,
+          status: 'settled',
+          grade_result: null,
+        }]);
+      }
+      if (table === 'events') {
+        return builder(table, [{
+          id: 'event-1',
+          home_team: 'Eagles',
+          away_team: 'Colts',
+          home_score: 0,
+          away_score: 27,
+          status: 'final',
+        }]);
+      }
+      return builder(table, []);
+    },
+  };
+
+  const result = await gradeSettledParlayLegsFromScores(client);
+  assert.equal(result.graded, 1);
+  assert.deepEqual(updates.map((update) => update.table), ['bets']);
+  assert.equal(updates[0].patch.grade_result, 'loss');
+  assert.equal('status' in updates[0].patch, false);
+  assert.equal(tables.includes('ledger_entries'), false);
+  assert.equal(tables.includes('settlement_events'), false);
+});
+
+test('the 23 scored null legs match gradeBet, and the backfill file lists them', () => {
+  const cases = [
+    ['30183d33-15a9-4a4e-aa5c-14a8a9763920', 'moneyline', 'Philadelphia Eagles', 'Indianapolis Colts', 'Philadelphia Eagles', 27, 0, 'loss'],
+    ['e1a4ab3d-5cd1-4e6a-86a5-f2ce30a18174', 'moneyline', 'Los Angeles Rams', 'Kansas City Chiefs', 'Los Angeles Rams', 17, 10, 'loss'],
+    ['f5df721b-b950-495e-b71e-8c1a345f0946', 'moneyline', 'Pittsburgh Penguins', 'Pittsburgh Penguins', 'St Louis Blues', 1, 1, 'push'],
+    ['62f2770d-c346-4dad-92d4-d1938cb26771', 'spread', 'Michigan Wolverines +2.5', 'Miami Hurricanes', 'Michigan Wolverines', 22, 21, 'win'],
+    ['8cf80ab7-d960-4195-a8c5-cda9b2c13a4f', 'moneyline', 'Boston Celtics', 'San Antonio Spurs', 'Boston Celtics', 84, 94, 'win'],
+    ['a3ac548c-dbec-4d24-aa8a-a86b18825877', 'spread', 'Detroit Red Wings -1.5', 'New York Rangers', 'Detroit Red Wings', 4, 3, 'loss'],
+    ['d6abc1ca-7649-4dbe-aa6b-38be19a0a391', 'moneyline', 'Orlando Magic', 'Orlando Magic', 'Cleveland Cavaliers', 42, 37, 'win'],
+    ['2a03b6cc-32c9-4c8c-8a21-b6edf0eb1c0e', 'moneyline', 'Green Bay Packers', 'Green Bay Packers', 'Los Angeles Rams', 13, 26, 'loss'],
+    ['d72ce413-fb81-4128-a3f0-5ded7a0e80fe', 'moneyline', 'Buffalo Sabres', 'New York Rangers', 'Buffalo Sabres', 1, 5, 'win'],
+    ['2a9b0724-65ab-4048-998c-9076bfe5972c', 'moneyline', 'Calgary Flames', 'Calgary Flames', 'Detroit Red Wings', 2, 1, 'win'],
+    ['eca3a6ed-7227-44e2-a158-30eb2e241b08', 'moneyline', 'New York Islanders', 'Florida Panthers', 'New York Islanders', 6, 3, 'loss'],
+    ['1513eae2-3cf0-4d72-aa4a-7be446280302', 'spread', 'Orlando Magic -6.5', 'Orlando Magic', 'Brooklyn Nets', 89, 85, 'loss'],
+    ['e7b6b952-f01e-4ed5-9bdf-349291654c78', 'total', 'Over 45.5', 'Bowling Green Falcons', 'Toledo Rockets', 0, 16, 'loss'],
+    ['494f61a2-785c-4671-a2c4-e314c033538e', 'spread', 'Dallas Mavericks +8.5', 'San Antonio Spurs', 'Dallas Mavericks', 129, 122, 'win'],
+    ['4c373c6c-3151-426f-a947-8457e8e0ad29', 'moneyline', 'San Jose Sharks', 'San Jose Sharks', 'New York Islanders', 3, 2, 'win'],
+    ['04e56870-d4f5-479a-9d7b-f6eb5d0bf131', 'moneyline', 'Philadelphia Flyers', 'Philadelphia Flyers', 'Toronto Maple Leafs', 1, 1, 'push'],
+    ['8878cfeb-cc50-4a62-928d-3d3fddcc5787', 'spread', 'Los Angeles Lakers +7.5', 'Los Angeles Lakers', 'Houston Rockets', 58, 55, 'win'],
+    ['bfdfc97e-1562-4d1c-8920-5222266537c8', 'spread', 'Brooklyn Nets +9.5', 'Brooklyn Nets', 'Detroit Pistons', 89, 87, 'win'],
+    ['c436c5b5-83a1-4195-baba-3dfbbf81c586', 'moneyline', 'Toronto Raptors', 'Toronto Raptors', 'Charlotte Hornets', 90, 99, 'loss'],
+    ['9ffb64bb-7c78-4229-a508-3fa28e34e998', 'moneyline', 'Seattle Seahawks', 'Seattle Seahawks', 'San Francisco 49ers', 17, 20, 'loss'],
+    ['5305ab4f-1158-4873-b76b-10d39209a745', 'total', 'Over 5.5', 'Columbus Blue Jackets', 'Tampa Bay Lightning', 2, 2, 'loss'],
+    ['7b27d69b-ab09-4681-992c-f3cf104dfd45', 'moneyline', 'Charlotte Hornets', 'New York Knicks', 'Charlotte Hornets', 112, 103, 'loss'],
+    ['fa31f84f-6ed8-4342-819b-ed9cda81c49b', 'spread', 'Pittsburgh Steelers -3.5', 'Pittsburgh Steelers', 'Philadelphia Eagles', 16, 19, 'loss'],
+  ];
+  const counts = { win: 0, loss: 0, push: 0 };
+  for (const [id, market, side, away, home, awayScore, homeScore, expected] of cases) {
+    const outcome = gradeBet(
+      { id, market, side },
+      { homeScore, awayScore, homeTeam: home, awayTeam: away },
+    );
+    assert.equal(outcome.result, expected, id);
+    counts[expected] += 1;
+  }
+  assert.deepEqual(counts, { win: 9, loss: 12, push: 2 });
+
+  const sql = readFileSync(new URL('../../migrations/071_backfill_settled_parlay_leg_results.sql', import.meta.url), 'utf8');
+  assert.match(sql, /NOT APPLIED/);
+  assert.match(sql, /Tyler applies this file manually/);
+  assert.doesNotMatch(sql, /INSERT\s+INTO\s+ledger_entries/i);
+  assert.doesNotMatch(sql, /UPDATE\s+ledger_entries/i);
+  assert.doesNotMatch(sql, /INSERT\s+INTO\s+settlement_events/i);
+  assert.match(sql, /b\.grade_result IS NULL/);
+  assert.match(sql, /b\.status = 'settled'/);
+  assert.match(sql, /b\.is_parlay IS TRUE/);
+  for (const [id, , , , , , , expected] of cases) {
+    assert.match(sql, new RegExp(`${id}.*${expected}|${expected}.*${id}`));
+    assert.match(sql, new RegExp(id));
+  }
+  for (const untouched of [
+    '1e53a5fe-54cc-4f5d-bc10-014c2ec99cfd',
+    'f926bac8-54fb-4eb1-8059-7fb8ddc92e01',
+    '2a5cf8b8-bb45-4576-b6fd-3401092129c1',
+    '7a800f20-133c-480d-8d3a-f8581f0ef3c2',
+    'ff8145e5-1084-4990-819c-e48638c872de',
+    '65d0b609-5282-4a51-ad82-49464d7e0fa0',
+    '007189e2-59e9-487a-a29d-ed621c1f28b7',
+  ]) {
+    assert.match(sql, new RegExp(untouched));
+  }
+
+  const live = readFileSync(new URL('../refresh_live_scores/index.ts', import.meta.url), 'utf8');
+  const refresh = readFileSync(new URL('../auto_refresh_games/index.ts', import.meta.url), 'utf8');
+  const props = readFileSync(new URL('../grade_player_props/index.ts', import.meta.url), 'utf8');
+  const manual = readFileSync(new URL('../grade_bet/index.ts', import.meta.url), 'utf8');
+  const writer = readFileSync(new URL('./parlay_leg_grade.ts', import.meta.url), 'utf8');
+  assert.match(live, /gradeSettledParlayLegsFromScores/);
+  assert.match(refresh, /gradeSettledParlayLegsFromScores/);
+  assert.match(props, /writeSettledParlayLegResult/);
+  assert.match(manual, /gradeSettledParlayLeg/);
+  assert.match(writer, /from\('bets'\)/);
+  assert.doesNotMatch(writer, /from\('ledger_entries'\)/);
+  assert.doesNotMatch(writer, /client\.rpc\(|settleBetTx\(|settleParlayTx\(/);
 });
 
 test('parlay settlement has no settling status', () => {
