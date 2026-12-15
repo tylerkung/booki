@@ -224,6 +224,7 @@ function adminApp() {
         futuresPreview: null,
         futuresBusy: null,
         gradedUnsupported: false,
+        gradedError: '',
         gradedRows: [],
         gradedSummary: null,
         gradedSports: [],
@@ -542,6 +543,7 @@ function adminApp() {
                 if (view === 'graded_picks' || view === 'ungraded_past_final') {
                     if (gradedViewUnsupported(res.status, body)) {
                         this.gradedUnsupported = true;
+                        this.gradedError = '';
                         this.gradedRows = [];
                         this.gradedSummary = null;
                         this.rows = [];
@@ -549,6 +551,7 @@ function adminApp() {
                     }
                     if (body.error) throw new Error(body.error);
                     this.gradedUnsupported = false;
+                    this.gradedError = '';
                     this.gradedRows = body.rows || [];
                     this.gradedSummary = body.summary || null;
                     this.gradedSports = body.sports || [];
@@ -576,7 +579,15 @@ function adminApp() {
                 this.meta = { exposure: body.exposure, net_owed: body.net_owed, count: body.count };
             } catch (err) {
                 console.error('admin load failed:', err);
-                this.toast(err.message || 'Load failed', 'error');
+                const message = err.message || 'Load failed';
+                if (this.route === 'graded_picks') {
+                    this.gradedUnsupported = false;
+                    this.gradedError = message;
+                    this.gradedRows = [];
+                    this.gradedSummary = null;
+                    this.rows = [];
+                }
+                this.toast(message, 'error');
             } finally {
                 this.loading = false;
             }
@@ -609,7 +620,6 @@ function adminApp() {
                 parts.push(`${money(this.filtered.reduce((s, r) => s + r.balance_owed, 0))} net owed`);
             }
             if (this.route === 'graded_picks') {
-                if (this.gradedUnsupported) return 'Waiting on a deploy of admin_query';
                 if (this.routeId === 'ungraded') {
                     return `${this.meta.total || 0} still open on a final game`;
                 }

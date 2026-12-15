@@ -300,5 +300,10 @@ test('the admin page treats an unknown view as not deployed yet', () => {
   const html = readFileSync(new URL('../../../landing/admin/index.html', import.meta.url), 'utf8');
   assert.match(html, /route === 'graded_picks'/);
   assert.match(html, /gradedUnsupported/);
+  assert.match(html, /Couldn't load graded picks/);
+  assert.match(html, /gradedError/);
+  assert.match(html, /deployed <code>admin_query<\/code> function, which doesn't/);
+  assert.equal(html.includes('This preview is calling'), false);
+  assert.equal(source.includes('Waiting on a deploy of admin_query'), false);
   assert.equal(html.includes('backdrop-filter'), false);
 });
