@@ -7,6 +7,11 @@ import {
   type Statline,
 } from '../_shared/prop_stats.ts';
 import { settleReadyParlays } from '../_shared/parlay_apply.ts';
+import {
+  isUngradedSettledParlayLeg,
+  propResultForSettledLeg,
+  writeSettledParlayLegResult,
+} from '../_shared/parlay_leg_grade.ts';
 
 /**
  * Settle player props from a balldontlie box score.
@@ -19,8 +24,10 @@ import { settleReadyParlays } from '../_shared/parlay_apply.ts';
  * player stats. The bet's own stat_key / subject_player_id / side snapshot
  * is what we grade from, so a pruned market row does not matter. Bets placed
  * before that snapshot existed fall back to the market row, and if that row
- * is already gone they are left pending — this function does not guess, and
- * it does not rewrite bets that are already settled.
+ * is already gone they are left pending — this function does not guess.
+ * A settled parlay leg with no grade_result is the exception: an early
+ * loss closed it before this game finished. That leg gets grade_result
+ * only. Status stays settled, and settle_bet_tx is not called.
  *
  * Singles go through settle_bet_tx (migration 015), which is the one ledger
  * write. Parlay legs are graded onto the leg and paid once by
@@ -91,6 +98,7 @@ Deno.serve(async (req) => {
       bets_void: 0,
       bets_left_pending: 0,
       parlays_settled: 0,
+      settled_parlay_legs_graded: 0,
       dry_run: dryRun,
       notes: [] as string[],
     };
@@ -137,11 +145,10 @@ Deno.serve(async (req) => {
         .eq('event_id', event.id)
         .maybeSingle();
 
-      if (runRow?.status === 'graded') continue;
-
-      const { data: bets, error: betsError } = await client
+      const betColumns = 'id, player_id, bookie_id, market, side, odds, stake, status, grade_result, market_id, is_parlay, ticket_id, stat_key, subject_player_id';
+      const { data: openBets, error: betsError } = await client
         .from('bets')
-        .select('id, player_id, bookie_id, market, side, odds, stake, status, grade_result, market_id, is_parlay, ticket_id, stat_key, subject_player_id')
+        .select(betColumns)
         .eq('event_id', event.id)
         .in('status', ['accepted', 'pending', 'graded']);
       if (betsError) {
@@ -150,6 +157,28 @@ Deno.serve(async (req) => {
         console.error(note);
         continue;
       }
+      const { data: settledParlayLegs, error: settledLegsError } = await client
+        .from('bets')
+        .select(betColumns)
+        .eq('event_id', event.id)
+        .eq('is_parlay', true)
+        .eq('status', 'settled')
+        .is('grade_result', null);
+      if (settledLegsError) {
+        const note = `event ${event.id}: could not read settled parlay legs (${settledLegsError.message})`;
+        stats.notes.push(note);
+        console.error(note);
+      }
+      const seen = new Set((openBets ?? []).map((bet) => bet.id));
+      const bets = [...(openBets ?? [])];
+      for (const leg of settledParlayLegs ?? []) {
+        if (!seen.has(leg.id)) bets.push(leg);
+      }
+
+      // A game already marked graded can still have parlay legs that an
+      // early loss closed before this job saw them. Grade only those legs.
+      // Do not re-settle the other props and do not change the run row.
+      const leftoverOnly = runRow?.status === 'graded';
 
       const { data: propMarkets } = await client
         .from('markets')
@@ -164,6 +193,7 @@ Deno.serve(async (req) => {
         if (!isProp) continue;
         // Already graded parlay legs belong to the parlay settler.
         if (bet.is_parlay && bet.status === 'graded') continue;
+        if (leftoverOnly && !isUngradedSettledParlayLeg(bet)) continue;
         propBets.push(bet);
       }
       if (propBets.length === 0) continue;
@@ -191,6 +221,12 @@ Deno.serve(async (req) => {
       const complete = res.ok && rows.length >= NFL_BOX_SCORE_MIN_ROWS && teamsSeen.size >= 2;
 
       if (!complete) {
+        if (leftoverOnly) {
+          const note = `${event.away_team} @ ${event.home_team}: box score not final; settled parlay props left without a result`;
+          stats.notes.push(note);
+          console.log(note);
+          continue;
+        }
         const attempts = (runRow?.attempts ?? 0) + 1;
         const firstAttempt = runRow?.first_attempt_at ?? new Date(now).toISOString();
         const gaveUp = now - new Date(firstAttempt).getTime() > GIVE_UP_AFTER_MS;
@@ -223,11 +259,14 @@ Deno.serve(async (req) => {
 
       for (const bet of propBets) {
         if (manual.has(bet.bookie_id)) {
-          const note = `bet ${bet.id}: organizer grades manually; left pending`;
+          const settledLeg = isUngradedSettledParlayLeg(bet);
+          const note = settledLeg
+            ? `bet ${bet.id}: organizer grades manually; settled parlay leg left without a result`
+            : `bet ${bet.id}: organizer grades manually; left pending`;
           stats.notes.push(note);
           console.log(note);
-          blocked = true;
-          stats.bets_left_pending++;
+          if (!leftoverOnly) blocked = true;
+          if (!settledLeg) stats.bets_left_pending++;
           continue;
         }
 
@@ -258,8 +297,32 @@ Deno.serve(async (req) => {
           const note = `bet ${bet.id}: ${outcome.detail}`;
           stats.notes.push(note);
           console.log(note);
-          blocked = true;
+          if (!leftoverOnly) blocked = true;
           stats.bets_left_pending++;
+          continue;
+        }
+
+        // The ticket is already settled. Record the leg and do not pay it again.
+        if (isUngradedSettledParlayLeg(bet)) {
+          const stored = propResultForSettledLeg(outcome.result);
+          if (!stored) {
+            stats.notes.push(`bet ${bet.id}: settled parlay leg left without a result (${outcome.result})`);
+            continue;
+          }
+          if (dryRun) {
+            stats.settled_parlay_legs_graded++;
+            continue;
+          }
+          const written = await writeSettledParlayLegResult(client, bet.id, stored);
+          if (written.error || !written.wrote) {
+            const note = `bet ${bet.id}: settled parlay leg was not graded (${written.error ?? 'row unchanged'})`;
+            stats.notes.push(note);
+            console.error(note);
+            continue;
+          }
+          stats.settled_parlay_legs_graded++;
+          stats.notes.push(`bet ${bet.id}: settled parlay leg graded ${stored}; ticket settlement unchanged`);
+          console.log(`Graded settled parlay prop ${bet.id}: ${stored} (ticket settlement unchanged)`);
           continue;
         }
 
@@ -321,6 +384,8 @@ Deno.serve(async (req) => {
 
       stats.bets_settled += settled;
       stats.bets_void += voided;
+
+      if (leftoverOnly) continue;
 
       if (blocked) {
         if (!dryRun) {
