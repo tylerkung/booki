@@ -349,7 +349,7 @@
                     <button class="chip" @click="exportSqlCsv()"
                             :disabled="!(sqlResult && sqlResult.rows && sqlResult.rows.length)">Export CSV</button>
                     <span class="t-micro" x-show="sqlResult && sqlResult.elapsed_ms != null"
-                          x-text="`${sqlResult.row_count} rows · ${sqlResult.elapsed_ms} ms${sqlResult.truncated ? ' · truncated' : ''}`"></span>
+                          x-text="sqlResult ? `${sqlResult.row_count} rows · ${sqlResult.elapsed_ms} ms${sqlResult.truncated ? ' · truncated' : ''}` : ''"></span>
                 </div>
             </div>
 

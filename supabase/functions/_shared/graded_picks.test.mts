@@ -306,4 +306,6 @@ test('the admin page treats an unknown view as not deployed yet', () => {
   assert.equal(html.includes('This preview is calling'), false);
   assert.equal(source.includes('Waiting on a deploy of admin_query'), false);
   assert.equal(html.includes('backdrop-filter'), false);
+  assert.match(html, /x-text="sqlResult \? `\$\{sqlResult\.row_count\}/);
+  assert.equal(html.includes('x-text="`${sqlResult.row_count}'), false);
 });
