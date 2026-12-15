@@ -79,7 +79,7 @@
         </form>
 
         <div class="page-header">
-            <h1 x-text="currentView.label"></h1>
+            <h1 x-text="pageTitle"></h1>
             <p x-show="!loading && rows.length" x-text="summaryLine"></p>
             <p x-show="loading">Loading…</p>
         </div>
@@ -349,7 +349,7 @@
                     <button class="chip" @click="exportSqlCsv()"
                             :disabled="!(sqlResult && sqlResult.rows && sqlResult.rows.length)">Export CSV</button>
                     <span class="t-micro" x-show="sqlResult && sqlResult.elapsed_ms != null"
-                          x-text="`${sqlResult.row_count} rows · ${sqlResult.elapsed_ms} ms${sqlResult.truncated ? ' · truncated' : ''}`"></span>
+                          x-text="sqlResult ? `${sqlResult.row_count} rows · ${sqlResult.elapsed_ms} ms${sqlResult.truncated ? ' · truncated' : ''}` : ''"></span>
                 </div>
             </div>
 
@@ -453,6 +453,251 @@
                     </template>
                 </div>
             </template>
+        </div>
+
+        <!-- Graded picks. Read-only. The statements live in admin_query. -->
+        <div x-show="route === 'graded_picks'" x-cloak>
+            <div class="card" x-show="gradedUnsupported" style="margin-bottom:var(--s-lg);">
+                <div class="card-header"><span class="card-title">Not on the deployed function yet</span></div>
+                <p class="t-body-muted">
+                    This page is calling the deployed <code>admin_query</code> function, which doesn't
+                    know the Graded picks view yet. The list will load after:
+                </p>
+                <pre class="admin-sql-error" style="margin-top:var(--s-md);">supabase functions deploy admin_query --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz</pre>
+            </div>
+
+            <div class="card" x-show="gradedError && !gradedUnsupported" style="margin-bottom:var(--s-lg);">
+                <div class="card-header"><span class="card-title">Couldn't load graded picks</span></div>
+                <p class="admin-missing" x-text="gradedError"></p>
+                <button type="button" class="chip" style="margin-top:var(--s-md);" @click="load()" :disabled="loading">Retry</button>
+            </div>
+
+            <div class="card" x-show="!gradedUnsupported && !gradedError && routeId !== 'ungraded'" style="margin-bottom:var(--s-lg);">
+                <p class="t-body-muted">
+                    Newest grade first. A multi-pick is one row; its legs open underneath.
+                    Payout is the ledger amount: positive means the member owes the group,
+                    negative means the group owes the member. Nothing here writes a grade or a settlement.
+                </p>
+            </div>
+
+            <div class="card" x-show="!gradedUnsupported && !gradedError && routeId === 'ungraded'" style="margin-bottom:var(--s-lg);">
+                <p class="t-body-muted">
+                    Picks still pending or accepted whose game is already final. Futures and props
+                    are included and labeled, because those are not graded from the score.
+                    <a class="admin-link" href="#/graded_picks">Back to graded picks</a>
+                </p>
+            </div>
+
+            <div class="stats-grid" x-show="!gradedUnsupported && !gradedError && gradedSummary && routeId !== 'ungraded'">
+                <div class="stat-tile">
+                    <div class="stat-label">Graded today</div>
+                    <div class="stat-value" x-text="gradedSummary ? gradedSummary.graded_today : '—'"></div>
+                    <div class="t-micro">UTC day, ignores the date box</div>
+                </div>
+                <div class="stat-tile">
+                    <div class="stat-label">Graded last 7 days</div>
+                    <div class="stat-value" x-text="gradedSummary ? gradedSummary.graded_last_7d : '—'"></div>
+                    <div class="t-micro">Rolling, ignores the date box</div>
+                </div>
+                <div class="stat-tile">
+                    <div class="stat-label">W / L / P / V</div>
+                    <div class="stat-value" x-text="gradedSummary ? (gradedSummary.wins + ' / ' + gradedSummary.losses + ' / ' + gradedSummary.pushes + ' / ' + gradedSummary.voids) : '—'"></div>
+                    <div class="t-micro">In the date range</div>
+                </div>
+                <div class="stat-tile">
+                    <div class="stat-label">Payout</div>
+                    <div class="stat-value" x-text="gradedSummary ? fmt.money(gradedSummary.payout) : '—'"></div>
+                    <div class="t-micro">Posted, or expected if none</div>
+                </div>
+                <div class="stat-tile">
+                    <div class="stat-label">Flags</div>
+                    <div class="stat-value" :class="gradedSummary && gradedSummary.flagged ? 'negative' : ''" x-text="gradedSummary ? gradedSummary.flagged : '—'"></div>
+                    <div class="t-micro" x-text="flagBreakdown()"></div>
+                </div>
+                <a class="stat-tile" href="#/graded_picks/ungraded">
+                    <div class="stat-label">Ungraded, game final</div>
+                    <div class="stat-value" :class="gradedSummary && gradedSummary.ungraded_past_final ? 'negative' : ''" x-text="gradedSummary ? gradedSummary.ungraded_past_final : '—'"></div>
+                    <div class="t-micro">Open this list</div>
+                </a>
+            </div>
+
+            <form class="filter-bar admin-graded-filters" x-show="!gradedUnsupported"
+                  style="margin-bottom:var(--s-lg);" @change="page = 1; load()" @submit.prevent>
+                <label class="admin-field-label" x-show="routeId !== 'ungraded'">From
+                    <input class="admin-field" type="date" x-model="gradedFilters.from">
+                </label>
+                <label class="admin-field-label" x-show="routeId !== 'ungraded'">To
+                    <input class="admin-field" type="date" x-model="gradedFilters.to">
+                </label>
+                <label class="admin-field-label" x-show="routeId !== 'ungraded'">Result
+                    <select class="admin-field" x-model="gradedFilters.result">
+                        <option value="">All</option>
+                        <option value="win">Win</option>
+                        <option value="loss">Loss</option>
+                        <option value="push">Push</option>
+                        <option value="void">Void</option>
+                    </select>
+                </label>
+                <label class="admin-field-label">Sport
+                    <select class="admin-field" x-model="gradedFilters.sport">
+                        <option value="">All</option>
+                        <template x-for="sport in gradedSports" :key="sport">
+                            <option :value="sport" x-text="sport"></option>
+                        </template>
+                    </select>
+                </label>
+                <label class="admin-field-label">Group
+                    <select class="admin-field" x-model="gradedFilters.bookieId">
+                        <option value="">All</option>
+                        <template x-for="group in gradedGroups" :key="group.id">
+                            <option :value="group.id" x-text="group.name"></option>
+                        </template>
+                    </select>
+                </label>
+                <label class="admin-field-label">Kind
+                    <select class="admin-field" x-model="gradedFilters.kind">
+                        <option value="">All</option>
+                        <option value="single">Singles</option>
+                        <option value="parlay">Parlays</option>
+                    </select>
+                </label>
+                <label class="admin-toggle" x-show="routeId !== 'ungraded'">
+                    <input type="checkbox" x-model="gradedFilters.flagsOnly">
+                    <span>Flags only</span>
+                </label>
+                <button class="chip" type="button" @click="load()" :disabled="loading">Refresh</button>
+            </form>
+
+            <p class="t-micro" x-show="!gradedUnsupported && !gradedError && meta.truncated" style="margin-bottom:var(--s-md);">
+                The list is capped. Narrow the sport, group, or kind to see the rest.
+            </p>
+
+            <template x-if="!gradedUnsupported && !gradedError && !loading && !gradedRows.length">
+                <div class="card"><div class="empty-state"><p>No rows.</p></div></div>
+            </template>
+
+            <div class="card table-responsive" x-show="!gradedUnsupported && !gradedError && gradedRows.length && routeId !== 'ungraded'" style="padding:0;">
+                <table class="data-table admin-table">
+                    <thead>
+                        <tr>
+                            <th>Graded</th><th>Group</th><th>Member</th><th>Sport</th><th>Event</th>
+                            <th>Pick</th><th>Stake</th><th>Result</th><th>Payout</th><th>Ledger</th><th>Flags</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    <template x-for="item in gradedLines" :key="item.key">
+                            <tr :class="item.line === 'ticket' && item.row.flags.length ? 'admin-flagged' : ''">
+                                <td x-show="item.line === 'ticket'" data-label="Graded" x-text="fmt.dateTime(item.row.graded_at)"></td>
+                                <td x-show="item.line === 'ticket'" data-label="Group" x-html="fmt.entity(item.row.organizer, '—', 'organizer')"></td>
+                                <td x-show="item.line === 'ticket'" data-label="Member" x-html="fmt.entity(item.row.member, '—', 'member')"></td>
+                                <td x-show="item.line === 'ticket'" data-label="Sport" x-text="item.row.sport || '—'"></td>
+                                <td x-show="item.line === 'ticket'" data-label="Event">
+                                    <span x-text="item.row.event_label"></span>
+                                    <div class="admin-sub" x-show="item.row.event_sub" x-text="item.row.event_sub"></div>
+                                </td>
+                                <td x-show="item.line === 'ticket'" data-label="Pick">
+                                    <a class="admin-link" :href="'#/pick/' + item.row.pick_id" x-text="item.row.pick"></a>
+                                    <div class="admin-sub" x-text="item.row.pick_sub || ''"></div>
+                                    <button type="button" class="chip" x-show="item.row.kind === 'parlay'"
+                                            @click="toggleGraded(item.row)"
+                                            x-text="isGradedOpen(item.row) ? 'Hide legs' : ('Legs (' + item.row.legs.length + ')')"></button>
+                                </td>
+                                <td x-show="item.line === 'ticket'" data-label="Stake" x-text="fmt.money(item.row.stake)"></td>
+                                <td x-show="item.line === 'ticket'" data-label="Result">
+                                    <span class="badge" :class="resultBadge(item.row.result)" x-text="item.row.result"></span>
+                                </td>
+                                <td x-show="item.line === 'ticket'" data-label="Payout">
+                                    <span x-text="item.row.payout == null ? '—' : fmt.money(item.row.payout)"></span>
+                                    <div class="admin-sub" x-show="item.row.posted_amount != null && item.row.posted_amount !== item.row.payout"
+                                         x-text="'posted ' + fmt.money(item.row.posted_amount)"></div>
+                                </td>
+                                <td x-show="item.line === 'ticket'" data-label="Ledger">
+                                    <template x-if="!item.row.ledger.length"><span class="admin-sub">—</span></template>
+                                    <template x-for="entry in item.row.ledger" :key="entry.id">
+                                        <div class="admin-ledger">
+                                            <code class="admin-uuid" :data-copy="entry.id" x-text="entry.id.slice(0, 8)"></code>
+                                            <span x-text="fmt.money(entry.amount)"></span>
+                                            <span class="admin-sub" x-text="(entry.type === 'reversal' ? 'reversal · ' : '') + fmt.dateTime(entry.created_at)"></span>
+                                        </div>
+                                    </template>
+                                </td>
+                                <td x-show="item.line === 'ticket'" data-label="Flags">
+                                    <template x-if="!item.row.flags.length"><span class="admin-sub">—</span></template>
+                                    <template x-for="flag in item.row.flags" :key="flag.code">
+                                        <span class="badge" :class="flag.code === 'payout_mismatch' || flag.code === 'duplicate_ledger' ? 'badge-danger' : 'badge-warning'"
+                                              :title="flag.detail" x-text="flag.label"></span>
+                                    </template>
+                                </td>
+                                <td x-show="item.line === 'legs'" colspan="11" class="admin-legs" data-label="Legs">
+                                    <table class="data-table admin-table">
+                                        <thead><tr><th>Leg</th><th>Game</th><th>Market</th><th>Odds</th><th>Status</th><th>Result</th></tr></thead>
+                                        <tbody>
+                                            <template x-for="leg in item.row.legs" :key="leg.id">
+                                                <tr :class="leg.missing_result ? 'admin-flagged' : ''">
+                                                    <td data-label="Leg"><a class="admin-link" :href="'#/pick/' + leg.id" x-text="leg.side || 'Leg'"></a></td>
+                                                    <td data-label="Game">
+                                                        <span x-text="leg.event_label"></span>
+                                                        <div class="admin-sub" x-show="leg.event_sub" x-text="leg.event_sub"></div>
+                                                    </td>
+                                                    <td data-label="Market" x-text="leg.market || '—'"></td>
+                                                    <td data-label="Odds" x-text="leg.odds_label"></td>
+                                                    <td data-label="Status" x-text="leg.status"></td>
+                                                    <td data-label="Result">
+                                                        <span x-show="leg.grade_result" class="badge" :class="resultBadge(leg.grade_result)" x-text="leg.grade_result"></span>
+                                                        <span x-show="!leg.grade_result" class="admin-missing">no result</span>
+                                                    </td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                </td>
+                            </tr>
+                    </template>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="card table-responsive" x-show="!gradedUnsupported && !gradedError && gradedRows.length && routeId === 'ungraded'" style="padding:0;">
+                <table class="data-table admin-table">
+                    <thead>
+                        <tr>
+                            <th>Placed</th><th>Group</th><th>Member</th><th>Sport</th><th>Event</th>
+                            <th>Pick</th><th>Stake</th><th>Status</th><th>Why</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="row in gradedRows" :key="row.id">
+                            <tr class="admin-flagged">
+                                <td data-label="Placed" x-text="fmt.dateTime(row.placed_at)"></td>
+                                <td data-label="Group" x-html="fmt.entity(row.organizer, '—', 'organizer')"></td>
+                                <td data-label="Member" x-html="fmt.entity(row.member, '—', 'member')"></td>
+                                <td data-label="Sport" x-text="row.sport || '—'"></td>
+                                <td data-label="Event">
+                                    <span x-text="row.event_label"></span>
+                                    <div class="admin-sub" x-show="row.event_sub" x-text="row.event_sub"></div>
+                                </td>
+                                <td data-label="Pick">
+                                    <a class="admin-link" :href="'#/pick/' + row.pick_id" x-text="row.pick"></a>
+                                    <div class="admin-sub" x-text="row.pick_sub || ''"></div>
+                                </td>
+                                <td data-label="Stake" x-text="fmt.money(row.stake)"></td>
+                                <td data-label="Status" x-text="row.status"></td>
+                                <td data-label="Why">
+                                    <template x-for="reason in row.reasons" :key="reason.code">
+                                        <span class="badge badge-warning" x-text="reason.label"></span>
+                                    </template>
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="admin-pager" x-show="!gradedUnsupported && !gradedError && (meta.pages || 1) > 1">
+                <button class="chip" type="button" @click="gradedTurn(-1)" :disabled="page === 1">Prev</button>
+                <span class="t-micro" x-text="`${page} / ${meta.pages} · ${meta.total} rows`"></span>
+                <button class="chip" type="button" @click="gradedTurn(1)" :disabled="page === meta.pages">Next</button>
+            </div>
         </div>
 
         <!-- Table views -->

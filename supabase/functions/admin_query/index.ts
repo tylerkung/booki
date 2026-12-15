@@ -1,5 +1,10 @@
 import { Client as PgClient } from 'https://deno.land/x/postgres@v0.19.3/mod.ts';
 import { corsHeaders } from '../_shared/cors.ts';
+import {
+  fetchGradedAdmin,
+  GradedPicksError,
+  type SqlQuery,
+} from '../_shared/graded_picks.ts';
 import { createServiceClient, getUserIdFromAuthHeader } from '../_shared/supabase.ts';
 
 /**
@@ -33,6 +38,15 @@ interface AdminRequest {
   market_sets?: Array<{ label?: string; markets: string; per_event?: boolean }>;
   max_rows?: number;
   return_payload?: boolean;
+  /** Graded-picks filters. Allowlisted in graded_picks.ts and bound, never concatenated. */
+  from?: string;
+  to?: string;
+  result?: string;
+  sport?: string;
+  bookie_id?: string;
+  kind?: string;
+  flags_only?: boolean;
+  page?: number;
   /** Include synthetic and load-test accounts. Off by default: they distorted
    *  every count during the 2026-08-18 audit. */
   include_test?: boolean;
@@ -254,6 +268,37 @@ async function runReadOnly(
   } finally {
     // ROLLBACK rather than COMMIT: nothing should have changed, and if
     // somehow it did, this is the last chance to discard it.
+    try { await client.queryArray('ROLLBACK'); } catch { /* connection may be gone */ }
+    try { await client.end(); } catch { /* ignore */ }
+  }
+}
+
+/**
+ * One read-only connection for the fixed graded-picks statements.
+ * The SQL text is a constant in graded_picks.ts; `args` are the only input.
+ */
+async function withReadOnly<T>(
+  fn: (query: SqlQuery) => Promise<T>,
+  timeoutMs = 8000,
+): Promise<T> {
+  const dbUrl = Deno.env.get('SUPABASE_DB_URL');
+  if (!dbUrl) {
+    throw new GradedPicksError('SUPABASE_DB_URL is not available to this function', 500);
+  }
+  const client = new PgClient(dbUrl);
+  try {
+    await client.connect();
+    await client.queryArray('BEGIN READ ONLY');
+    const timeout = Math.min(Math.max(Math.floor(timeoutMs), 100), 15000);
+    await client.queryArray(`SET LOCAL statement_timeout = ${timeout}`);
+    const query: SqlQuery = async (sql, args) => {
+      const body = sql.replace(/;\s*$/, '');
+      const wrapped = `SELECT * FROM (${body}) q`;
+      const res = await client.queryObject({ text: wrapped, args: [...args] });
+      return (res.rows as Record<string, unknown>[]).map(toJsonSafe);
+    };
+    return await fn(query);
+  } finally {
     try { await client.queryArray('ROLLBACK'); } catch { /* connection may be gone */ }
     try { await client.end(); } catch { /* ignore */ }
   }
@@ -1180,6 +1225,29 @@ Deno.serve(async (req) => {
         }
 
         return json({ view, ...result });
+      }
+
+      // ── Graded picks and bets still open on a final game ────────────────
+      // Fixed statements only. Filters arrive as bound parameters ($1..$4).
+      case 'graded_picks':
+      case 'ungraded_past_final': {
+        const mode = view === 'ungraded_past_final' ? 'ungraded' : 'graded';
+        try {
+          const payload = await withReadOnly((query) => fetchGradedAdmin(
+            query,
+            { ...body, include_test: includeTest } as Record<string, unknown>,
+            new Date(),
+            mode,
+          ));
+          const groups = (bookies as any[])
+            .filter((b) => includeTest || !isTestAccount(b.email, b.name))
+            .map((b) => ({ id: b.id, name: b.name || b.email || 'Group' }))
+            .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+          return json({ ...payload, groups });
+        } catch (err) {
+          if (err instanceof GradedPicksError) return json({ error: err.message }, err.status);
+          throw err;
+        }
       }
 
       default:
