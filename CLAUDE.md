@@ -71,6 +71,7 @@ List {
 - `AuditService.swift` - Fetches audit trail history
 - `StoreKitService.swift` - Apple IAP subscription management (StoreKit 2)
 - `landing/dashboard/` - Web dashboard SPA (Alpine.js + Supabase JS)
+- `landing/brand-2027.css` - Dormant 2027 brand tokens (`--b27-*` only). Not linked from live pages. Specimen at `/_brand-2027`.
 
 ## Odds API Integration
 
@@ -215,6 +216,7 @@ All user-facing strings use App Store compliant vocabulary. Internal Swift types
 - **Marketing signup opens Create Account**: Logged-out Get Started Free, Upgrade to Pro, and Start Pro links go to `/dashboard/?mode=signup`. `/dashboard/` still returns HTTP 200 and, when there is no session, forwards `mode` and any invite code to `login.html`. `?mode=signup` shows the Create Account form. Explicit Log In links stay on the Log In form. A signed-in visit to `/dashboard/` or `/dashboard/?mode=signup` stays in the app. `?invite=` still opens the player join flow.
 - **Branch**: `cursor/v2-distilled-marketing-8c65` (draft, stacked on `cursor/sprint1-activation-seo-c4f1`)
 - **Landing V2 Distilled (web only, no SQL, no edge functions)**: homepage, features, blog index, individual blog articles, PPH alternative, the five `/vs` pages, and the bowl pool use the obsidian / `#00F5D4` / 45° chamfer system, scoped to `body.v2` so help, about, privacy, terms, and the dashboard keep their previous styles. General Traditional PPH pricing on the homepage and comparison layout is `$5–$10/member/week`. Signup CTAs stay on `/dashboard/?mode=signup`. Blog article bodies are unchanged; only the reading chrome is dark.
+- **Booki 2027 brand kit (dormant, 2026-12-14)**: `landing/brand-2027.css` holds the Phase 1A tokens under `--b27-*`, with classes prefixed `.b27-`. Textures live in `landing/assets/brand-2027/` (grain locked at −30%, twelve WebP masters). The specimen is `landing/brand-2027.html`, served at `/_brand-2027` by a 200 rewrite in `landing/netlify.toml` (the filename has no leading underscore, so a publish step that skips `_` files still deploys it) with `X-Robots-Tag: noindex, nofollow`. It is not linked from live pages, `sitemap.xml`, or `llms.txt`. Frosted panels are not implemented. No live page stylesheet or markup changes.
 - **Swift version**: 6.0 with `SWIFT_STRICT_CONCURRENCY = complete`
 - **Deployment target**: iOS 18.0
 - **Phases complete**: 1-20 (Core, Player Experience, Auth, Sync, Invites, Odds API, Server Authority, Auto-Pilot, Games Filtering, Acceptance Policy, Grading Improvements, Betting Experience Overhaul, Bookie Analytics v2, Compliance Language Overhaul, Pick Instance Refactor, Alternate Lines, iOS 26 SDK Migration, Default UX & Organizer Upsell, API Optimization & Live Scores, Apple IAP & Web Dashboard, Push Notifications)
