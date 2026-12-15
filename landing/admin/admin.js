@@ -58,6 +58,13 @@ const entity = (e, fallback = '—', kind = null) => {
 const badge = (text, tone = 'muted') =>
     `<span class="badge badge-${tone}">${esc(text)}</span>`;
 
+/** 400 Unknown view means this preview is talking to a function that has not
+ *  been deployed with the graded-picks statements yet. That is not an outage. */
+function gradedViewUnsupported(status, body) {
+    const message = body && body.error ? String(body.error) : '';
+    return status === 400 && message.indexOf('Unknown view') === 0;
+}
+
 const VIEWS = [
     {
         id: 'overview', label: 'Overview', columns: [],
@@ -161,6 +168,9 @@ const VIEWS = [
         ],
     },
     {
+        id: 'graded_picks', label: 'Graded picks', custom: true, columns: [],
+    },
+    {
         id: 'balances', label: 'Balances',
         columns: [
             { key: 'name', label: 'Member', render: (r) => entity({ id: r.id, name: r.name, email: r.email }, '—', 'member') },
@@ -213,6 +223,22 @@ function adminApp() {
         futuresConfirm: null,
         futuresPreview: null,
         futuresBusy: null,
+        gradedUnsupported: false,
+        gradedRows: [],
+        gradedSummary: null,
+        gradedSports: [],
+        gradedGroups: [],
+        gradedMode: 'graded',
+        gradedExpanded: {},
+        gradedFilters: {
+            from: '',
+            to: '',
+            result: '',
+            sport: '',
+            bookieId: '',
+            kind: '',
+            flagsOnly: false,
+        },
         rows: [],
         stats: null,
         meta: {},
@@ -267,7 +293,13 @@ function adminApp() {
         },
 
         get isTableView() {
-            return VIEWS.some((v) => v.id === this.route) && this.route !== 'overview';
+            const view = VIEWS.find((v) => v.id === this.route);
+            return !!view && !view.custom && this.route !== 'overview';
+        },
+
+        get pageTitle() {
+            if (this.route === 'graded_picks' && this.routeId === 'ungraded') return 'Ungraded on final games';
+            return this.currentView.label;
         },
 
         async post(view, extra = {}) {
@@ -290,6 +322,19 @@ function adminApp() {
                 case 'pick':      return ['pick_detail', { id: this.routeId }];
                 case 'search':    return ['search', { q: this.searchTerm }];
                 case 'sql':       return ['sql', { sql: this.sqlText }];
+                case 'graded_picks': {
+                    const f = this.gradedFilters;
+                    return [this.routeId === 'ungraded' ? 'ungraded_past_final' : 'graded_picks', {
+                        from: f.from || undefined,
+                        to: f.to || undefined,
+                        result: f.result || undefined,
+                        sport: f.sport || undefined,
+                        bookie_id: f.bookieId || undefined,
+                        kind: f.kind || undefined,
+                        flags_only: f.flagsOnly,
+                        page: this.page,
+                    }];
+                }
                 default:          return [this.route, {}];
             }
         },
@@ -473,7 +518,7 @@ function adminApp() {
                     const { data } = await this.supabase.auth.refreshSession();
                     if (data?.session) {
                         this.session = data.session;
-                        res = await this.post(this.route);
+                        res = await this.post(view, extra);
                     }
                 }
 
@@ -494,6 +539,32 @@ function adminApp() {
                 // a syntax error is an expected outcome there, not a failure
                 // of the page.
                 if (view === 'sql') { this.sqlResult = body; return; }
+                if (view === 'graded_picks' || view === 'ungraded_past_final') {
+                    if (gradedViewUnsupported(res.status, body)) {
+                        this.gradedUnsupported = true;
+                        this.gradedRows = [];
+                        this.gradedSummary = null;
+                        this.rows = [];
+                        return;
+                    }
+                    if (body.error) throw new Error(body.error);
+                    this.gradedUnsupported = false;
+                    this.gradedRows = body.rows || [];
+                    this.gradedSummary = body.summary || null;
+                    this.gradedSports = body.sports || [];
+                    this.gradedGroups = body.groups || [];
+                    this.gradedMode = body.mode || 'graded';
+                    this.rows = this.gradedRows;
+                    this.meta = {
+                        total: body.total,
+                        page: body.page,
+                        pages: body.pages,
+                        truncated: body.truncated,
+                        count: body.total,
+                    };
+                    if (body.page && body.page !== this.page) this.page = body.page;
+                    return;
+                }
                 if (body.error) throw new Error(body.error);
 
                 if (view === 'search') { this.searchGroups = body.groups || []; return; }
@@ -537,7 +608,62 @@ function adminApp() {
             if (this.route === 'balances') {
                 parts.push(`${money(this.filtered.reduce((s, r) => s + r.balance_owed, 0))} net owed`);
             }
+            if (this.route === 'graded_picks') {
+                if (this.gradedUnsupported) return 'Waiting on a deploy of admin_query';
+                if (this.routeId === 'ungraded') {
+                    return `${this.meta.total || 0} still open on a final game`;
+                }
+                return `${this.meta.total || 0} graded${this.meta.truncated ? ' · list is capped' : ''}`;
+            }
             return parts.join(' · ');
+        },
+
+        resultBadge(result) {
+            return {
+                win: 'badge-won',
+                loss: 'badge-lost',
+                push: 'badge-push',
+                void: 'badge-void',
+            }[result] || 'badge-warning';
+        },
+
+        isGradedOpen(row) {
+            return !!this.gradedExpanded[row.ticket_id];
+        },
+
+        toggleGraded(row) {
+            const id = row.ticket_id;
+            this.gradedExpanded = { ...this.gradedExpanded, [id]: !this.gradedExpanded[id] };
+        },
+
+        /** One <tr> per line. A second row inside x-for is dropped by the table parser. */
+        get gradedLines() {
+            if (this.routeId === 'ungraded') return [];
+            const lines = [];
+            for (const row of this.gradedRows) {
+                lines.push({ line: 'ticket', key: row.ticket_id || row.id, row });
+                if (row.kind === 'parlay' && this.gradedExpanded[row.ticket_id]) {
+                    lines.push({ line: 'legs', key: row.ticket_id + '-legs', row });
+                }
+            }
+            return lines;
+        },
+
+        flagBreakdown() {
+            const counts = this.gradedSummary && this.gradedSummary.flag_counts;
+            if (!counts) return '';
+            const parts = [];
+            if (counts.payout_mismatch) parts.push(`${counts.payout_mismatch} payout`);
+            if (counts.legs_missing_results) parts.push(`${counts.legs_missing_results} leg results`);
+            if (counts.missing_legs) parts.push(`${counts.missing_legs} missing legs`);
+            if (counts.duplicate_ledger) parts.push(`${counts.duplicate_ledger} duplicate ledger`);
+            return parts.join(' · ') || 'none in this set';
+        },
+
+        gradedTurn(delta) {
+            const pages = this.meta.pages || 1;
+            this.page = Math.min(Math.max(1, this.page + delta), pages);
+            this.load();
         },
 
         /** Free-text filter across every rendered value, so pasting a UUID from
