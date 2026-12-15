@@ -19,6 +19,8 @@ jobs:
         run: node --experimental-strip-types tests/alt-line-submit.test.mjs
       - name: Slip idempotency
         run: node tests/slip-idempotency.test.mjs
+      - name: Monitor health
+        run: node --experimental-strip-types --test tests/monitor-health.test.mjs
       - name: Sprint 1 web unit tests
         run: |
           node tests/blog-pph-links.test.mjs
@@ -29,6 +31,7 @@ jobs:
           node tests/pending-invites.test.mjs
           node tests/sprint2-bowl-pool.test.mjs
           node tests/brand-2027.test.mjs
+          node tests/local-sign-out.test.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
