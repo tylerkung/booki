@@ -109,9 +109,7 @@ for (const file of htmlFiles) {
   const html = fs.readFileSync(file, 'utf8');
   assert.equal(claimBan.test(html), false, rel + ' overclaim');
   assert.equal(/standings/i.test(html), false, rel + ' standings');
-  if (rel !== 'landing/about.html') {
-    assert.equal(/no credit card required/i.test(html), false, rel + ' credit card');
-  }
+  assert.equal(/no credit card required/i.test(html), false, rel + ' credit card');
   if (!mondayAllow.has(rel)) {
     assert.equal(/monday/i.test(html), false, rel + ' Monday');
   }
@@ -153,7 +151,25 @@ const about = read('landing/about.html');
 assert.match(about, /advertising \$1 to \$9 per head per week/);
 assert.match(about, /Log a settle-up in a couple of clicks and balances update instantly\. Payments happen directly between organizer and members, off Booki\./);
 assert.equal(about.includes('$10/head/week'), false);
-assert.equal((about.match(/no credit card required/ig) || []).length, 1);
+assert.equal((about.match(/no credit card required/ig) || []).length, 0);
+assert.equal((home.match(/no credit card required/ig) || []).length, 0);
+
+function walkAll(dir, acc = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) walkAll(full, acc);
+    else if (entry.name.endsWith('.html')) acc.push(full);
+  }
+  return acc;
+}
+
+const creditCardHits = [];
+for (const file of walkAll(path.join(root, 'landing'))) {
+  const html = fs.readFileSync(file, 'utf8');
+  const count = (html.match(/no credit card required/ig) || []).length;
+  if (count > 0) creditCardHits.push(path.relative(root, file) + ' (' + count + ')');
+}
+assert.deepEqual(creditCardHits, []);
 
 const perhead = read('landing/vs/perhead-cr.html');
 assert.match(perhead, /<title>PerHead\.CR Alternative \(2026\): \$7 Per Head vs \$49\.99 Flat \| Booki<\/title>/);
