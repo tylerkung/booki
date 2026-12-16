@@ -67,4 +67,33 @@ for (const file of pages.filter((name) => name.includes('/vs/'))) {
   assert.match(html, /Start Pro &mdash; \$49\.99\/month/, file);
 }
 
+const payperhead = fs.readFileSync(new URL('../landing/vs/payperhead.html', import.meta.url), 'utf8');
+assert.match(payperhead, /<title>Booki vs PayPerHead\.com \(2026\): \$6–\$9 Per Head vs \$49\.99<\/title>/);
+assert.equal(payperhead.includes('$8–$10'), false);
+assert.equal(payperhead.includes('$8-$10'), false);
+assert.match(payperhead, /Core \$6\/head, Advanced \$9\/head/);
+assert.match(payperhead, /append-only ledger/);
+assert.equal(/tamper/i.test(payperhead), false);
+
+const ace = fs.readFileSync(new URL('../landing/vs/ace-per-head.html', import.meta.url), 'utf8');
+assert.match(ace, /<title>AcePerHead Alternative \(2026\): \$3\/Head vs \$49\.99 Flat \| Booki<\/title>/);
+assert.match(ace, /Bookie\.Software lists \$1 per active player/);
+assert.match(ace, /append-only ledger/);
+assert.equal(/tamper/i.test(ace), false);
+
+const pricePerPlayer = fs.readFileSync(new URL('../landing/vs/price-per-player.html', import.meta.url), 'utf8');
+assert.equal(/or less/i.test(pricePerPlayer), false);
+assert.match(pricePerPlayer, /\$7 per active player per week/);
+assert.match(pricePerPlayer, /append-only ledger/);
+assert.equal(/tamper/i.test(pricePerPlayer), false);
+assert.match(pricePerPlayer, /<title>Price Per Player Alternative \(2026\): Per Head vs \$49\.99 Flat \| Booki<\/title>/);
+
+const realbookies = fs.readFileSync(new URL('../landing/vs/realbookies.html', import.meta.url), 'utf8');
+assert.match(realbookies, /Limited-Time Offer/);
+assert.match(realbookies, /Expires Sept 8th 2024/);
+assert.match(realbookies, /as shown Dec 2026/);
+assert.match(realbookies, /append-only ledger/);
+assert.equal(/tamper/i.test(realbookies), false);
+assert.match(realbookies, /<title>RealBookies Alternative \(2026\):/);
+
 console.log('option2-pph-copy: passed');

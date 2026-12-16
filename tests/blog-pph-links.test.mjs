@@ -31,6 +31,21 @@ assert.match(html, /href="\.\.\/dashboard\/\?mode=signup"[^>]*>Start Pro &mdash;
 assert.match(html, /rel="canonical" href="https:\/\/bookisports\.com\/blog\/best-pph-software-small-bookies"/);
 assert.match(html, /property="og:url" content="https:\/\/bookisports\.com\/blog\/best-pph-software-small-bookies"/);
 assert.match(html, /"datePublished": "2026-03-06"/);
+assert.match(html, /"dateModified": "2026-12-16"/);
 assert.match(html, /"@type": "FAQPage"/);
+
+assert.match(html, /<title>7 Best PPH Bookie Software Options for Small Books \(2026\) — Booki<\/title>/);
+assert.match(html, /<h1>7 Best PPH Bookie Software Options for Small Books \(2026\)<\/h1>/);
+assert.match(html, /Updated December 2026/);
+assert.match(html, /Rates checked December 2026/);
+assert.equal(html.includes('BookieVault'), false);
+assert.equal(html.includes('tamper'), false);
+assert.match(html, /SHA-256/);
+assert.match(html, /Append-only ledger/);
+assert.match(html, /a couple of clicks/);
+assert.match(html, /<td>Booki<\/td>[\s\S]*?<td>No<\/td>/);
+assert.match(html, /href="\/pph-software-alternative"/);
+assert.match(html, /class="blog-table-wrap"/);
+assert.match(html, /Swipe sideways to see all columns/);
 
 console.log('blog-pph-links: passed');
