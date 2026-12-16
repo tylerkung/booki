@@ -176,3 +176,46 @@
     align-items: baseline;
     gap: var(--s-xs);
 }
+
+/* Graded picks ---------------------------------------------------------- */
+a.stat-tile {
+    text-decoration: none;
+    color: inherit;
+    display: block;
+}
+a.stat-tile:hover { border-color: var(--accent); }
+
+.admin-graded-filters { align-items: flex-end; }
+.admin-field-label {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s-xxs);
+    font-size: var(--fs-micro);
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: var(--ls-caps);
+}
+.admin-field {
+    background: var(--bg-elevated);
+    border: var(--hairline) solid var(--border);
+    border-radius: var(--radius);
+    color: var(--text-primary);
+    font-size: var(--fs-sm);
+    padding: var(--s-sm) var(--s-md);
+    min-width: 8rem;
+}
+.admin-field:focus { outline: none; border-color: var(--accent); }
+
+.admin-flagged { box-shadow: inset 3px 0 0 var(--danger); }
+.admin-legs {
+    background: var(--bg-elevated);
+    padding: var(--s-md);
+}
+.admin-ledger {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--s-xs);
+    margin-bottom: var(--s-xxs);
+}
+.admin-table td .badge { margin: 0 var(--s-xxs) var(--s-xxs) 0; }

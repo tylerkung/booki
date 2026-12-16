@@ -2,6 +2,7 @@ import { corsHeaders } from '../_shared/cors.ts';
 import { createServiceClient } from '../_shared/supabase.ts';
 import { gradeBet, isDeferredMarket, leaveOpen, type BetInfo, type EventScores } from '../_shared/grading.ts';
 import { settleReadyParlays } from '../_shared/parlay_apply.ts';
+import { gradeSettledParlayLegsFromScores } from '../_shared/parlay_leg_grade.ts';
 import { settleBetTx } from '../_shared/settle_tx.ts';
 import { emitAuditEvent } from '../_shared/audit.ts';
 import { recordQuota, resetQuota, getQuotaSnapshot } from '../_shared/odds_quota.ts';
@@ -105,6 +106,27 @@ async function fetchScoresFromApi(apiKey: string, sportKey: string, daysFrom: nu
   return JSON.parse(body);
 }
 
+/**
+ * Fill results on parlay legs an early loss already settled, then settle
+ * any ticket that is actually ready. The leg write does not post a ledger
+ * row. It runs on the early returns too, because those are the runs where
+ * every remaining game is already final.
+ */
+async function gradeSettledLegsThenSettle(client: ReturnType<typeof createServiceClient>): Promise<{
+  settled_parlay_legs_graded: number;
+  parlays_settled: number;
+}> {
+  let settled_parlay_legs_graded = 0;
+  try {
+    const graded = await gradeSettledParlayLegsFromScores(client);
+    settled_parlay_legs_graded = graded.graded;
+  } catch (err) {
+    console.error('Settled parlay leg grading:', err);
+  }
+  const parlays_settled = await settleReadyParlays(client);
+  return { settled_parlay_legs_graded, parlays_settled };
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: corsHeaders });
@@ -141,9 +163,9 @@ Deno.serve(async (req) => {
     }
 
     if (!liveBets || liveBets.length === 0) {
-      const parlaysSettled = await settleReadyParlays(client);
+      const parlays = await gradeSettledLegsThenSettle(client);
       return new Response(
-        JSON.stringify({ success: true, message: 'No open bets', skipped: true, api_calls: 0, parlays_settled: parlaysSettled }),
+        JSON.stringify({ success: true, message: 'No open bets', skipped: true, api_calls: 0, ...parlays }),
         { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -158,9 +180,9 @@ Deno.serve(async (req) => {
       .not('status', 'in', '("final","canceled")');
 
     if (eventsError || !liveEvents || liveEvents.length === 0) {
-      const parlaysSettled = await settleReadyParlays(client);
+      const parlays = await gradeSettledLegsThenSettle(client);
       return new Response(
-        JSON.stringify({ success: true, message: 'No live events with bets', skipped: true, api_calls: 0, parlays_settled: parlaysSettled }),
+        JSON.stringify({ success: true, message: 'No live events with bets', skipped: true, api_calls: 0, ...parlays }),
         { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -180,7 +202,7 @@ Deno.serve(async (req) => {
         return `${e.sport}/${e.league}: ${elapsed}min elapsed of ~${est}min`;
       });
 
-      const parlaysSettled = await settleReadyParlays(client);
+      const parlays = await gradeSettledLegsThenSettle(client);
       return new Response(
         JSON.stringify({
           success: true,
@@ -189,7 +211,7 @@ Deno.serve(async (req) => {
           api_calls: 0,
           live_games: liveEvents.length,
           game_timings: gameTimings,
-          parlays_settled: parlaysSettled,
+          ...parlays,
         }),
         { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
@@ -362,8 +384,12 @@ Deno.serve(async (req) => {
     }
 
     let parlaysSettled = 0;
+    let settledParlayLegsGraded = 0;
     try {
-      parlaysSettled = await settleReadyParlays(client);
+      const parlays = await gradeSettledLegsThenSettle(client);
+      parlaysSettled = parlays.parlays_settled;
+      settledParlayLegsGraded = parlays.settled_parlay_legs_graded;
+      betsGraded += settledParlayLegsGraded;
     } catch (parlayError) {
       errors.push(`Parlay settlement: ${parlayError instanceof Error ? parlayError.message : 'Unknown error'}`);
     }
@@ -379,6 +405,7 @@ Deno.serve(async (req) => {
       scores_refreshed: scoresRefreshed,
       events_finalized: eventsFinalized,
       bets_graded: betsGraded,
+      settled_parlay_legs_graded: settledParlayLegsGraded,
       parlays_settled: parlaysSettled,
       errors: errors,
     };

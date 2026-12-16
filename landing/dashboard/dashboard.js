@@ -187,6 +187,9 @@ function dashboardApp() {
         // ── Auth ──
         supabase: null,
         session: null,
+        // Set before signOut so onAuthStateChange does not navigate while the
+        // logout request is still in flight.
+        signingOut: false,
         bookie: null,
 
         // ── Dual-Role ──
@@ -1160,10 +1163,13 @@ function dashboardApp() {
             // branch, so anyone joining by invite was never asked at all.
             this.recordReferral().catch(() => {});
 
-            // Listen for auth changes
+            // Listen for auth changes. An explicit logout redirects itself
+            // after signOut settles; navigating here would abort the request.
             this.supabase.auth.onAuthStateChange((event, session) => {
                 this.session = session;
-                if (!session) window.location.href = 'login.html';
+                if (window.BookiLocalSignOut.authChangeRedirects(session, this.signingOut)) {
+                    window.location.href = 'login.html';
+                }
             });
 
             // Detect user role
@@ -1316,10 +1322,18 @@ function dashboardApp() {
         },
 
         // ── Auth ──
+        async leaveThisBrowser() {
+            this.signingOut = true;
+            await window.BookiLocalSignOut.signOutThenRedirect({
+                auth: this.supabase.auth,
+                storage: window.localStorage,
+                location: window.location,
+            });
+        },
+
         async logout() {
             this.unsubscribeFromRealtime();
-            await this.supabase.auth.signOut();
-            window.location.href = 'login.html';
+            await this.leaveThisBrowser();
         },
 
         // ── Realtime Subscriptions ──
@@ -2392,8 +2406,7 @@ function dashboardApp() {
                 } else {
                     this.toast('Account deleted', 'success');
                     this.showDeleteAccountModal = false;
-                    await this.supabase.auth.signOut();
-                    window.location.href = 'login.html';
+                    await this.leaveThisBrowser();
                 }
             } catch (e) {
                 this.toast(e.message || 'Failed to delete account', 'error');
@@ -6212,8 +6225,7 @@ function dashboardApp() {
                 } else {
                     this.toast('Stepped down from organizer', 'success');
                     this.showStepDownModal = false;
-                    await this.supabase.auth.signOut();
-                    window.location.href = 'login.html';
+                    await this.leaveThisBrowser();
                 }
             } catch (e) {
                 this.toast(e.message || 'Failed to step down', 'error');
@@ -6300,8 +6312,7 @@ function dashboardApp() {
                 } else {
                     this.toast('Account deleted', 'success');
                     this.showDeleteAccountModal = false;
-                    await this.supabase.auth.signOut();
-                    window.location.href = 'login.html';
+                    await this.leaveThisBrowser();
                 }
             } catch (e) {
                 this.toast(e.message || 'Failed to delete account', 'error');

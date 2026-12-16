@@ -14,6 +14,21 @@ Track all SQL changes needed in Supabase when updating the app.
 
 ## Pending Migrations
 
+### 071 — backfill grade_result on early-lost parlay legs (NOT APPLIED)
+
+`supabase/migrations/071_backfill_settled_parlay_leg_results.sql` is not part of the 065–070 order below. Do not apply it until the early-loss leg PR is merged, and do not apply it from CI.
+
+It sets `bets.grade_result` (and `updated_at`) on settled parlay legs whose games are already final with both scores. It does not insert or update `ledger_entries`, `settlement_events`, or balances. Re-running it is safe. The file's preflight raises if any of the 23 known legs would get a result other than the one listed in the header (12 losses, 9 wins, 2 pushes). Seven legs with no score are left alone.
+
+Apply by pasting the file into the SQL editor. The forward fix is the edge functions, not this file. Deploying the functions and applying 071 can happen in either order: both only fill a NULL `grade_result`.
+
+```bash
+supabase functions deploy refresh_live_scores --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy auto_refresh_games --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy grade_player_props --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy grade_bet --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+```
+
 ### Release PR (cursor/release-2026-12-04-0d42): apply in this order
 
 Migrations 061–064 are **already applied** on prod. The release adds:

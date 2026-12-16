@@ -274,3 +274,45 @@
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
     Cache-Control = "no-cache"
+
+# Hidden 2027 brand specimen. The HTML file is brand-2027.html, with no
+# leading underscore, so a publish step that skips underscore-prefixed
+# files still deploys it. /_brand-2027 rewrites onto that file (200).
+# The file path is not redirected, so the rewrite cannot loop. These
+# header rules are new paths only.
+[[redirects]]
+  from = "/_brand-2027"
+  to = "/brand-2027.html"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/_brand-2027/"
+  to = "/brand-2027.html"
+  status = 200
+  force = true
+
+[[headers]]
+  for = "/_brand-2027"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/_brand-2027/"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/brand-2027"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/brand-2027/"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
+[[headers]]
+  for = "/brand-2027.html"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"

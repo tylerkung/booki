@@ -3,6 +3,7 @@ import { createServiceClient, getUserIdFromAuthHeader } from '../_shared/supabas
 import { checkIdempotency, storeIdempotency } from '../_shared/idempotency.ts';
 import { emitAuditEvent } from '../_shared/audit.ts';
 import { isOutrightMarket, manualSingleSettlementKey } from '../_shared/outright.ts';
+import { writeSettledParlayLegResult } from '../_shared/parlay_leg_grade.ts';
 
 interface GradeBetRequest {
   bet_id: string;
@@ -119,8 +120,25 @@ Deno.serve(async (req) => {
     }
 
     // A parlay leg is not a single. settle_bet_tx refuses it. Grade the leg
-    // and leave the ticket to settle_parlay_tx.
+    // and leave the ticket to settle_parlay_tx. A leg an early loss already
+    // settled only receives its result: no settlement RPC, no ledger row.
     if (record.is_parlay) {
+      if (record.status === 'settled' && !record.grade_result) {
+        return await gradeSettledParlayLeg(client, userId, body, record);
+      }
+      if (record.status === 'settled' && record.grade_result === body.outcome) {
+        const response = JSON.stringify({
+          success: true,
+          idempotent: true,
+          settled: false,
+          bet: record,
+          ledger_entry: null,
+        });
+        return new Response(response, {
+          status: 200,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
       return await gradeParlayLeg(client, userId, body, record);
     }
 
@@ -133,6 +151,42 @@ Deno.serve(async (req) => {
     }, 500);
   }
 });
+
+async function gradeSettledParlayLeg(
+  client: ReturnType<typeof createServiceClient>,
+  userId: string,
+  body: GradeBetRequest,
+  bet: BetRecord,
+): Promise<Response> {
+  const now = new Date().toISOString();
+  const written = await writeSettledParlayLegResult(client, bet.id, body.outcome, now);
+  if (written.error || !written.wrote) {
+    return json({ success: false, error: 'Bet has already been settled' }, 409);
+  }
+
+  await emitAuditEvent(client, {
+    bookieId: bet.bookie_id,
+    actorUserId: userId,
+    entityType: 'bet',
+    entityId: bet.id,
+    actionType: 'grade',
+    previousState: { status: 'settled', grade_result: null },
+    newState: { status: 'settled', grade_result: body.outcome },
+  });
+
+  const updatedBet = { ...bet, grade_result: body.outcome, status: 'settled', updated_at: now };
+  const response = JSON.stringify({
+    success: true,
+    bet: updatedBet,
+    settled: false,
+    ledger_entry: null,
+  });
+  await storeIdempotency(client, body.idempotency_key, 'grade_bet', userId, response);
+  return new Response(response, {
+    status: 200,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  });
+}
 
 async function gradeParlayLeg(
   client: ReturnType<typeof createServiceClient>,
