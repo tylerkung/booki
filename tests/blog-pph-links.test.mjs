@@ -28,8 +28,8 @@ assert.equal(proButtons.length >= 2, true);
 assert.equal(html.includes('Get Started Free'), false);
 assert.match(html, /href="\.\.\/dashboard\/\?mode=signup"[^>]*>Start Pro &mdash; \$49\.99\/month/);
 
-assert.match(html, /rel="canonical" href="https:\/\/bookisports\.com\/blog\/best-pph-software-small-bookies\.html"/);
-assert.match(html, /property="og:url" content="https:\/\/bookisports\.com\/blog\/best-pph-software-small-bookies\.html"/);
+assert.match(html, /rel="canonical" href="https:\/\/bookisports\.com\/blog\/best-pph-software-small-bookies"/);
+assert.match(html, /property="og:url" content="https:\/\/bookisports\.com\/blog\/best-pph-software-small-bookies"/);
 assert.match(html, /"datePublished": "2026-03-06"/);
 assert.match(html, /"@type": "FAQPage"/);
 

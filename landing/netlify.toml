@@ -95,6 +95,171 @@
   status = 301
   force = true
 
+# Canonical cleanup (backlog #12). Same pattern as the cluster .html rules above:
+# force = true because the .html file exists at the source path. Each target is a
+# clean pretty URL that is not a source, so none of these loop.
+[[redirects]]
+  from = "/index.html"
+  to = "/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/index.html"
+  to = "/blog/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/help/index.html"
+  to = "/help/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/about.html"
+  to = "/about"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/features.html"
+  to = "/features"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/privacy.html"
+  to = "/privacy"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/terms.html"
+  to = "/terms"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/invite.html"
+  to = "/invite"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/bookie-ledger-software.html"
+  to = "/bookie-ledger-software"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/how-to-run-your-own-sportsbook.html"
+  to = "/how-to-run-your-own-sportsbook"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/best-bookie-software-small-books.html"
+  to = "/blog/best-bookie-software-small-books"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/best-pph-software-small-bookies.html"
+  to = "/blog/best-pph-software-small-bookies"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/cheapest-pay-per-head-small-groups.html"
+  to = "/blog/cheapest-pay-per-head-small-groups"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/common-mistakes-independent-organizers.html"
+  to = "/blog/common-mistakes-independent-organizers"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/how-organizers-track-weekly-settlements.html"
+  to = "/blog/how-organizers-track-weekly-settlements"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/how-to-be-a-bookie-for-friends.html"
+  to = "/blog/how-to-be-a-bookie-for-friends"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/how-we-built-booki.html"
+  to = "/blog/how-we-built-booki"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/pay-per-head-pricing-breakdown.html"
+  to = "/blog/pay-per-head-pricing-breakdown"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/pph-vs-manual-ledger-systems.html"
+  to = "/blog/pph-vs-manual-ledger-systems"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/spreadsheet-template-tracking-picks.html"
+  to = "/blog/spreadsheet-template-tracking-picks"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/wagerlab-vs-booki.html"
+  to = "/blog/wagerlab-vs-booki"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/help/credit-and-win-limits.html"
+  to = "/help/credit-and-win-limits"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/help/free-vs-pro.html"
+  to = "/help/free-vs-pro"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/help/how-odds-work.html"
+  to = "/help/how-odds-work"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/help/how-picks-are-graded.html"
+  to = "/help/how-picks-are-graded"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/help/how-to-run-your-group.html"
+  to = "/help/how-to-run-your-group"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/help/settling-up.html"
+  to = "/help/settling-up"
+  status = 301
+  force = true
+
 [[headers]]
   for = "/*"
   [headers.values]
