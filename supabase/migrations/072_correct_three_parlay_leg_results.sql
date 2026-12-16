@@ -35,7 +35,11 @@
 --     Penguins 3, Blues 2. Correct result: win.
 --
 -- Left untouched, including when those rows exist: c2aa18ec (Warriors
--- futures), 29217e89 (UFC), settlements fe822d04 and b578ac98.
+-- futures) and 29217e89 (UFC), matched as bet ids. fe822d04 and b578ac98
+-- are ticket ids (their bets are e4df12ed and 297c5d53). This file
+-- snapshots those tickets and the ledger and settlement rows linked to
+-- their bets, and it checks that ledger_entries row count and max(seq)
+-- do not change.
 --
 -- Read-only check after this file commits. Expect grade_result
 -- loss / loss / win, status settled, active_settlements 1, and the same
@@ -92,6 +96,8 @@ DECLARE
     v_other_loss integer;
     v_updated integer;
     v_bad integer;
+    v_ledger_count bigint;
+    v_ledger_max_seq bigint;
 BEGIN
     CREATE TEMP TABLE _072_fix (
         leg_id uuid PRIMARY KEY,
@@ -114,6 +120,10 @@ BEGIN
         OR b.ticket_id IN (SELECT ticket_id FROM _072_fix)
         OR b.id::text ILIKE 'c2aa18ec%'
         OR b.id::text ILIKE '29217e89%'
+        OR b.ticket_id::text ILIKE 'fe822d04%'
+        OR b.ticket_id::text ILIKE 'b578ac98%'
+        OR b.id::text ILIKE 'e4df12ed%'
+        OR b.id::text ILIKE '297c5d53%'
      FOR UPDATE;
 
     CREATE TEMP TABLE _072_bet_before ON COMMIT DROP AS
@@ -124,7 +134,11 @@ BEGIN
      WHERE b.ticket_id IN (SELECT ticket_id FROM _072_fix)
         OR b.id IN (SELECT leg_id FROM _072_fix)
         OR b.id::text ILIKE 'c2aa18ec%'
-        OR b.id::text ILIKE '29217e89%';
+        OR b.id::text ILIKE '29217e89%'
+        OR b.ticket_id::text ILIKE 'fe822d04%'
+        OR b.ticket_id::text ILIKE 'b578ac98%'
+        OR b.id::text ILIKE 'e4df12ed%'
+        OR b.id::text ILIKE '297c5d53%';
 
     CREATE TEMP TABLE _072_ledger_before ON COMMIT DROP AS
     SELECT le.id, to_jsonb(le) AS full
@@ -132,9 +146,11 @@ BEGIN
      WHERE le.bet_id IN (
             SELECT b.id FROM bets b
              WHERE b.ticket_id IN (SELECT ticket_id FROM _072_fix)
-           )
-        OR le.id::text ILIKE 'fe822d04%'
-        OR le.id::text ILIKE 'b578ac98%';
+                OR b.ticket_id::text ILIKE 'fe822d04%'
+                OR b.ticket_id::text ILIKE 'b578ac98%'
+                OR b.id::text ILIKE 'e4df12ed%'
+                OR b.id::text ILIKE '297c5d53%'
+           );
 
     CREATE TEMP TABLE _072_settlement_before ON COMMIT DROP AS
     SELECT se.id, to_jsonb(se) AS full
@@ -142,9 +158,11 @@ BEGIN
      WHERE se.bet_id IN (
             SELECT b.id FROM bets b
              WHERE b.ticket_id IN (SELECT ticket_id FROM _072_fix)
-           )
-        OR se.id::text ILIKE 'fe822d04%'
-        OR se.id::text ILIKE 'b578ac98%';
+                OR b.ticket_id::text ILIKE 'fe822d04%'
+                OR b.ticket_id::text ILIKE 'b578ac98%'
+                OR b.id::text ILIKE 'e4df12ed%'
+                OR b.id::text ILIKE '297c5d53%'
+           );
 
     CREATE TEMP TABLE _072_event_before ON COMMIT DROP AS
     SELECT e.id, to_jsonb(e) AS full
@@ -154,6 +172,10 @@ BEGIN
               FROM bets b
              WHERE b.id IN (SELECT leg_id FROM _072_fix)
            );
+
+    SELECT count(*)::bigint, COALESCE(max(seq), 0)
+      INTO v_ledger_count, v_ledger_max_seq
+      FROM ledger_entries;
 
     FOR rec IN SELECT * FROM _072_fix LOOP
         SELECT b.grade_result, b.is_parlay, b.status, b.ticket_id
@@ -263,13 +285,13 @@ BEGIN
     SELECT count(*)::integer
       INTO v_bad
       FROM ledger_entries le
-     WHERE (
-            le.bet_id IN (
-                SELECT b.id FROM bets b
-                 WHERE b.ticket_id IN (SELECT ticket_id FROM _072_fix)
-            )
-            OR le.id::text ILIKE 'fe822d04%'
-            OR le.id::text ILIKE 'b578ac98%'
+     WHERE le.bet_id IN (
+            SELECT b.id FROM bets b
+             WHERE b.ticket_id IN (SELECT ticket_id FROM _072_fix)
+                OR b.ticket_id::text ILIKE 'fe822d04%'
+                OR b.ticket_id::text ILIKE 'b578ac98%'
+                OR b.id::text ILIKE 'e4df12ed%'
+                OR b.id::text ILIKE '297c5d53%'
            )
        AND NOT EXISTS (SELECT 1 FROM _072_ledger_before s WHERE s.id = le.id);
 
@@ -291,13 +313,13 @@ BEGIN
     SELECT count(*)::integer
       INTO v_bad
       FROM settlement_events se
-     WHERE (
-            se.bet_id IN (
-                SELECT b.id FROM bets b
-                 WHERE b.ticket_id IN (SELECT ticket_id FROM _072_fix)
-            )
-            OR se.id::text ILIKE 'fe822d04%'
-            OR se.id::text ILIKE 'b578ac98%'
+     WHERE se.bet_id IN (
+            SELECT b.id FROM bets b
+             WHERE b.ticket_id IN (SELECT ticket_id FROM _072_fix)
+                OR b.ticket_id::text ILIKE 'fe822d04%'
+                OR b.ticket_id::text ILIKE 'b578ac98%'
+                OR b.id::text ILIKE 'e4df12ed%'
+                OR b.id::text ILIKE '297c5d53%'
            )
        AND NOT EXISTS (SELECT 1 FROM _072_settlement_before s WHERE s.id = se.id);
 
@@ -314,6 +336,11 @@ BEGIN
 
     IF v_bad <> 0 THEN
         RAISE EXCEPTION '072: an event row changed or disappeared';
+    END IF;
+
+    IF (SELECT count(*)::bigint FROM ledger_entries) IS DISTINCT FROM v_ledger_count
+       OR (SELECT COALESCE(max(seq), 0) FROM ledger_entries) IS DISTINCT FROM v_ledger_max_seq THEN
+        RAISE EXCEPTION '072: ledger row count or max seq changed';
     END IF;
 END;
 $fix$;

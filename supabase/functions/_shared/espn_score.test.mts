@@ -397,6 +397,116 @@ test('dry run reports the mismatch and does not grade the stale score', async ()
   assert.match(report.legs[0].detail, /401920537/);
 });
 
+function datedBoard(id, awayName, awayScore, homeName, homeScore, start) {
+  const event = {
+    id,
+    competitions: [{
+      status: { type: { completed: true, name: 'STATUS_FINAL' } },
+      competitors: [
+        { homeAway: 'home', score: String(homeScore), team: { displayName: homeName } },
+        { homeAway: 'away', score: String(awayScore), team: { displayName: awayName } },
+      ],
+    }],
+  };
+  if (start) {
+    event.date = start;
+    event.competitions[0].startDate = start;
+  }
+  return { events: [event] };
+}
+
+test('a failed main board does not grade the previous day of a series', async () => {
+  const game = GAMES[1];
+  const storedStart = '2026-12-01T00:30:00.000Z';
+  const decision = await confirmStoredFinal({
+    ...stored(game, 1, 1),
+    startTime: storedStart,
+  }, {
+    fetch: async (url) => {
+      const href = String(url);
+      if (href.includes('dates=20261130')) return jsonResponse({ events: [] }, 500);
+      if (href.includes('dates=20261129')) {
+        return jsonResponse(datedBoard('401892800', game.away, 1, game.espnHome, 1, '2026-11-30T00:30:00.000Z'));
+      }
+      return jsonResponse({ events: [] });
+    },
+  });
+  assert.equal(decision.action, 'skip');
+  assert.equal(decision.reason, 'unmatched');
+  assert.match(decision.warning, /more than 6 hours/);
+  assert.match(decision.warning, /leaving picks ungraded/);
+});
+
+test('a late UTC puck drop on the next board matches inside 6 hours', async () => {
+  const game = GAMES[1];
+  const storedStart = '2026-12-01T00:30:00.000Z';
+  const decision = await confirmStoredFinal({
+    ...stored(game, game.espnAway, game.espnHomeScore),
+    startTime: storedStart,
+  }, {
+    fetch: async (url) => {
+      const href = String(url);
+      if (href.includes('dates=20261201')) {
+        return jsonResponse(datedBoard(game.espnId, game.away, game.espnAway, game.espnHome, game.espnHomeScore, storedStart));
+      }
+      return jsonResponse({ events: [] });
+    },
+  });
+  assert.equal(decision.action, 'grade');
+  assert.equal(decision.espnEventId, game.espnId);
+  const graded = gradeBet(
+    { id: game.legId, market: game.market, side: game.side },
+    {
+      homeScore: game.espnHomeScore,
+      awayScore: game.espnAway,
+      homeTeam: game.home,
+      awayTeam: game.away,
+    },
+  );
+  assert.equal(graded.result, 'loss');
+});
+
+test('two adjacent candidates are not graded', async () => {
+  const game = GAMES[1];
+  const storedStart = '2026-12-01T00:30:00.000Z';
+  const decision = await confirmStoredFinal({
+    ...stored(game, game.espnAway, game.espnHomeScore),
+    startTime: storedStart,
+  }, {
+    fetch: async (url) => {
+      const href = String(url);
+      if (href.includes('dates=20261129')) {
+        return jsonResponse(datedBoard('401892799', game.away, 4, game.espnHome, 2, '2026-11-30T22:30:00.000Z'));
+      }
+      if (href.includes('dates=20261201')) {
+        return jsonResponse(datedBoard(game.espnId, game.away, game.espnAway, game.espnHome, game.espnHomeScore, storedStart));
+      }
+      return jsonResponse({ events: [] });
+    },
+  });
+  assert.equal(decision.action, 'skip');
+  assert.equal(decision.reason, 'unmatched');
+  assert.match(decision.warning, /2 ESPN games/);
+  assert.match(decision.warning, /leaving picks ungraded/);
+});
+
+test('an adjacent game with no start time is not graded', async () => {
+  const game = GAMES[1];
+  const decision = await confirmStoredFinal({
+    ...stored(game, game.espnAway, game.espnHomeScore),
+    startTime: '2026-12-01T00:30:00.000Z',
+  }, {
+    fetch: async (url) => {
+      if (String(url).includes('dates=20261201')) {
+        return jsonResponse(datedBoard(game.espnId, game.away, game.espnAway, game.espnHome, game.espnHomeScore, null));
+      }
+      return jsonResponse({ events: [] });
+    },
+  });
+  assert.equal(decision.action, 'skip');
+  assert.match(decision.warning, /no start time/);
+});
+
 test('migration 072 flips only the three leg results and does not touch the ledger', () => {
   const sql = readFileSync(new URL('../../migrations/072_correct_three_parlay_leg_results.sql', import.meta.url), 'utf8');
   assert.match(sql, /NOT APPLIED/);
@@ -416,8 +526,15 @@ test('migration 072 flips only the three leg results and does not touch the ledg
   assert.match(sql, /8878cfeb-cc50-4a62-928d-3d3fddcc5787/);
   assert.match(sql, /c2aa18ec/);
   assert.match(sql, /29217e89/);
-  assert.match(sql, /fe822d04/);
-  assert.match(sql, /b578ac98/);
+  assert.match(sql, /ticket_id::text ILIKE 'fe822d04%'/);
+  assert.match(sql, /ticket_id::text ILIKE 'b578ac98%'/);
+  assert.match(sql, /e4df12ed/);
+  assert.match(sql, /297c5d53/);
+  assert.doesNotMatch(sql, /le\.id::text ILIKE 'fe822d04%'/);
+  assert.doesNotMatch(sql, /se\.id::text ILIKE 'fe822d04%'/);
+  assert.match(sql, /COALESCE\(max\(seq\), 0\)/);
+  assert.match(sql, /WHERE id = rec\.leg_id/);
+  assert.match(sql, /AND grade_result = rec\.from_result/);
   assert.match(sql, /active_settlements/);
 });
 

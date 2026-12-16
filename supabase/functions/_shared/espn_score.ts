@@ -33,8 +33,13 @@ export interface EspnCompetitor {
 export interface EspnGame {
   espnEventId: string;
   completed: boolean;
+  /** ESPN commence time, when the scoreboard sent one. */
+  startTime: string | null;
   competitors: EspnCompetitor[];
 }
+
+/** An adjacent-day game is the same game only this close to the stored commence time. */
+export const ADJACENT_START_WINDOW_MS = 6 * 60 * 60 * 1000;
 
 export type ScoreSkipReason = 'mismatch' | 'unreachable' | 'unmatched' | 'not_final';
 
@@ -159,14 +164,16 @@ export function parseScoreboard(payload: unknown): EspnGame[] {
   const games: EspnGame[] = [];
   for (const event of events) {
     if (!event || typeof event !== 'object') continue;
-    const rec = event as { id?: unknown; competitions?: unknown };
+    const rec = event as { id?: unknown; date?: unknown; competitions?: unknown };
     const competitions = Array.isArray(rec.competitions) ? rec.competitions : [];
     const comp = competitions[0];
     if (!comp || typeof comp !== 'object') continue;
-    const status = (comp as { status?: { type?: { completed?: unknown; name?: unknown } } }).status?.type;
+    const compRow = comp as { date?: unknown; startDate?: unknown; status?: { type?: { completed?: unknown; name?: unknown } }; competitors?: unknown };
+    const status = compRow.status?.type;
     const statusName = text(status?.name);
     const completed = status?.completed === true || statusName === 'STATUS_FINAL' || statusName.startsWith('STATUS_FINAL_');
-    const rawCompetitors = (comp as { competitors?: unknown }).competitors;
+    const startTime = isoTime(compRow.startDate) ?? isoTime(compRow.date) ?? isoTime(rec.date);
+    const rawCompetitors = compRow.competitors;
     if (!Array.isArray(rawCompetitors)) continue;
     const competitors: EspnCompetitor[] = [];
     for (const raw of rawCompetitors) {
@@ -183,6 +190,7 @@ export function parseScoreboard(payload: unknown): EspnGame[] {
     games.push({
       espnEventId: text(rec.id),
       completed,
+      startTime,
       competitors,
     });
   }
@@ -202,6 +210,22 @@ export function matchGames(event: { homeTeam: string; awayTeam: string }, games:
     const away = competitorFor(game, event.awayTeam);
     return home != null && away != null && home !== away;
   });
+}
+
+function isoTime(value: unknown): string | null {
+  const raw = text(value);
+  if (!raw) return null;
+  const ms = Date.parse(raw);
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;
+}
+
+/** True only when both instants parse and are at most 6 hours apart. */
+export function adjacentStartWithinWindow(espnStart: string | null, storedStart: string | null): boolean {
+  if (!espnStart || !storedStart) return false;
+  const espn = Date.parse(espnStart);
+  const stored = Date.parse(storedStart);
+  if (!Number.isFinite(espn) || !Number.isFinite(stored)) return false;
+  return Math.abs(espn - stored) <= ADJACENT_START_WINDOW_MS;
 }
 
 function skip(reason: ScoreSkipReason, warning: string): ConfirmDecision {
@@ -256,8 +280,11 @@ async function loadScoreboard(url: string, deps: EspnConfirmDeps): Promise<LoadR
 
 /**
  * Look up one stored final. The Eastern date of start_time is the ESPN
- * board; the days on either side are checked only when that board does
- * not contain the two teams, so a series does not steal the game.
+ * board. The days on either side are checked only when that board fails
+ * or does not list the two teams. A game from an adjacent day counts only
+ * when its ESPN start is within 6 hours of the stored commence time. Two
+ * matches, a missing start, or a start outside that window leaves the
+ * pick ungraded.
  */
 export async function confirmStoredFinal(event: StoredFinal, deps?: EspnConfirmDeps): Promise<ConfirmDecision> {
   const homeScore = Number(event.homeScore);
@@ -290,8 +317,8 @@ export async function confirmStoredFinal(event: StoredFinal, deps?: EspnConfirmD
   const dates = [primary, shiftDate(primary, -1), shiftDate(primary, 1)];
   let reached = false;
   let failure = '';
-  let chosen: EspnGame | null = null;
-  let chosenCount = 0;
+  let primaryHits: EspnGame[] | null = null;
+  const adjacentHits: EspnGame[] = [];
 
   for (let index = 0; index < dates.length; index++) {
     const url = scoreboardUrl(stored.sport, stored.league, dates[index]);
@@ -304,19 +331,11 @@ export async function confirmStoredFinal(event: StoredFinal, deps?: EspnConfirmD
     reached = true;
     const hits = matchGames(stored, loaded.games);
     if (index === 0) {
-      if (hits.length === 1) {
-        chosen = hits[0];
-        chosenCount = 1;
-        break;
-      }
-      if (hits.length > 1) {
-        chosenCount = hits.length;
-        break;
-      }
+      primaryHits = hits;
+      if (hits.length > 0) break;
       continue;
     }
-    chosenCount += hits.length;
-    if (hits.length === 1 && !chosen) chosen = hits[0];
+    adjacentHits.push(...hits);
   }
 
   if (!reached) {
@@ -325,13 +344,41 @@ export async function confirmStoredFinal(event: StoredFinal, deps?: EspnConfirmD
       `[espn-score] event ${stored.id}: ESPN scoreboard could not be reached (${failure || 'no response'}); leaving picks ungraded this run`,
     );
   }
-  if (chosenCount !== 1 || !chosen) {
+  if (primaryHits && primaryHits.length > 1) {
     return skip(
       'unmatched',
-      `[espn-score] event ${stored.id}: no single ESPN final matched ${stored.awayTeam} @ ${stored.homeTeam}; leaving picks ungraded this run`,
+      `[espn-score] event ${stored.id}: ${primaryHits.length} ESPN games matched ${stored.awayTeam} @ ${stored.homeTeam} on ${primary}; leaving picks ungraded this run`,
     );
   }
-  return decisionForGame(stored, chosen);
+  if (primaryHits && primaryHits.length === 1) {
+    return decisionForGame(stored, primaryHits[0]);
+  }
+  if (adjacentHits.length > 1) {
+    return skip(
+      'unmatched',
+      `[espn-score] event ${stored.id}: ${adjacentHits.length} ESPN games matched ${stored.awayTeam} @ ${stored.homeTeam} on an adjacent day; leaving picks ungraded this run`,
+    );
+  }
+  if (adjacentHits.length === 1) {
+    const game = adjacentHits[0];
+    if (!game.startTime) {
+      return skip(
+        'unmatched',
+        `[espn-score] event ${stored.id}: adjacent ESPN event ${game.espnEventId} has no start time; leaving picks ungraded this run`,
+      );
+    }
+    if (!adjacentStartWithinWindow(game.startTime, stored.startTime)) {
+      return skip(
+        'unmatched',
+        `[espn-score] event ${stored.id}: adjacent ESPN event ${game.espnEventId} starts ${game.startTime}, more than 6 hours from ${stored.startTime}; leaving picks ungraded this run`,
+      );
+    }
+    return decisionForGame(stored, game);
+  }
+  return skip(
+    'unmatched',
+    `[espn-score] event ${stored.id}: no single ESPN final matched ${stored.awayTeam} @ ${stored.homeTeam}; leaving picks ungraded this run`,
+  );
 }
 
 /** Log and refuse the grade. Callers write nothing when this returns false. */
