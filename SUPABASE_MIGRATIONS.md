@@ -26,12 +26,14 @@ Track all SQL changes needed in Supabase when updating the app.
 
 The `UPDATE` is guarded by id, ticket, settled parlay, and the current result, so a second run changes zero rows. The file raises if a ticket does not have exactly one active settlement or if any ledger, settlement_events, or event row changes. It does not insert or update `ledger_entries`. Paste the whole file into the SQL editor. Do not apply it from CI.
 
-The score jobs must be redeployed separately. Merging does not deploy them.
+These five functions bundle the changed shared files (`espn_score.ts`, `parlay_leg_grade.ts`, `grade_dry_run.ts`). Merging does not deploy them. Every function in this repo is deployed with `--no-verify-jwt`.
 
 ```bash
 supabase functions deploy auto_refresh_games --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
-supabase functions deploy refresh_live_scores --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy grade_bet --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
 supabase functions deploy grade_dry_run --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy grade_player_props --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy refresh_live_scores --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
 ```
 
 ### 071 — backfill grade_result on early-lost parlay legs (NOT APPLIED)
