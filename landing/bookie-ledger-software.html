@@ -7,20 +7,20 @@
     <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon_io/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="assets/favicon_io/favicon-16x16.png">
     <link rel="icon" type="image/x-icon" href="assets/favicon_io/favicon.ico">
-    <meta name="description" content="Booki is bookie ledger software with atomic auto-settlement, credit limit enforcement, tamper-evident hash-chain audit trails, and real-time balance tracking for organizers.">
+    <meta name="description" content="Booki is bookie ledger software with atomic auto-settlement, credit limit enforcement, an append-only ledger, and real-time balance tracking for organizers.">
     <title>Bookie Ledger Software — Booki</title>
 
     <!-- Open Graph -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://bookisports.com/bookie-ledger-software">
     <meta property="og:title" content="Bookie Ledger Software — Booki">
-    <meta property="og:description" content="Booki is bookie ledger software with atomic auto-settlement, credit limit enforcement, tamper-evident hash-chain audit trails, and real-time balance tracking for organizers.">
+    <meta property="og:description" content="Booki is bookie ledger software with atomic auto-settlement, credit limit enforcement, an append-only ledger, and real-time balance tracking for organizers.">
     <meta property="og:image" content="https://bookisports.com/assets/booki-og.jpg">
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Bookie Ledger Software — Booki">
-    <meta name="twitter:description" content="Booki is bookie ledger software with atomic auto-settlement, credit limit enforcement, tamper-evident hash-chain audit trails, and real-time balance tracking for organizers.">
+    <meta name="twitter:description" content="Booki is bookie ledger software with atomic auto-settlement, credit limit enforcement, an append-only ledger, and real-time balance tracking for organizers.">
     <meta name="twitter:image" content="https://bookisports.com/assets/booki-og.jpg">
 
     <link rel="canonical" href="https://bookisports.com/bookie-ledger-software">
@@ -41,7 +41,7 @@
                 "name": "What is bookie ledger software?",
                 "acceptedAnswer": {
                     "@type": "Answer",
-                    "text": "Bookie ledger software is a tool that helps independent organizers track member balances, handle settlement reconciliation, enforce credit limits, and maintain a complete transaction history. It replaces error-prone spreadsheets with automated, tamper-evident record-keeping backed by a hash-chain audit trail."
+                    "text": "Bookie ledger software is a tool that helps independent organizers track member balances, handle settlement reconciliation, enforce credit limits, and maintain a complete transaction history. It replaces error-prone spreadsheets with an append-only ledger: entries can't be edited or deleted through the app, and corrections are added as new entries."
                 }
             },
             {
@@ -49,15 +49,15 @@
                 "name": "How does auto-settlement work in Booki?",
                 "acceptedAnswer": {
                     "@type": "Answer",
-                    "text": "When a game finishes, Booki's automated grading engine grades the pick and creates a ledger entry through an atomic transaction that updates the member's balance. No manual calculations needed — settlements are instant, accurate, and recorded with a cryptographic hash-chain audit trail."
+                    "text": "When a game finishes, Booki's automated grading engine grades the pick and creates a ledger entry through an atomic transaction that updates the member's balance. No manual calculations needed. Settle-ups are logged in Booki, and payments happen directly between organizer and members, off Booki. Every ledger entry is linked to the one before it with a SHA-256 hash."
                 }
             },
             {
                 "@type": "Question",
-                "name": "Is the ledger tamper-proof?",
+                "name": "Can ledger entries be edited or deleted?",
                 "acceptedAnswer": {
                     "@type": "Answer",
-                    "text": "Yes. Booki uses a hash-chain audit trail where each ledger entry is cryptographically linked to the previous one. This makes it impossible to alter past records without detection, providing dispute-proof transaction history for both organizers and members."
+                    "text": "Not through the app. Append-only ledger: entries can't be edited or deleted through the app, and corrections are added as new entries. Every ledger entry is linked to the one before it with a SHA-256 hash."
                 }
             },
             {
@@ -108,7 +108,7 @@
             <div class="container">
                 <span class="eyebrow">Ledger Management</span>
                 <h1>Modern<br><span class="gradient-text">Bookie Ledger Software</span></h1>
-                <p class="features-hero-sub">Booki gives organizers a tamper-evident digital ledger with atomic auto-settlement, real-time balance tracking, credit limit enforcement, and a hash-chain audit trail — replacing spreadsheets and manual calculations entirely.</p>
+                <p class="features-hero-sub">Booki gives organizers an append-only digital ledger with atomic auto-settlement, real-time balance tracking and credit limit enforcement, replacing spreadsheets and manual calculations entirely. Every ledger entry is linked to the one before it with a SHA-256 hash.</p>
             </div>
         </section>
 
@@ -138,7 +138,7 @@
                             <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                         </div>
                         <h3>No Audit Trail</h3>
-                        <p>Spreadsheets have no built-in audit trail — anyone with access can alter records without detection. When a member disputes a balance, you have no cryptographic proof that past entries are unmodified.</p>
+                        <p>In a spreadsheet, anyone with edit access can change or delete past records. When a member disputes a balance, you have no built-in record of what changed.</p>
                     </div>
                     <div class="seo-pain-card">
                         <div class="seo-pain-icon">
@@ -161,7 +161,7 @@
                     <div class="seo-solution-item">
                         <span class="feature-number">01</span>
                         <h3>Auto-Settlement</h3>
-                        <p>Picks are graded and balances update the moment games finish through atomic transactions. No manual calculations, no end-of-week scramble. Every settlement reconciliation is instant, accurate, and produces an immutable ledger entry.</p>
+                        <p>Picks are graded and balances update the moment games finish through atomic transactions. No manual calculations, no end-of-week scramble. Every settlement reconciliation is instant, accurate, and recorded as a ledger entry that can't be edited or deleted through the app.</p>
                     </div>
                     <div class="seo-solution-item">
                         <span class="feature-number">02</span>
@@ -175,8 +175,8 @@
                     </div>
                     <div class="seo-solution-item">
                         <span class="feature-number">04</span>
-                        <h3>Tamper-Evident Hash-Chain Audit Trail</h3>
-                        <p>Every transaction is recorded in a hash-chain audit trail where each ledger entry is cryptographically linked to the previous one. This makes it impossible to alter past records without detection — providing dispute-proof, tamper-evident history for every pick and settlement.</p>
+                        <h3>Append-Only Ledger</h3>
+                        <p>Append-only ledger: entries can't be edited or deleted through the app, and corrections are added as new entries. Every ledger entry is linked to the one before it with a SHA-256 hash.</p>
                     </div>
                 </div>
             </div>
@@ -194,28 +194,28 @@
                             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                         </span>
                         <h3>Complete Transaction History</h3>
-                        <p>Every pick, every settlement reconciliation, every balance adjustment is logged permanently and immutably. Members and organizers review their full history at any time — with each entry backed by the hash-chain audit trail.</p>
+                        <p>Every pick, every settlement reconciliation, every balance adjustment is logged. Members and organizers review their full history at any time. Append-only ledger: entries can't be edited or deleted through the app, and corrections are added as new entries.</p>
                     </div>
                     <div class="seo-solution-item">
                         <span class="feature-number">
                             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
                         </span>
                         <h3>Performance Analytics</h3>
-                        <p>Track each member's record, win rate, and performance trends in real time. Identify who is running hot, who is overdue for settlement, and where your open exposure sits — the data you need for informed bankroll management decisions.</p>
+                        <p>See each member's record, win rate, net P&amp;L and pick history; Pro adds a sport-by-sport breakdown.</p>
                     </div>
                     <div class="seo-solution-item">
                         <span class="feature-number">
                             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
                         </span>
                         <h3>Member Self-Service</h3>
-                        <p>Members access their own balance, pick history, and settlement status directly through Booki. Full transparency eliminates back-and-forth questions and builds trust through verifiable records.</p>
+                        <p>Members access their own balance, pick history, and settlement status directly through Booki. Full transparency eliminates back-and-forth questions and builds trust through a shared record.</p>
                     </div>
                     <div class="seo-solution-item">
                         <span class="feature-number">
                             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                         </span>
-                        <h3>Dispute-Proof Records</h3>
-                        <p>When a member questions a balance, the ledger speaks for itself. Every entry is timestamped, immutable, and backed by cryptographic verification through the hash-chain audit trail. See how this eliminates <a href="/blog/common-mistakes-independent-organizers" style="color: var(--accent); text-decoration: underline;">common organizer mistakes</a> around record-keeping.</p>
+                        <h3>A Clear Record for Disputes</h3>
+                        <p>When a member questions a balance, the ledger shows the history. Every entry is timestamped, and corrections are added as new entries rather than edited in. See how this eliminates <a href="/blog/common-mistakes-independent-organizers" style="color: var(--accent); text-decoration: underline;">common organizer mistakes</a> around record-keeping.</p>
                     </div>
                 </div>
             </div>
@@ -227,7 +227,7 @@
         <section class="final-cta">
             <div class="container">
                 <h2 class="final-cta-headline"><span class="gradient-text">Ditch the spreadsheet.</span></h2>
-                <p class="final-cta-sub">Atomic auto-settlement, credit limit enforcement, and a tamper-evident hash-chain audit trail — purpose-built for independent organizers.</p>
+                <p class="final-cta-sub">Atomic auto-settlement, credit limit enforcement, and an append-only ledger — purpose-built for independent organizers.</p>
                 <a href="dashboard/?mode=signup" class="btn-primary" style="display: inline-block; margin-top: 1.5rem; padding: 1rem 2.5rem; font-size: 1.1rem;">Get Started Free</a>
             </div>
         </section>

@@ -115,7 +115,7 @@ function getFollowupEmailHtml(name: string, invitesCreated = 0): string {
                 <tr>
                   <td align="center" style="padding-bottom: 24px;">
                     <p style="margin: 0; font-size: 14px; line-height: 1.6; color: #A8A8B8;">
-                      Once they're in, they browse games and place picks on their own. Everything grades automatically and you settle up with one tap.
+                      Once they're in, they browse games and place picks on their own. Everything grades automatically, and you log settle-ups in a couple of clicks.
                     </p>
                   </td>
                 </tr>
