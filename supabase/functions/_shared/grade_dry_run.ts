@@ -1,3 +1,4 @@
+import { confirmStoredFinal, type EspnConfirmDeps } from './espn_score.ts';
 import { gradeBet, isDeferredMarket, leaveOpen, type EventScores } from './grading.ts';
 import { decideParlay } from './parlay_settle.ts';
 import { gradeProp, resolvePropTarget, type Statline } from './prop_stats.ts';
@@ -95,6 +96,7 @@ async function gradeOneLeg(
   client: ReadClient,
   bet: Record<string, unknown>,
   loadStatline: LoadStatline,
+  espn?: EspnConfirmDeps,
 ): Promise<DryRunLeg> {
   const marketName = (bet.market as string | null) ?? null;
   const betId = String(bet.id);
@@ -173,6 +175,19 @@ async function gradeOneLeg(
       homeTeam: String(event.home_team ?? ''),
       awayTeam: String(event.away_team ?? ''),
     };
+    const confirmed = await confirmStoredFinal({
+      id: String(event.id ?? bet.event_id ?? ''),
+      sport: event.sport == null ? null : String(event.sport),
+      league: event.league == null ? null : String(event.league),
+      homeTeam: scores.homeTeam,
+      awayTeam: scores.awayTeam,
+      homeScore: scores.homeScore,
+      awayScore: scores.awayScore,
+      startTime: event.start_time == null ? null : String(event.start_time),
+    }, espn);
+    if (confirmed.action === 'skip') {
+      return { bet_id: betId, market: marketName, result: 'pending', detail: confirmed.warning };
+    }
     const graded = gradeBet({ id: betId, market: marketName, side: String(bet.side ?? '') }, scores);
     if (leaveOpen(graded.result)) {
       return { bet_id: betId, market: marketName, result: 'pending', detail: graded.gradeDetails };
@@ -203,6 +218,7 @@ export async function runGradeDryRun(
   client: ReadClient,
   args: { bet_id?: string; ticket_id?: string },
   loadStatline: LoadStatline,
+  espn?: EspnConfirmDeps,
 ): Promise<DryRunReport | { error: string }> {
   let legs: Record<string, unknown>[] = [];
 
@@ -222,7 +238,7 @@ export async function runGradeDryRun(
   }
 
   const graded = [];
-  for (const leg of legs) graded.push(await gradeOneLeg(client, leg, loadStatline));
+  for (const leg of legs) graded.push(await gradeOneLeg(client, leg, loadStatline, espn));
 
   if (legs.length === 1 && !legs[0].is_parlay) {
     const leg = graded[0];
