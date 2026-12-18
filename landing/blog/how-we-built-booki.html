@@ -144,7 +144,7 @@
 
                     <ul>
                         <li><strong>Idempotency on every write.</strong> Every bet submission, settlement, and balance adjustment includes an idempotency key. If a request is retried (network hiccup, app backgrounded), the server returns the cached response instead of creating a duplicate entry. This is non-negotiable for financial operations.</li>
-                        <li><strong>Append-only ledger.</strong> Every ledger entry is linked to the one before it with a SHA-256 hash. Append-only ledger: entries can't be edited or deleted through the app, and corrections are added as new entries.</li>
+                        <li><strong>Append-only ledger.</strong> Append-only ledger: entries can't be edited or deleted through the app, and corrections are added as new entries.</li>
                         <li><strong>Atomic settlements.</strong> When a bet is graded and settled, the grade, the ledger entry, and the balance update all happen in a single database transaction. No partial states, no orphaned records.</li>
                         <li><strong>Audit trail.</strong> Every operation emits an audit event. Who did what, when, and why. This is essential for dispute resolution &mdash; which, in a friend group, means being able to pull up exactly what happened when someone says "that's not what I bet."</li>
                     </ul>

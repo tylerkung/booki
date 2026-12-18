@@ -125,7 +125,7 @@ for (const file of htmlFiles) {
 
 const ledger = read('landing/bookie-ledger-software.html');
 assert.match(ledger, /Append-only ledger: entries can't be edited or deleted through the app, and corrections are added as new entries\./);
-assert.match(ledger, /Every ledger entry is linked to the one before it with a SHA-256 hash\./);
+assert.equal(ledger.includes('SHA-256'), false);
 assert.match(ledger, /"name": "Can ledger entries be edited or deleted\?"/);
 assert.match(ledger, /<h3>Append-Only Ledger<\/h3>/);
 assert.match(ledger, /<h3>A Clear Record for Disputes<\/h3>/);
@@ -170,6 +170,25 @@ for (const file of walkAll(path.join(root, 'landing'))) {
   if (count > 0) creditCardHits.push(path.relative(root, file) + ' (' + count + ')');
 }
 assert.deepEqual(creditCardHits, []);
+
+const shaSentence = 'Every ledger entry is linked to the one before it with a SHA-256 hash';
+const shaAllow = new Set([
+  'landing/blog/best-pph-software-small-bookies.html',
+  'landing/blog/cheapest-pay-per-head-small-groups.html',
+]);
+const shaHits = [];
+for (const file of walkAll(path.join(root, 'landing'))) {
+  const rel = path.relative(root, file);
+  if (shaAllow.has(rel)) continue;
+  const html = fs.readFileSync(file, 'utf8');
+  if (html.includes(shaSentence) || html.includes('SHA-256')) shaHits.push(rel);
+}
+assert.deepEqual(shaHits, []);
+
+const built = read('landing/blog/how-we-built-booki.html');
+assert.match(built, /Append-only ledger: entries can't be edited or deleted through the app, and corrections are added as new entries\./);
+assert.equal(built.includes('SHA-256'), false);
+assert.equal(read('landing/about.html').includes('SHA-256'), false);
 
 const perhead = read('landing/vs/perhead-cr.html');
 assert.match(perhead, /<title>PerHead\.CR Alternative \(2026\): \$7 Per Head vs \$49\.99 Flat \| Booki<\/title>/);
