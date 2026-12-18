@@ -106,7 +106,7 @@
                 <div class="blog-prose">
                     <p>A pick-tracking spreadsheet needs eight columns: Date, Member, Event, Pick, Odds, Stake, Result, and Payout. With the right formulas for American odds conversion and a SUMIF for per-member balances, this layout handles settlement reconciliation for operations with up to 10 members before manual grading becomes unsustainable.</p>
 
-                    <p>Below is the complete spreadsheet layout you can copy into Google Sheets or Excel today, with formulas, sample data, and clear guidance on when it is time to upgrade to dedicated software with automated grading and a tamper-evident ledger.</p>
+                    <p>Below is the complete spreadsheet layout you can copy into Google Sheets or Excel today, with formulas, sample data, and clear guidance on when it is time to upgrade to dedicated software with automated grading and an append-only ledger.</p>
 
                     <h2>Why You Need a Tracking System</h2>
 
@@ -245,21 +245,21 @@
                         <li><strong>Manual grading consumes every weekend.</strong> Looking up scores for 30+ events and entering results by hand takes hours and introduces errors. One wrong result cascades through multiple member balances. As we covered in our guide on <a href="/blog/common-mistakes-independent-organizers">common organizer mistakes</a>, manual grading errors are the number one cause of member disputes.</li>
                         <li><strong>Picks arrive in inconsistent formats.</strong> Some members text "Lakers ML $50", others send "50 on LA". Without a standardized input method, you are transcribing and interpreting picks &mdash; another source of errors.</li>
                         <li><strong>No credit limit enforcement.</strong> Spreadsheets have no concept of a maximum stake or credit ceiling. A member can be deep in the red and you will not know until you manually check their running balance. Proper bankroll management requires automated limits.</li>
-                        <li><strong>Settlement disputes are increasing.</strong> When there is no tamper-evident ledger &mdash; just a spreadsheet that anyone with access can edit &mdash; trust erodes. Members start questioning results, and you have no audit trail to point to.</li>
+                        <li><strong>Settlement disputes are increasing.</strong> When there is no append-only ledger &mdash; just a spreadsheet that anyone with access can edit &mdash; trust erodes. Members start questioning results, and you have no audit trail to point to.</li>
                         <li><strong>Parlay tracking is unmanageable.</strong> Multi-leg parlays require combined odds calculation and leg-by-leg grading. Doing this manually in a spreadsheet is error-prone and time-consuming.</li>
                         <li><strong>You have more than 10 active members.</strong> The volume of picks, the time spent grading, and the complexity of settlement reconciliation all grow linearly. What took 20 minutes with 5 members takes over an hour with 15.</li>
                     </ul>
 
                     <h2>Moving Beyond the Spreadsheet</h2>
 
-                    <p>When your spreadsheet starts holding you back, you have options. Traditional <a href="/pph-software-alternative">pay-per-head services</a> solve the automation problem but introduce per-head fees that scale with your member count. Modern alternatives like Booki offer the same automation &mdash; automated grading, real-time balances, <a href="/bookie-ledger-software">tamper-evident ledger tracking</a> &mdash; without the per-member pricing.</p>
+                    <p>When your spreadsheet starts holding you back, you have options. Traditional <a href="/pph-software-alternative">pay-per-head services</a> solve the automation problem but introduce per-head fees that scale with your member count. Modern alternatives like Booki offer the same automation &mdash; automated grading, real-time balances, <a href="/bookie-ledger-software">append-only ledger tracking</a> &mdash; without the per-member pricing.</p>
 
                     <p>The key features to look for in any upgrade:</p>
 
                     <ul>
                         <li><strong>Automated grading</strong> with odds integration that pulls live scores and settles picks without manual input</li>
                         <li><strong>Credit limit enforcement</strong> that blocks picks when a member reaches their ceiling</li>
-                        <li><strong>A tamper-evident audit trail</strong> that records every pick, every result, and every settlement in an immutable log</li>
+                        <li><strong>An append-only ledger</strong> that records every pick, every result, and every settle-up. Entries can't be edited or deleted through the app, and corrections are added as new entries.</li>
                         <li><strong>Real-time balances</strong> so both you and your members always know where they stand</li>
                         <li><strong>Parlay tracking</strong> with automatic leg-by-leg grading and combined odds calculation</li>
                     </ul>
