@@ -1048,6 +1048,16 @@ function dashboardApp() {
         betSlipFailedReasons: {},
         isLoadingPlayerEvents: true,
         playerEventSearch: '',
+        // Leagues opened with Show More while a search is active. An empty
+        // search still leaves the board for the sport page, so this stays
+        // unused until the reader types.
+        boardLeagueExpanded: {},
+        // Event ids whose board markets have been fetched, including a fetch
+        // that returned nothing. In-flight ids are kept out of the next request.
+        _boardMarketsResolved: {},
+        _boardMarketsInflight: {},
+        _boardMarketEpoch: 0,
+        _boardSearchTimer: null,
         playerSportFilter: '',
         playerTimeFilter: 'all',
         showBetSlip: false,
@@ -1121,6 +1131,13 @@ function dashboardApp() {
             }
 
             this.supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            // Search filters in memory. The prefetch has to follow it, or a
+            // hit past the three rows already loaded draws an empty price.
+            // init used to run twice; a second watch would prefetch twice.
+            if (!this._playerSearchWatch) {
+                this._playerSearchWatch = true;
+                this.$watch('playerEventSearch', () => this.schedulePlayerSearchMarkets());
+            }
 
             // Stash an invite code from /invite/CODE before anything redirects.
             // It cannot stay in the URL: signup requires email verification, so
@@ -2418,6 +2435,15 @@ function dashboardApp() {
         // ── Player Games ──
         async loadPlayerGames() {
             this.isLoadingPlayerEvents = true;
+            // Drop any search prefetch still in flight. Its rows belong to
+            // the list we are about to replace.
+            if (this._boardSearchTimer) {
+                clearTimeout(this._boardSearchTimer);
+                this._boardSearchTimer = null;
+            }
+            this._boardMarketEpoch = (this._boardMarketEpoch || 0) + 1;
+            this._boardMarketsResolved = {};
+            this._boardMarketsInflight = {};
 
             // Ensure balance/bets data is loaded for the balance bar
             if (this.playerBets.length === 0 && this.playerLedgerEntries.length === 0 && !this.isLoadingPlayerHome) {
@@ -2435,6 +2461,16 @@ function dashboardApp() {
                 .or(oddsDisplayFilter())
                 .order('start_time', { ascending: true });
 
+            // A search typed while this list was loading may have started a
+            // prefetch against the previous rows. Retire that reply before
+            // the new list is stored.
+            if (this._boardSearchTimer) {
+                clearTimeout(this._boardSearchTimer);
+                this._boardSearchTimer = null;
+            }
+            this._boardMarketEpoch = (this._boardMarketEpoch || 0) + 1;
+            this._boardMarketsResolved = {};
+            this._boardMarketsInflight = {};
             this.playerEvents = events || [];
             this.playerMarkets = [];
             this._loadedMarketSports = {};
@@ -2462,22 +2498,21 @@ function dashboardApp() {
             this.ensureMarketsForVisibleEvents();
         },
 
+        /**
+         * Markets for the rows on screen.
+         *
+         * The board draws three games per league until Show More. Search
+         * changes which three those are, and a time chip does the same, so
+         * both call this. Ids already stored, already resolved, or in flight
+         * are not requested again. A response that lands after a full reload
+         * is dropped: `_boardMarketEpoch` moved on.
+         */
         async ensureMarketsForVisibleEvents() {
-            const gameIds = [];
-            const outrightIds = [];
-            for (const sportGroup of this.groupedPlayerEvents) {
-                for (const lg of sportGroup.leagues) {
-                    for (const ev of lg.games.slice(0, BOARD_ROWS_PER_LEAGUE)) gameIds.push(ev.id);
-                    for (const ev of lg.outrights) outrightIds.push(ev.id);
-                }
-            }
-            const have = new Set(this.playerMarkets.map(m => m.event_id));
-            const haveOut = new Set(this.boardOutrightMarkets.map(m => m.event_id));
-            const needGames = gameIds.filter(id => !have.has(id));
-            const needOutrights = outrightIds.filter(id => !haveOut.has(id));
+            if (!this.supabase) return;
+            const epoch = this._boardMarketEpoch || 0;
 
             const fetchIn = async (ids, types, limit, onlyBettable) => {
-                if (!ids.length) return [];
+                if (!ids.length) return { rows: [], error: false };
                 const BATCH = 50;
                 const batches = [];
                 for (let i = 0; i < ids.length; i += BATCH) {
@@ -2494,17 +2529,153 @@ function dashboardApp() {
                     batches.push(q.limit(limit));
                 }
                 const res = await Promise.all(batches);
-                return res.flatMap(r => r.data || []);
+                return {
+                    rows: res.flatMap(r => (r && r.data) || []),
+                    error: res.some(r => r && r.error),
+                };
             };
 
-            const [games, outrights] = await Promise.all([
-                fetchIn(needGames, BOARD_MARKET_TYPES, 500, true),
-                // A futures market is one row per team, so its cap is sized per
-                // event rather than by the 500 a board batch needs.
-                fetchIn(needOutrights, ['outright'], 1000, false),
-            ]);
-            if (games.length) this.playerMarkets = [...this.playerMarkets, ...games];
-            if (outrights.length) this.boardOutrightMarkets = [...this.boardOutrightMarkets, ...outrights];
+            const eventIdMap = (rows) => {
+                const map = {};
+                for (const row of rows || []) {
+                    if (row && row.event_id) map[row.event_id] = true;
+                }
+                return map;
+            };
+            const rememberResolved = (ids) => {
+                if (!ids.length) return;
+                const next = { ...this._boardMarketsResolved };
+                for (const id of ids) next[id] = true;
+                this._boardMarketsResolved = next;
+            };
+            const setInflight = (ids, on) => {
+                if (!ids.length) return;
+                const next = { ...this._boardMarketsInflight };
+                for (const id of ids) {
+                    if (on) next[id] = true;
+                    else delete next[id];
+                }
+                this._boardMarketsInflight = next;
+            };
+
+            for (let pass = 0; pass < BOARD_MARKET_FETCH_PASSES; pass++) {
+                if (epoch !== this._boardMarketEpoch) return;
+                const rendered = renderedBoardEventIds(this.boardGroupsForMarkets(), {
+                    rowsPerLeague: BOARD_ROWS_PER_LEAGUE,
+                    expanded: this.boardExpansionMap(),
+                });
+                const plan = planBoardMarketFetch(rendered, {
+                    loadedGames: eventIdMap(this.playerMarkets),
+                    loadedOutrights: eventIdMap(this.boardOutrightMarkets),
+                    resolved: this._boardMarketsResolved,
+                    inflight: this._boardMarketsInflight,
+                });
+                if (plan.markResolved.length) rememberResolved(plan.markResolved);
+                if (!plan.needGames.length && !plan.needOutrights.length) {
+                    if (plan.markResolved.length) continue;
+                    return;
+                }
+
+                setInflight(plan.needGames, true);
+                setInflight(plan.needOutrights, true);
+                let games = [];
+                let outrights = [];
+                let errored = false;
+                try {
+                    const [gameRes, outrightRes] = await Promise.all([
+                        fetchIn(plan.needGames, BOARD_MARKET_TYPES, 500, true),
+                        // A futures market is one row per team, so its cap is sized per
+                        // event rather than by the 500 a board batch needs.
+                        fetchIn(plan.needOutrights, ['outright'], 1000, false),
+                    ]);
+                    games = gameRes.rows;
+                    outrights = outrightRes.rows;
+                    errored = gameRes.error || outrightRes.error;
+                } catch (e) {
+                    console.error('Board market fetch failed', e);
+                    errored = true;
+                } finally {
+                    if (epoch === this._boardMarketEpoch) {
+                        setInflight(plan.needGames, false);
+                        setInflight(plan.needOutrights, false);
+                    }
+                }
+                if (epoch !== this._boardMarketEpoch) return;
+                if (games.length) this.playerMarkets = mergeBoardMarketRows(this.playerMarkets, games);
+                if (outrights.length) this.boardOutrightMarkets = mergeBoardMarketRows(this.boardOutrightMarkets, outrights);
+                // A failed read stays unresolved so the next search or chip
+                // change can try again. Marking it empty would stick a dash
+                // on a game that has a price.
+                if (errored) return;
+                rememberResolved(plan.needGames);
+                rememberResolved(plan.needOutrights);
+            }
+        },
+
+        /** Debounced prefetch for the search box. Clearing the query also
+         *  folds any league Show More had opened, so the unfiltered board
+         *  goes back to three games per league. */
+        schedulePlayerSearchMarkets() {
+            if (!showMoreStaysOnBoard(this.playerEventSearch)) {
+                this.boardLeagueExpanded = {};
+            }
+            if (this._boardSearchTimer) clearTimeout(this._boardSearchTimer);
+            this._boardSearchTimer = setTimeout(() => {
+                this._boardSearchTimer = null;
+                this.ensureMarketsForVisibleEvents();
+            }, BOARD_SEARCH_DEBOUNCE_MS);
+        },
+
+        leagueBoardKey(sportGroup, leagueGroup) {
+            return (sportGroup.sport || '') + '|' + (leagueGroup.league || '');
+        },
+
+        /** Expansion only applies while a search is on screen. */
+        boardExpansionMap() {
+            if (!showMoreStaysOnBoard(this.playerEventSearch)) return {};
+            return this.boardLeagueExpanded || {};
+        },
+
+        boardGroupsForMarkets() {
+            return (this.groupedPlayerEvents || []).map((sportGroup) => ({
+                leagues: (sportGroup.leagues || []).map((lg) => ({
+                    key: this.leagueBoardKey(sportGroup, lg),
+                    games: lg.games,
+                    outrights: lg.outrights,
+                })),
+            }));
+        },
+
+        boardLeagueRows(sportGroup, leagueGroup) {
+            return selectVisibleLeagueGames(leagueGroup.games, {
+                rowsPerLeague: BOARD_ROWS_PER_LEAGUE,
+                expanded: !!this.boardExpansionMap()[this.leagueBoardKey(sportGroup, leagueGroup)],
+            });
+        },
+
+        boardLeagueHiddenCount(sportGroup, leagueGroup) {
+            return hiddenLeagueGameCount(leagueGroup.games, {
+                rowsPerLeague: BOARD_ROWS_PER_LEAGUE,
+                expanded: !!this.boardExpansionMap()[this.leagueBoardKey(sportGroup, leagueGroup)],
+            });
+        },
+
+        /**
+         * Show More while a search is active reveals the rest of the matches
+         * on this board and loads their lines. With the box empty it still
+         * opens that league's sport page.
+         */
+        showMoreLeague(sportGroup, leagueGroup) {
+            if (showMoreStaysOnBoard(this.playerEventSearch)) {
+                const key = this.leagueBoardKey(sportGroup, leagueGroup);
+                this.boardLeagueExpanded = { ...this.boardLeagueExpanded, [key]: true };
+                this.ensureMarketsForVisibleEvents();
+                return;
+            }
+            this.navigateToSportLeague(
+                sportGroup.sportKey || String(sportGroup.sport || '').toLowerCase(),
+                leagueGroup.league,
+            );
         },
 
         /** Shortest-priced outcomes for a futures event, plus how many remain. */
@@ -2810,8 +2981,9 @@ function dashboardApp() {
         },
 
         get groupedPlayerEvents() {
+            const filtered = this.filteredPlayerEvents;
             const sportMap = {};
-            for (const ev of this.filteredPlayerEvents) {
+            for (const ev of filtered) {
                 const sport = this.formatSportName(ev.sport);
                 const league = this.formatLeagueName(ev.sport, ev.league);
                 if (!sportMap[sport]) sportMap[sport] = { sport, sportKey: this.sportToKey(sport), leagues: {} };
@@ -2821,9 +2993,25 @@ function dashboardApp() {
             // Markets arrive after the events do. Demoting a game for having no
             // lines while they are still loading would reorder the board under
             // the reader, so the rule only applies once loading has finished.
+            // During a search the same hold applies to a hit we have not
+            // fetched yet: the rows cached from the unfiltered top three
+            // would otherwise fill the cap.
             const linesKnown = !this.isLoadingPlayerEvents;
-            const hasLines = (ev) => !linesKnown || ['spreads', 'h2h', 'totals']
-                .some(t => this.getMarketForEvent(ev.id, t));
+            const orderCtx = {
+                linesKnown,
+                priced: {},
+                resolved: this._boardMarketsResolved,
+                holdUnresolved: showMoreStaysOnBoard(this.playerEventSearch),
+            };
+            if (linesKnown) {
+                const byEvent = this.playerMarketsByEvent;
+                const nowMs = Date.now();
+                for (const ev of filtered) {
+                    if (!orderCtx.priced[ev.id] && boardEventHasLine(byEvent[ev.id], nowMs)) {
+                        orderCtx.priced[ev.id] = true;
+                    }
+                }
+            }
 
             return Object.values(sportMap).map(s => {
                 const cat = s.sportKey ? this.sportCategories[s.sportKey] : null;
@@ -2837,11 +3025,7 @@ function dashboardApp() {
                     // Priced games first, then unpriced. A row of em-dashes is
                     // the least useful thing on the board, so it sinks below
                     // everything anyone can actually bet.
-                    games: events.filter(e => e.away_team !== 'Outright').sort((a, b) => {
-                        const al = hasLines(a) ? 0 : 1, bl = hasLines(b) ? 0 : 1;
-                        if (al !== bl) return al - bl;
-                        return String(a.start_time).localeCompare(String(b.start_time));
-                    }),
+                    games: events.filter(e => e.away_team !== 'Outright').sort((a, b) => compareBoardGames(a, b, orderCtx)),
                     outrights: events.filter(e => e.away_team === 'Outright'),
                 }));
                 const tabOrder = cat ? cat.leagues.map(l => l.displayName.toUpperCase()) : [];
