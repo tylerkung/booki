@@ -5,6 +5,7 @@ import { checkIdempotency, storeIdempotency } from '../_shared/idempotency.ts';
 import { gradeBet, isDeferredMarket, leaveOpen, type BetInfo, type EventScores } from '../_shared/grading.ts';
 import { settleReadyParlays } from '../_shared/parlay_apply.ts';
 import { gradeSettledParlayLegsFromScores } from '../_shared/parlay_leg_grade.ts';
+import { gateFinalGrade, type EspnConfirmDeps } from '../_shared/espn_score.ts';
 import { settleBetTx } from '../_shared/settle_tx.ts';
 import { sendNotification } from '../_shared/notifications.ts';
 import { recordQuota, resetQuota, getQuotaSnapshot } from '../_shared/odds_quota.ts';
@@ -533,6 +534,7 @@ async function runCatchupGrading(client: ReturnType<typeof createServiceClient>)
   let catchupBetsVoided = 0;
   const catchupGradedBets: GradedBetNotification[] = [];
   const debug: Record<string, unknown> = {};
+  const espnDeps: EspnConfirmDeps = { cache: new Map() };
 
   // 1. Grade accepted bets on final events
   try {
@@ -548,7 +550,7 @@ async function runCatchupGrading(client: ReturnType<typeof createServiceClient>)
 
       const { data: finalEvents, error: finalEventsError } = await client
         .from('events')
-        .select('id, home_team, away_team, home_score, away_score')
+        .select('id, home_team, away_team, home_score, away_score, sport, league, start_time')
         .in('id', strandedEventIds)
         .eq('status', 'final')
         .not('home_score', 'is', null)
@@ -572,6 +574,18 @@ async function runCatchupGrading(client: ReturnType<typeof createServiceClient>)
             console.log(`Catch-up: skipping event ${event.id} - manual grading enabled`);
             continue;
           }
+
+          const scoresConfirmed = await gateFinalGrade({
+            id: event.id,
+            sport: event.sport,
+            league: event.league,
+            homeTeam: event.home_team,
+            awayTeam: event.away_team,
+            homeScore: Number(event.home_score),
+            awayScore: Number(event.away_score),
+            startTime: event.start_time,
+          }, espnDeps);
+          if (!scoresConfirmed) continue;
 
           const eventScores: EventScores = {
             homeScore: event.home_score!,
@@ -794,7 +808,7 @@ async function runCatchupGrading(client: ReturnType<typeof createServiceClient>)
   // their games are final. This does not post a ledger row. Manual grading
   // is left to the organizer, same as the accepted-bet catch-up above.
   try {
-    const filled = await gradeSettledParlayLegsFromScores(client, { respectManual: true });
+    const filled = await gradeSettledParlayLegsFromScores(client, { respectManual: true, espn: espnDeps });
     debug.settledParlayLegsGraded = filled.graded;
     debug.settledParlayLegsSkipped = filled.skipped;
   } catch (settledLegError) {
@@ -1774,6 +1788,7 @@ Deno.serve(async (req) => {
       }
 
       // Fetch scores for each sport and update events
+      const espnDeps: EspnConfirmDeps = { cache: new Map() };
       for (const [sportKey, games] of gamesForScoresBySportKey) {
         try {
           console.log(`Fetching scores for sport: ${sportKey}`);
@@ -1882,7 +1897,23 @@ Deno.serve(async (req) => {
                     .eq('id', game.bookie_id)
                     .single();
 
-                  // If manual grading is enabled, skip auto-grading
+                  // Confirm the score we would grade from. A mismatch or a
+                  // missed ESPN lookup leaves every pick on this game ungraded.
+                  const scoresConfirmed = await gateFinalGrade({
+                    id: game.id,
+                    sport: game.sport,
+                    league: game.league,
+                    homeTeam: game.home_team,
+                    awayTeam: game.away_team,
+                    homeScore,
+                    awayScore,
+                    startTime: game.start_time,
+                  }, espnDeps);
+                  if (!scoresConfirmed) {
+                    eventsFinalized++;
+                    continue;
+                  }
+
                   if (bookie?.manual_bet_grading) {
                     console.log(`Skipping auto-grading for event ${game.id} - bookie has manual grading enabled`);
                     eventsFinalized++;
