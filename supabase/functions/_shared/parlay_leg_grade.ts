@@ -16,9 +16,14 @@
  * The auto graders do not emit a per-leg audit for a parlay leg. This
  * write matches that. Manual grade_bet emits its existing 'grade' audit
  * and still does not call a settlement RPC.
+ *
+ * The stored final is confirmed with ESPN before gradeBet runs. A mismatch,
+ * an unreachable scoreboard, or a game that cannot be matched leaves the
+ * leg ungraded. This path still does not touch the ledger.
  */
 
 import type { SupabaseClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { confirmStoredFinal, type EspnConfirmDeps } from './espn_score.ts';
 import { gradeBet, isDeferredMarket, type GradeResult } from './grading.ts';
 import { decideParlay, type ParlayLegState } from './parlay_settle.ts';
 
@@ -108,6 +113,9 @@ interface FinalEventRow {
   home_score: number | string | null;
   away_score: number | string | null;
   status?: string | null;
+  sport?: string | null;
+  league?: string | null;
+  start_time?: string | null;
 }
 
 /**
@@ -119,7 +127,7 @@ interface FinalEventRow {
  */
 export async function gradeSettledParlayLegsFromScores(
   client: SupabaseClient,
-  options?: { respectManual?: boolean },
+  options?: { respectManual?: boolean; espn?: EspnConfirmDeps },
 ): Promise<{ graded: number; skipped: number }> {
   const { data: legs, error } = await client
     .from('bets')
@@ -163,7 +171,7 @@ export async function gradeSettledParlayLegsFromScores(
   const eventIds = [...new Set(candidates.map((leg) => leg.event_id).filter(Boolean))];
   const { data: events, error: eventsError } = await client
     .from('events')
-    .select('id, home_team, away_team, home_score, away_score, status')
+    .select('id, home_team, away_team, home_score, away_score, status, sport, league, start_time')
     .in('id', eventIds)
     .eq('status', 'final')
     .not('home_score', 'is', null)
@@ -179,6 +187,11 @@ export async function gradeSettledParlayLegsFromScores(
     byId.set(String(event.id).toLowerCase(), event);
   }
 
+  const espn: EspnConfirmDeps = {
+    fetch: options?.espn?.fetch,
+    cache: options?.espn?.cache ?? new Map(),
+  };
+
   let graded = 0;
   for (const leg of candidates) {
     const event = byId.get(String(leg.event_id).toLowerCase());
@@ -189,6 +202,21 @@ export async function gradeSettledParlayLegsFromScores(
     const homeScore = Number(event.home_score);
     const awayScore = Number(event.away_score);
     if (!Number.isFinite(homeScore) || !Number.isFinite(awayScore)) {
+      skipped++;
+      continue;
+    }
+    const confirmed = await confirmStoredFinal({
+      id: event.id,
+      sport: event.sport ?? null,
+      league: event.league ?? null,
+      homeTeam: event.home_team,
+      awayTeam: event.away_team,
+      homeScore,
+      awayScore,
+      startTime: event.start_time ?? null,
+    }, espn);
+    if (confirmed.action === 'skip') {
+      console.warn(confirmed.warning);
       skipped++;
       continue;
     }

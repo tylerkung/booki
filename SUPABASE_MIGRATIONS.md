@@ -14,6 +14,28 @@ Track all SQL changes needed in Supabase when updating the app.
 
 ## Pending Migrations
 
+### 072 — correct three parlay leg results (NOT APPLIED)
+
+`supabase/migrations/072_correct_three_parlay_leg_results.sql` sets `bets.grade_result` on three rows and nothing else:
+
+| leg | from | to |
+|---|---|---|
+| `62f2770d-c346-4dad-92d4-d1938cb26771` | win | loss |
+| `04e56870-d4f5-479a-9d7b-f6eb5d0bf131` | push | loss |
+| `f5df721b-b950-495e-b71e-8c1a345f0946` | push | win |
+
+The `UPDATE` is guarded by id, ticket, settled parlay, and the current result, so a second run changes zero rows. The file raises if a ticket does not have exactly one active settlement or if any ledger, settlement_events, or event row changes. It does not insert or update `ledger_entries`. Paste the whole file into the SQL editor. Do not apply it from CI.
+
+These five functions bundle the changed shared files (`espn_score.ts`, `parlay_leg_grade.ts`, `grade_dry_run.ts`). Merging does not deploy them. Every function in this repo is deployed with `--no-verify-jwt`.
+
+```bash
+supabase functions deploy auto_refresh_games --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy grade_bet --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy grade_dry_run --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy grade_player_props --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+supabase functions deploy refresh_live_scores --no-verify-jwt --project-ref vstfauqufwpdytmvjyfz
+```
+
 ### 071 — backfill grade_result on early-lost parlay legs (NOT APPLIED)
 
 `supabase/migrations/071_backfill_settled_parlay_leg_results.sql` is not part of the 065–070 order below. Do not apply it until the early-loss leg PR is merged, and do not apply it from CI.

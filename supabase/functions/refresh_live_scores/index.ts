@@ -7,6 +7,7 @@ import { settleBetTx } from '../_shared/settle_tx.ts';
 import { emitAuditEvent } from '../_shared/audit.ts';
 import { recordQuota, resetQuota, getQuotaSnapshot } from '../_shared/odds_quota.ts';
 import { implausibleFinalScore } from '../_shared/score_sanity.ts';
+import { gateFinalGrade, type EspnConfirmDeps } from '../_shared/espn_score.ts';
 
 /**
  * refresh_live_scores Edge Function
@@ -233,6 +234,7 @@ Deno.serve(async (req) => {
     let betsGraded = 0;
     let apiCalls = 0;
     const errors: string[] = [];
+    const espnDeps: EspnConfirmDeps = { cache: new Map() };
 
     for (const [sportKey, games] of gamesBySport) {
       try {
@@ -282,8 +284,23 @@ Deno.serve(async (req) => {
             await client.from('events').update(updateData).eq('id', game.id);
             scoresRefreshed++;
 
-            // Auto-grade bets if event just finalized
+            // Auto-grade bets if event just finalized and ESPN agrees.
             if (justFinalized) {
+              const scoresConfirmed = await gateFinalGrade({
+                id: game.id,
+                sport: game.sport,
+                league: game.league,
+                homeTeam: game.home_team,
+                awayTeam: game.away_team,
+                homeScore: homeScore!,
+                awayScore: awayScore!,
+                startTime: game.start_time,
+              }, espnDeps);
+              if (!scoresConfirmed) {
+                eventsFinalized++;
+                continue;
+              }
+
               eventsFinalized++;
 
               const eventScores: EventScores = {
