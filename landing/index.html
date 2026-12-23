@@ -40,7 +40,7 @@
         "name": "Booki",
         "url": "https://bookisports.com",
         "logo": "https://bookisports.com/assets/logo-booki-blk.svg",
-        "description": "Pick tracking platform with odds integration, automated grading, and settlement reconciliation for friend groups and private leagues.",
+        "description": "Pick tracking and bankroll management platform with live odds, automatic grading, and member balance tracking for friend groups and private leagues.",
         "founder": {
             "@type": "Person",
             "name": "Tyler Kung",
@@ -63,11 +63,45 @@
         "@context": "https://schema.org",
         "@type": "WebSite",
         "name": "Booki",
+        "url": "https://bookisports.com"
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Booki",
+        "applicationCategory": "SportsApplication",
+        "operatingSystem": "Web",
         "url": "https://bookisports.com",
-        "potentialAction": {
-            "@type": "SearchAction",
-            "target": "https://bookisports.com/blog/?q={search_term_string}",
-            "query-input": "required name=search_term_string"
+        "description": "Pick tracking and bankroll management web application for friend groups and private leagues. Live odds, automatic grading, and member balance tracking. Not a sportsbook; Booki never holds money or processes payments.",
+        "offers": [
+            {
+                "@type": "Offer",
+                "name": "Booki Free",
+                "price": "0",
+                "priceCurrency": "USD",
+                "description": "Up to 3 members. Live odds, automatic grading, balances, and settle-up."
+            },
+            {
+                "@type": "Offer",
+                "name": "Booki Pro",
+                "price": "49.99",
+                "priceCurrency": "USD",
+                "description": "Up to 50 members. Includes multi-pick parlays, futures tracking, and bankroll tools.",
+                "priceSpecification": {
+                    "@type": "UnitPriceSpecification",
+                    "price": "49.99",
+                    "priceCurrency": "USD",
+                    "billingDuration": 1,
+                    "unitCode": "MON"
+                }
+            }
+        ],
+        "publisher": {
+            "@type": "Organization",
+            "name": "Booki",
+            "url": "https://bookisports.com"
         }
     }
     </script>
