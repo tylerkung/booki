@@ -7,20 +7,20 @@
     <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon_io/favicon-32x32.png">
     <link rel="icon" type="image/png" sizes="16x16" href="../assets/favicon_io/favicon-16x16.png">
     <link rel="icon" type="image/x-icon" href="../assets/favicon_io/favicon.ico">
-    <meta name="description" content="The story behind Booki — why we built a private sportsbook manager, the tech stack we chose, and the surprises along the way.">
+    <meta name="description" content="The story behind Booki — why we built a pick-tracking tool, the tech stack we chose, and the surprises along the way.">
     <title>How We Built Booki: From Group Chat Chaos to a Real Platform — Booki</title>
 
     <!-- Open Graph -->
     <meta property="og:type" content="article">
     <meta property="og:url" content="https://bookisports.com/blog/how-we-built-booki">
     <meta property="og:title" content="How We Built Booki: From Group Chat Chaos to a Real Platform — Booki">
-    <meta property="og:description" content="The story behind Booki — why we built a private sportsbook manager, the tech stack we chose, and the surprises along the way.">
+    <meta property="og:description" content="The story behind Booki — why we built a pick-tracking tool, the tech stack we chose, and the surprises along the way.">
     <meta property="og:image" content="https://bookisports.com/assets/booki-og.jpg">
 
     <!-- Twitter Card -->
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="How We Built Booki: From Group Chat Chaos to a Real Platform — Booki">
-    <meta name="twitter:description" content="The story behind Booki — why we built a private sportsbook manager, the tech stack we chose, and the surprises along the way.">
+    <meta name="twitter:description" content="The story behind Booki — why we built a pick-tracking tool, the tech stack we chose, and the surprises along the way.">
     <meta name="twitter:image" content="https://bookisports.com/assets/booki-og.jpg">
 
     <link rel="canonical" href="https://bookisports.com/blog/how-we-built-booki">
@@ -36,7 +36,7 @@
         "@context": "https://schema.org",
         "@type": "Article",
         "headline": "How We Built Booki: From Group Chat Chaos to a Real Platform",
-        "description": "The story behind Booki — why we built a private sportsbook manager, the tech stack we chose, and the surprises along the way.",
+        "description": "The story behind Booki — why we built a pick-tracking tool, the tech stack we chose, and the surprises along the way.",
         "image": "https://bookisports.com/assets/booki-og.jpg",
         "datePublished": "2026-03-04",
         "dateModified": "2026-03-04",
@@ -104,7 +104,7 @@
                 <div class="v2-read-surface">
 
                 <div class="blog-prose">
-                    <p>Booki is a server-authoritative sportsbook management platform built on Supabase, with automated grading, a tamper-evident ledger, and atomic settlement reconciliation &mdash; designed for independent organizers who outgrew their spreadsheet. We built it because we were the friend group running picks through a group chat, and every existing solution was either overpriced enterprise PPH software or a toy that did not handle real money. This is how we turned that problem into a real platform.</p>
+                    <p>Booki is a server-authoritative pick-tracking platform built on Supabase, with automated grading, an append-only ledger, and atomic settlement reconciliation &mdash; designed for independent organizers who outgrew their spreadsheet. We built it because we were the friend group running picks through a group chat, and every existing solution was either enterprise PPH software or a toy that did not handle real money. This is how we turned that problem into a real platform.</p>
 
                     <h2>The Problem</h2>
 
@@ -118,11 +118,11 @@
 
                     <p>We looked at what was already out there, and nothing fit. The options fell into two buckets:</p>
 
-                    <p><strong>Pay-per-head platforms.</strong> These are designed for professional operations running hundreds of players. They charge $10 or more per head per week, come with bloated feature sets, and look like they were designed in 2008. For a friend group of eight people, paying $80 a week to track some NFL picks is absurd. We did a <a href="/blog/pph-vs-manual-ledger-systems">full comparison of PPH vs manual systems</a> and neither side was compelling for our use case.</p>
+                    <p><strong>Pay-per-head platforms.</strong> These are designed for professional operations running hundreds of players. Published per-head rates checked in December 2026 run from $1 to $9 per head per week. They come with bloated feature sets, and look like they were designed in 2008. For a friend group of eight people, a $9 rate is about $72 a week. At $1 a head, that group pays less than Booki Pro. We did a <a href="/blog/pph-vs-manual-ledger-systems">full comparison of PPH vs manual systems</a> and neither side was compelling for our use case.</p>
 
                     <p><strong>Social betting apps.</strong> These are fun for casual parlays and bragging rights, but they don't handle real money flows. No credit limits, no ledger, no settlements. They're games, not tools.</p>
 
-                    <p>What we wanted was something in between &mdash; a clean, modern tool that handled the actual work of running a small book. Real odds integration, real balances, real settlement reconciliation. No per-head fees. No enterprise onboarding. Just a tool that does what our spreadsheet was failing to do: automated grading, credit limit enforcement, parlay tracking, and a tamper-evident ledger.</p>
+                    <p>What we wanted was something in between &mdash; a clean, modern tool that handled the actual work of running a small book. Real odds integration, real balances, real settlement reconciliation. No per-head fees. No enterprise onboarding. Just a tool that does what our spreadsheet was failing to do: automated grading, credit limit enforcement, parlay tracking, and an append-only ledger.</p>
 
                     <p>So we built it.</p>
 
@@ -144,7 +144,7 @@
 
                     <ul>
                         <li><strong>Idempotency on every write.</strong> Every bet submission, settlement, and balance adjustment includes an idempotency key. If a request is retried (network hiccup, app backgrounded), the server returns the cached response instead of creating a duplicate entry. This is non-negotiable for financial operations.</li>
-                        <li><strong>Tamper-evident ledger.</strong> Every ledger entry includes a hash of the previous entry, forming a chain. If anyone modifies a row directly in the database, the chain breaks and it's immediately detectable. Immutability triggers prevent updates and deletes on ledger rows entirely.</li>
+                        <li><strong>Append-only ledger.</strong> Append-only ledger: entries can't be edited or deleted through the app, and corrections are added as new entries.</li>
                         <li><strong>Atomic settlements.</strong> When a bet is graded and settled, the grade, the ledger entry, and the balance update all happen in a single database transaction. No partial states, no orphaned records.</li>
                         <li><strong>Audit trail.</strong> Every operation emits an audit event. Who did what, when, and why. This is essential for dispute resolution &mdash; which, in a friend group, means being able to pull up exactly what happened when someone says "that's not what I bet."</li>
                     </ul>
@@ -171,7 +171,7 @@
 
                     <h2>Where We Are Now</h2>
 
-                    <p>The web dashboard is live. Organizers create a book, invite members, and start taking picks in under two minutes. Odds integration auto-imports lines from major sportsbooks. Automated grading resolves picks within minutes of a game going final. Settlement reconciliation is one tap. The ledger is tamper-evident and auditable. Credit limit enforcement and parlay tracking work out of the box.</p>
+                    <p>The web dashboard is live. Organizers create a book, invite members, and start taking picks in under two minutes. Odds integration auto-imports lines from major sportsbooks. Automated grading resolves picks within minutes of a game going final. Settle-ups are logged in a couple of clicks. The ledger is append-only. Credit limit enforcement and parlay tracking work out of the box.</p>
 
                     <p>We continue shipping: push notifications for real-time updates, expanded sport coverage, refined member experience. The foundation is solid &mdash; server-authoritative logic, atomic settlements, and a clean separation between clients and backend mean we ship new features and new platforms fast without consistency bugs.</p>
 

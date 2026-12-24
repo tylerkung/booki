@@ -46,7 +46,7 @@ function getWelcomeEmailHtml(name: string): string {
                           <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                             <tr><td style="padding-bottom: 12px;"><p style="margin: 0; font-size: 14px; color: #F8F8F8;"><span style="color: #00F5D4; font-weight: 700;">1.</span>&nbsp; Invite your first member from the Members tab</p></td></tr>
                             <tr><td style="padding-bottom: 12px;"><p style="margin: 0; font-size: 14px; color: #F8F8F8;"><span style="color: #00F5D4; font-weight: 700;">2.</span>&nbsp; Members browse games and place picks</p></td></tr>
-                            <tr><td><p style="margin: 0; font-size: 14px; color: #F8F8F8;"><span style="color: #00F5D4; font-weight: 700;">3.</span>&nbsp; Picks grade automatically — settle up with one tap</p></td></tr>
+                            <tr><td><p style="margin: 0; font-size: 14px; color: #F8F8F8;"><span style="color: #00F5D4; font-weight: 700;">3.</span>&nbsp; Picks grade automatically — log settle-ups in a couple of clicks</p></td></tr>
                           </table>
                         </td>
                       </tr>

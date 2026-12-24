@@ -24,6 +24,8 @@ jobs:
       - name: Sprint 1 web unit tests
         run: |
           node tests/blog-pph-links.test.mjs
+          node tests/option2-pph-copy.test.mjs
+          node tests/claims-pricing-copy.test.mjs
           node tests/clean-url-redirects.test.mjs
           node tests/first-week.test.mjs
           node tests/invite-handoff.test.mjs

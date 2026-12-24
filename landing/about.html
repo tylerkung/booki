@@ -102,11 +102,11 @@
 
                     <h2>The Problem</h2>
                     <p>Every friend group that bets on sports together ends up in the same place: a spreadsheet that nobody trusts, a group chat full of "I think I already paid you," and one person doing all the work on Sunday night while everyone else watches the game.</p>
-                    <p>The tools that exist are built for large-scale operations &mdash; pay-per-head platforms charging $10/head/week, enterprise software with casino add-ons. Nothing existed for the person running a 10-person NFL pool out of a Google Sheet. Running a bowl pool this winter? <a href="/cfb-bowl-pool">Start here</a>.</p>
+                    <p>The tools that exist are built for large-scale operations &mdash; pay-per-head platforms advertising $1 to $9 per head per week, enterprise software with casino add-ons. Nothing existed for the person running a 10-person NFL pool out of a Google Sheet. Running a bowl pool this winter? <a href="/cfb-bowl-pool">Start here</a>.</p>
 
                     <h2>What We Built</h2>
-                    <p>Booki is a pick tracking platform for friend groups and private leagues. Organizers invite members, set credit limits, and let the system handle the rest. Odds auto-import from major sportsbooks. Picks are graded automatically when games go final. Settlements are one tap. The ledger is tamper-evident and auditable.</p>
-                    <p>Every financial operation runs through server-side functions with idempotency keys, atomic transactions, and a hash-chain ledger. If a row is modified directly in the database, the chain breaks and it's immediately detectable. This is the level of integrity that friend-group money deserves.</p>
+                    <p>Booki is a pick tracking platform for friend groups and private leagues. Organizers invite members, set credit limits, and let the system handle the rest. Odds auto-import from major sportsbooks. Picks are graded automatically when games go final. Log a settle-up in a couple of clicks and balances update instantly. Payments happen directly between organizer and members, off Booki. Append-only ledger: entries can't be edited or deleted through the app, and corrections are added as new entries.</p>
+                    <p>Every financial operation runs through server-side functions with idempotency keys and atomic transactions.</p>
 
                     <h2>Who Built It</h2>
 
@@ -141,7 +141,7 @@
         <section class="final-cta">
             <div class="container">
                 <h2 class="final-cta-headline"><span class="gradient-text">Ready to try it?</span></h2>
-                <p class="final-cta-sub">Free for up to 3 members. No credit card required.</p>
+                <p class="final-cta-sub">Free for up to 3 members.</p>
                 <div class="hero-buttons" style="justify-content: center; margin-top: 24px;"><a href="dashboard/?mode=signup" class="btn-primary">Get Started Free</a></div>
             </div>
         </section>
