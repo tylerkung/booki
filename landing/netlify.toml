@@ -246,6 +246,21 @@
   status = 301
   force = true
 
+# Backlog #23. Same pattern as the blog .html rules above: force = true because
+# the .html file exists at the source path. Each target is the clean URL, which
+# is not a source, so neither rule loops.
+[[redirects]]
+  from = "/blog/price-per-head-software-features.html"
+  to = "/blog/price-per-head-software-features"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/what-is-a-pph-bookie.html"
+  to = "/blog/what-is-a-pph-bookie"
+  status = 301
+  force = true
+
 [[redirects]]
   from = "/help/credit-and-win-limits.html"
   to = "/help/credit-and-win-limits"
