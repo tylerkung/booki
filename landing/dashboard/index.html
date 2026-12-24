@@ -2411,7 +2411,7 @@
 
                                             <!-- Game rows (collapsible, truncated to 3) -->
                                             <div x-show="!collapsedLeagues[sportGroup.sport + '|' + leagueGroup.league]" x-transition.opacity>
-                                            <template x-for="ev in leagueGroup.games.slice(0, 3)" :key="ev.id">
+                                            <template x-for="ev in boardLeagueRows(sportGroup, leagueGroup)" :key="ev.id">
                                                 <div data-game-row></div>
                                             </template>
 
@@ -2450,8 +2450,8 @@
                                             </template>
 
                                             <!-- Show More → navigate to sport page with league selected -->
-                                            <template x-if="leagueGroup.games.length > 3">
-                                                <button class="show-more-btn" @click.stop="navigateToSportLeague(sportGroup.sportKey || sportGroup.sport.toLowerCase(), leagueGroup.league)" x-text="'Show More (' + (leagueGroup.games.length - 3) + ')'"></button>
+                                            <template x-if="boardLeagueHiddenCount(sportGroup, leagueGroup) > 0">
+                                                <button class="show-more-btn" @click.stop="showMoreLeague(sportGroup, leagueGroup)" x-text="'Show More (' + boardLeagueHiddenCount(sportGroup, leagueGroup) + ')'"></button>
                                             </template>
                                             </div><!-- /collapsible league body -->
                                         </div>

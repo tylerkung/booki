@@ -14,7 +14,7 @@ jobs:
         with:
           node-version: '22'
       - name: Prop and parlay grading
-        run: node --experimental-strip-types --test supabase/functions/_shared/grading_rules.test.mts supabase/functions/_shared/h2h.test.mts supabase/functions/_shared/submit_idempotency.test.mts supabase/functions/_shared/absent_events.test.mts supabase/functions/_shared/score_sanity.test.mts supabase/functions/_shared/graded_picks.test.mts
+        run: node --experimental-strip-types --test supabase/functions/_shared/grading_rules.test.mts supabase/functions/_shared/h2h.test.mts supabase/functions/_shared/submit_idempotency.test.mts supabase/functions/_shared/absent_events.test.mts supabase/functions/_shared/score_sanity.test.mts supabase/functions/_shared/graded_picks.test.mts supabase/functions/_shared/espn_score.test.mts
       - name: Alt-line submit regression
         run: node --experimental-strip-types tests/alt-line-submit.test.mjs
       - name: Slip idempotency
@@ -34,6 +34,7 @@ jobs:
           node tests/sprint2-bowl-pool.test.mjs
           node tests/brand-2027.test.mjs
           node tests/local-sign-out.test.mjs
+          node tests/board-search-markets.test.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x

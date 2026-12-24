@@ -37,6 +37,12 @@
     <priority>0.8</priority>
   </url>
   <url>
+    <loc>https://bookisports.com/nfl-playoff-pool</loc>
+    <lastmod>2026-12-20</lastmod>
+    <changefreq>weekly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://bookisports.com/pph-software-alternative</loc>
     <lastmod>2026-11-16</lastmod>
     <changefreq>weekly</changefreq>
@@ -110,6 +116,12 @@
     <loc>https://bookisports.com/blog/price-per-head-software-features</loc>
     <lastmod>2026-12-16</lastmod>
     <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://bookisports.com/blog/what-is-a-pph-bookie</loc>
+    <lastmod>2026-12-18</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
   </url>
   <url>
     <loc>https://bookisports.com/help/</loc>

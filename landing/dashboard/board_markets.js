@@ -144,6 +144,208 @@ function leagueHeaderCount(group) {
     return group.games.length;
 }
 
+/**
+ * Search on the games board waits this long after the last keystroke before
+ * asking for lines. Short enough that a paused query fills in, long enough
+ * that "Iowa" is one request.
+ */
+var BOARD_SEARCH_DEBOUNCE_MS = 280;
+
+/**
+ * How many times one prefetch may walk the board. A resolved row with no
+ * posted line drops out of the window and the next kickoff takes its place;
+ * each pass fetches that new window. Eight passes covers a deep search
+ * without chasing an entire unpriced slate.
+ */
+var BOARD_MARKET_FETCH_PASSES = 8;
+
+/** A non-empty query is an active search. The filter uses the same test. */
+function showMoreStaysOnBoard(search) {
+    return String(search || '').length > 0;
+}
+
+/**
+ * Games drawn for one league. The cap is the board's "Show More" fold.
+ * Expanding a league (Show More while a search is active) draws every game
+ * in the group.
+ */
+function selectVisibleLeagueGames(games, opts) {
+    var list = games || [];
+    var rows = (opts && opts.rowsPerLeague) || 3;
+    if (opts && opts.expanded) return list.slice();
+    if (list.length <= rows) return list.slice();
+    return list.slice(0, rows);
+}
+
+function hiddenLeagueGameCount(games, opts) {
+    var list = games || [];
+    return Math.max(0, list.length - selectVisibleLeagueGames(list, opts).length);
+}
+
+/**
+ * True when this event has a spread, a total, or a moneyline the board
+ * will actually offer. An off-board moneyline does not count.
+ */
+function boardEventHasLine(slot, nowMs) {
+    if (!slot) return false;
+    if (slot.spreads || slot.totals) return true;
+    var ml = slot.h2h || slot.moneyline;
+    return !!(ml && moneylineMarketOnBoard(ml, nowMs));
+}
+
+/**
+ * Sort rank for one game.
+ *
+ * While the event list is still loading, every game stays in kickoff order.
+ * During a search, a game we have not fetched yet also stays in kickoff
+ * order: the three rows already in memory would otherwise fill the cap and
+ * the match the reader typed would sit under them, or draw as a dash.
+ * A fetch that came back empty is a real miss and sinks.
+ */
+function boardGameRanksAsPriced(id, linesKnown, priced, resolved, holdUnresolved) {
+    if (!linesKnown) return true;
+    if (priced) return true;
+    if (holdUnresolved && (!resolved || !resolved[id])) return true;
+    return false;
+}
+
+function compareBoardGames(a, b, ctx) {
+    ctx = ctx || {};
+    var priced = ctx.priced || {};
+    var resolved = ctx.resolved || {};
+    var ar = boardGameRanksAsPriced(a && a.id, ctx.linesKnown, !!(a && priced[a.id]), resolved, !!ctx.holdUnresolved) ? 0 : 1;
+    var br = boardGameRanksAsPriced(b && b.id, ctx.linesKnown, !!(b && priced[b.id]), resolved, !!ctx.holdUnresolved) ? 0 : 1;
+    if (ar !== br) return ar - br;
+    return String((a && a.start_time) || '').localeCompare(String((b && b.start_time) || ''));
+}
+
+/**
+ * Event ids the board is about to draw.
+ *
+ * groups: [{ leagues: [{ key, games, outrights }] }]
+ * expanded: { 'Basketball|NCAAB': true }
+ */
+function renderedBoardEventIds(groups, opts) {
+    opts = opts || {};
+    var rows = opts.rowsPerLeague || 3;
+    var expanded = opts.expanded || {};
+    var gameIds = [];
+    var outrightIds = [];
+    var seenG = Object.create(null);
+    var seenO = Object.create(null);
+    var sports = groups || [];
+    for (var i = 0; i < sports.length; i++) {
+        var leagues = (sports[i] && sports[i].leagues) || [];
+        for (var j = 0; j < leagues.length; j++) {
+            var lg = leagues[j] || {};
+            var games = selectVisibleLeagueGames(lg.games, {
+                rowsPerLeague: rows,
+                expanded: !!(lg.key && expanded[lg.key]),
+            });
+            for (var g = 0; g < games.length; g++) {
+                var id = games[g] && games[g].id;
+                if (!id || seenG[id]) continue;
+                seenG[id] = true;
+                gameIds.push(id);
+            }
+            var outs = lg.outrights || [];
+            for (var o = 0; o < outs.length; o++) {
+                var oid = outs[o] && outs[o].id;
+                if (!oid || seenO[oid]) continue;
+                seenO[oid] = true;
+                outrightIds.push(oid);
+            }
+        }
+    }
+    return { gameIds: gameIds, outrightIds: outrightIds };
+}
+
+/**
+ * Ids that still need a request. Skip anything already stored, already
+ * resolved (including a fetch that returned no row), or in flight.
+ */
+function boardMarketIdsToFetch(ids, state) {
+    state = state || {};
+    var loaded = state.loaded || {};
+    var resolved = state.resolved || {};
+    var inflight = state.inflight || {};
+    var out = [];
+    var seen = Object.create(null);
+    var list = ids || [];
+    for (var i = 0; i < list.length; i++) {
+        var id = list[i];
+        if (!id || seen[id]) continue;
+        seen[id] = true;
+        if (loaded[id] || resolved[id] || inflight[id]) continue;
+        out.push(id);
+    }
+    return out;
+}
+
+/**
+ * What one prefetch pass should do with the rows on screen.
+ * markResolved: ids already in memory whose empty-or-present state is now
+ * known, so the next pass can drop a real miss and reveal the next kickoff.
+ */
+function planBoardMarketFetch(rendered, state) {
+    rendered = rendered || {};
+    state = state || {};
+    var loadedGames = state.loadedGames || {};
+    var loadedOutrights = state.loadedOutrights || {};
+    var resolved = state.resolved || {};
+    var inflight = state.inflight || {};
+    var needGames = boardMarketIdsToFetch(rendered.gameIds, {
+        loaded: loadedGames,
+        resolved: resolved,
+        inflight: inflight,
+    });
+    var needOutrights = boardMarketIdsToFetch(rendered.outrightIds, {
+        loaded: loadedOutrights,
+        resolved: resolved,
+        inflight: inflight,
+    });
+    var markResolved = [];
+    var seen = Object.create(null);
+    function consider(ids, loaded) {
+        var list = ids || [];
+        for (var i = 0; i < list.length; i++) {
+            var id = list[i];
+            if (!id || seen[id]) continue;
+            if (loaded[id] && !resolved[id]) {
+                seen[id] = true;
+                markResolved.push(id);
+            }
+        }
+    }
+    consider(rendered.gameIds, loadedGames);
+    consider(rendered.outrightIds, loadedOutrights);
+    return {
+        needGames: needGames,
+        needOutrights: needOutrights,
+        markResolved: markResolved,
+    };
+}
+
+/** Append market rows by id. A second response for the same row is ignored. */
+function mergeBoardMarketRows(current, incoming) {
+    var base = current || [];
+    var extra = incoming || [];
+    if (!extra.length) return base;
+    var seen = Object.create(null);
+    for (var i = 0; i < base.length; i++) {
+        if (base[i] && base[i].id) seen[base[i].id] = true;
+    }
+    var fresh = [];
+    for (var j = 0; j < extra.length; j++) {
+        var row = extra[j];
+        if (!row || !row.id || seen[row.id]) continue;
+        seen[row.id] = true;
+        fresh.push(row);
+    }
+    if (!fresh.length) return base;
+    return base.concat(fresh);
+}
+
 if (typeof module !== 'undefined' && module.exports) {
     module.exports = {
         pickFeaturedMarket: pickFeaturedMarket,
@@ -159,5 +361,17 @@ if (typeof module !== 'undefined' && module.exports) {
         moneylinePriceOffBoard: moneylinePriceOffBoard,
         moneylineMarketOnBoard: moneylineMarketOnBoard,
         leagueHeaderCount: leagueHeaderCount,
+        BOARD_SEARCH_DEBOUNCE_MS: BOARD_SEARCH_DEBOUNCE_MS,
+        BOARD_MARKET_FETCH_PASSES: BOARD_MARKET_FETCH_PASSES,
+        showMoreStaysOnBoard: showMoreStaysOnBoard,
+        selectVisibleLeagueGames: selectVisibleLeagueGames,
+        hiddenLeagueGameCount: hiddenLeagueGameCount,
+        boardEventHasLine: boardEventHasLine,
+        boardGameRanksAsPriced: boardGameRanksAsPriced,
+        compareBoardGames: compareBoardGames,
+        renderedBoardEventIds: renderedBoardEventIds,
+        boardMarketIdsToFetch: boardMarketIdsToFetch,
+        planBoardMarketFetch: planBoardMarketFetch,
+        mergeBoardMarketRows: mergeBoardMarketRows,
     };
 }

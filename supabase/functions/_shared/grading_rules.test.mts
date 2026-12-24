@@ -406,8 +406,8 @@ test('grade dry run performs zero writes and reports the repriced parlay', async
       { id: 'l4', ticket_id: 't1', is_parlay: true, market: 'moneyline', market_id: null, side: 'Ravens', stat_key: null, subject_player_id: null, odds: -344, stake: 100, event_id: 'e2', status: 'graded', grade_result: 'win' },
     ],
     events: [
-      { id: 'e1', league: 'NFL', status: 'final', bdl_game_id: 9, home_score: 20, away_score: 17, home_team: 'Ravens', away_team: 'Bengals' },
-      { id: 'e2', league: 'NFL', status: 'final', home_score: 20, away_score: 17, home_team: 'Ravens', away_team: 'Bengals' },
+      { id: 'e1', sport: 'Football', league: 'NFL', start_time: '2026-12-06T18:00:00.000Z', status: 'final', bdl_game_id: 9, home_score: 20, away_score: 17, home_team: 'Ravens', away_team: 'Bengals' },
+      { id: 'e2', sport: 'Football', league: 'NFL', start_time: '2026-12-06T18:00:00.000Z', status: 'final', home_score: 20, away_score: 17, home_team: 'Ravens', away_team: 'Bengals' },
     ],
     markets: [],
   });
@@ -415,6 +415,19 @@ test('grade dry run performs zero writes and reports the repriced parlay', async
   const report = await runGradeDryRun(client, { ticket_id: 't1' }, async (_event, subjectId) => {
     if (subjectId === 1) return { statline: receptions(8), statsFinal: true };
     return { statline: null, statsFinal: true };
+  }, {
+    fetch: async () => new Response(JSON.stringify({
+      events: [{
+        id: '401000001',
+        competitions: [{
+          status: { type: { completed: true, name: 'STATUS_FINAL' } },
+          competitors: [
+            { score: '20', team: { displayName: 'Ravens' } },
+            { score: '17', team: { displayName: 'Bengals' } },
+          ],
+        }],
+      }],
+    }), { status: 200 }),
   });
 
   assert.equal(client.writes.length, 0);
@@ -838,13 +851,31 @@ test('score catch-up grades a settled leg and does not open a ledger table', asy
           home_score: 0,
           away_score: 27,
           status: 'final',
+          sport: 'Football',
+          league: 'NFL',
+          start_time: '2026-12-06T18:00:00.000Z',
         }]);
       }
       return builder(table, []);
     },
   };
 
-  const result = await gradeSettledParlayLegsFromScores(client);
+  const result = await gradeSettledParlayLegsFromScores(client, {
+    espn: {
+      fetch: async () => new Response(JSON.stringify({
+        events: [{
+          id: '401000002',
+          competitions: [{
+            status: { type: { completed: true, name: 'STATUS_FINAL' } },
+            competitors: [
+              { score: '0', team: { displayName: 'Eagles' } },
+              { score: '27', team: { displayName: 'Colts' } },
+            ],
+          }],
+        }],
+      }), { status: 200 }),
+    },
+  });
   assert.equal(result.graded, 1);
   assert.deepEqual(updates.map((update) => update.table), ['bets']);
   assert.equal(updates[0].patch.grade_result, 'loss');

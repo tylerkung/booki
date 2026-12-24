@@ -40,7 +40,7 @@ assert.match(html, /Updated December 2026/);
 assert.match(html, /Rates checked December 2026/);
 assert.equal(html.includes('BookieVault'), false);
 assert.equal(html.includes('tamper'), false);
-assert.match(html, /SHA-256/);
+assert.equal(html.includes('SHA-256'), false);
 assert.match(html, /Append-only ledger/);
 assert.match(html, /a couple of clicks/);
 assert.match(html, /<td>Booki<\/td>[\s\S]*?<td>No<\/td>/);

@@ -95,6 +95,28 @@
   status = 301
   force = true
 
+# NFL playoff pool. The file stays nfl-playoff-pool.html so pretty URLs serve
+# /nfl-playoff-pool with 200. The .html copy and the two alternate slugs 301 here.
+# force keeps the real file from shadowing the .html rule. The clean path is
+# not a source, so this does not loop.
+[[redirects]]
+  from = "/nfl-playoff-pool.html"
+  to = "/nfl-playoff-pool"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/nfl-playoffs-pool"
+  to = "/nfl-playoff-pool"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/playoff-pool"
+  to = "/nfl-playoff-pool"
+  status = 301
+  force = true
+
 # Canonical cleanup (backlog #12). Same pattern as the cluster .html rules above:
 # force = true because the .html file exists at the source path. Each target is a
 # clean pretty URL that is not a source, so none of these loop.
@@ -221,6 +243,21 @@
 [[redirects]]
   from = "/blog/wagerlab-vs-booki.html"
   to = "/blog/wagerlab-vs-booki"
+  status = 301
+  force = true
+
+# Backlog #23. Same pattern as the blog .html rules above: force = true because
+# the .html file exists at the source path. Each target is the clean URL, which
+# is not a source, so neither rule loops.
+[[redirects]]
+  from = "/blog/price-per-head-software-features.html"
+  to = "/blog/price-per-head-software-features"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/blog/what-is-a-pph-bookie.html"
+  to = "/blog/what-is-a-pph-bookie"
   status = 301
   force = true
 

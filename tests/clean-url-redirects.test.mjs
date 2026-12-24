@@ -43,6 +43,7 @@ const canonicalCleanup = [
   ['/blog/pph-vs-manual-ledger-systems.html', '/blog/pph-vs-manual-ledger-systems'],
   ['/blog/spreadsheet-template-tracking-picks.html', '/blog/spreadsheet-template-tracking-picks'],
   ['/blog/wagerlab-vs-booki.html', '/blog/wagerlab-vs-booki'],
+  ['/blog/price-per-head-software-features.html', '/blog/price-per-head-software-features'],
   ['/help/credit-and-win-limits.html', '/help/credit-and-win-limits'],
   ['/help/free-vs-pro.html', '/help/free-vs-pro'],
   ['/help/how-odds-work.html', '/help/how-odds-work'],

@@ -16,6 +16,7 @@ Booki (https://bookisports.com/) is a ledger: live odds, automated grading, cred
 - [Pay-per-head pricing breakdown](https://bookisports.com/blog/pay-per-head-pricing-breakdown): published August 2026 vendor rates at 10 / 20 / 50 players.
 - [Cheapest pay per head for small groups](https://bookisports.com/blog/cheapest-pay-per-head-small-groups): published per-head rates checked December 14, 2026 ($1 to $9 per active player per week), monthly cost at 10 / 20 / 30 players, and the break-even against Booki Pro's flat $49.99/month. Booki is pick tracking, not a pay per head service; it never takes bets or holds money.
 - [Price per head software features](https://bookisports.com/blog/price-per-head-software-features): what a per-head fee buys, feature by feature (player website, lines, grading, reports, limits, live betting, prop builder, casino, racebook, call center, payments), from providers' own pages checked December 16, 2026, and which features a small group actually uses. Booki is pick tracking, not a pay per head service; it never takes bets or holds money.
+- [What is a PPH bookie](https://bookisports.com/blog/what-is-a-pph-bookie): plain-English explainer of pay-per-head software, the three roles (provider, agent, players), weekly active-head billing, and how Booki Pro's flat $49.99/month pick tracking differs. Booki is pick tracking, not a sportsbook or pay per head service; it never takes bets or holds money.
 - [Booki vs PerHead.CR](https://bookisports.com/vs/perhead-cr)
 - [Booki vs RealBookies](https://bookisports.com/vs/realbookies)
 - [Booki vs Price Per Player](https://bookisports.com/vs/price-per-player)
@@ -25,6 +26,7 @@ Booki (https://bookisports.com/) is a ledger: live odds, automated grading, cred
 ## Also
 
 - [Bowl pool & CFP pick'em tracker](https://bookisports.com/cfb-bowl-pool): track a group's bowl pool or College Football Playoff pick'em on one board. Free for up to 3 members; Pro is $49.99/month for up to 50. Members settle up among themselves. Booki never holds money and never takes bets.
+- [NFL playoff pool tracker](https://bookisports.com/nfl-playoff-pool): track a group's NFL playoff pool on one board, from the Wild Card round through Super Bowl LXI. Free for up to 3 members; Pro is $49.99/month for up to 50. Members settle up among themselves. Booki is pick tracking and bankroll management; it never holds money and never takes bets.
 - [Homepage](https://bookisports.com/)
 - [About](https://bookisports.com/about)
 - [Pricing](https://bookisports.com/#pricing)

@@ -172,10 +172,7 @@ for (const file of walkAll(path.join(root, 'landing'))) {
 assert.deepEqual(creditCardHits, []);
 
 const shaSentence = 'Every ledger entry is linked to the one before it with a SHA-256 hash';
-const shaAllow = new Set([
-  'landing/blog/best-pph-software-small-bookies.html',
-  'landing/blog/cheapest-pay-per-head-small-groups.html',
-]);
+const shaAllow = new Set();
 const shaHits = [];
 for (const file of walkAll(path.join(root, 'landing'))) {
   const rel = path.relative(root, file);
