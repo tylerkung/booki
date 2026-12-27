@@ -6,6 +6,24 @@
   to = "/invite.html"
   status = 200
 
+# Super Bowl Squares. CSS/JS under /squares/ are real files and are served
+# first. /squares/<slug> has no file, so this rewrite serves the SPA.
+# Query form /squares/?b=<slug> is handled by the same index.html.
+[[redirects]]
+  from = "/squares"
+  to = "/squares/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/squares/"
+  to = "/squares/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/squares/*"
+  to = "/squares/index.html"
+  status = 200
+
 # Old blog URLs for the comparison pages. The canonical pages live under /vs/.
 [[redirects]]
   from = "/blog/booki-vs-perhead-cr"

@@ -1,0 +1,562 @@
+/**
+ * Preview sandbox backend. Same interface as SupabaseSquaresApi.
+ * State lives in localStorage so a second tab can act as the other role.
+ */
+(function (root) {
+  const STORE_KEY = 'booki_squares_sandbox_v1';
+  const AUTH_KEY = 'booki_squares_sandbox_auth';
+  const Logic = root.SquaresLogic;
+
+  function nowIso() { return new Date().toISOString(); }
+
+  function emptyState() {
+    return {
+      boards: {},
+      official: {},
+      liveScore: {
+        event_name: 'Super Bowl LXI',
+        suggested_scores: {
+          q1: { top: 7, left: 3 },
+          half: { top: 14, left: 10 },
+          q3: { top: 17, left: 13 },
+          final: { top: 24, left: 21 },
+        },
+      },
+      forceConflict: false,
+    };
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      if (!raw) return emptyState();
+      const parsed = JSON.parse(raw);
+      return Object.assign(emptyState(), parsed);
+    } catch (e) {
+      return emptyState();
+    }
+  }
+
+  function save(state) {
+    localStorage.setItem(STORE_KEY, JSON.stringify(state));
+  }
+
+  function loadAuth() {
+    try {
+      return JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveAuth(session) {
+    if (!session) localStorage.removeItem(AUTH_KEY);
+    else localStorage.setItem(AUTH_KEY, JSON.stringify(session));
+  }
+
+  function uid() {
+    if (root.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'guest-' + Math.random().toString(16).slice(2) + Date.now();
+  }
+
+  function makeCells() {
+    const cells = [];
+    for (let r = 0; r < 10; r++) {
+      for (let c = 0; c < 10; c++) {
+        cells.push({
+          row_idx: r, col_idx: c, guest_token: null, guest_name: null,
+          guest_initials: null, claimed_at: null,
+        });
+      }
+    }
+    return cells;
+  }
+
+  function bump(board) {
+    board.version = Number(board.version || 1) + 1;
+    board.updated_at = nowIso();
+  }
+
+  function publicBoard(board, isHost) {
+    return {
+      id: board.id,
+      slug: board.slug,
+      host_display_name: board.host_display_name,
+      title: board.title,
+      team_top: board.team_top,
+      team_left: board.team_left,
+      group_note: board.group_note,
+      max_squares_per_guest: board.max_squares_per_guest,
+      include_party_props: board.include_party_props,
+      status: board.status,
+      top_digits: board.top_digits,
+      left_digits: board.left_digits,
+      locked_at: board.locked_at,
+      props_locked_at: board.props_locked_at,
+      scores: board.scores || {},
+      prop_results: board.prop_results || {},
+      prop_manual_overrides: isHost ? (board.prop_manual_overrides || {}) : undefined,
+      version: board.version,
+      created_at: board.created_at,
+      updated_at: board.updated_at,
+      is_host: isHost,
+    };
+  }
+
+  function etagFor(board, guestToken, isHost, hostId) {
+    const scope = isHost ? ('host:' + hostId) : (guestToken ? ('guest:' + guestToken) : 'public');
+    return Logic.boardEtag(board.version, board.props_locked_at, scope);
+  }
+
+  function MockSquaresAdapter() {}
+
+  MockSquaresAdapter.prototype.kind = 'mock';
+
+  MockSquaresAdapter.prototype.getSession = async function () {
+    return loadAuth();
+  };
+
+  MockSquaresAdapter.prototype.signUp = async function (opts) {
+    const session = {
+      pending: true,
+      user: {
+        id: uid(),
+        email: opts.email,
+        user_metadata: { display_name: opts.displayName },
+      },
+      access_token: 'sandbox-' + uid(),
+    };
+    saveAuth(session);
+    return { data: { session: null, user: session.user }, error: null, sandboxPending: true };
+  };
+
+  MockSquaresAdapter.prototype.confirmSandboxEmail = async function () {
+    const session = loadAuth();
+    if (!session) return { data: { session: null }, error: { message: 'No pending signup' } };
+    session.pending = false;
+    saveAuth(session);
+    return { data: { session: session }, error: null };
+  };
+
+  MockSquaresAdapter.prototype.signIn = async function (opts) {
+    const existing = loadAuth();
+    const session = {
+      pending: false,
+      user: {
+        id: (existing && existing.user && existing.user.id) || uid(),
+        email: opts.email,
+        user_metadata: { display_name: (existing && existing.user && existing.user.user_metadata && existing.user.user_metadata.display_name) || opts.displayName || opts.email.split('@')[0] },
+      },
+      access_token: 'sandbox-' + uid(),
+    };
+    saveAuth(session);
+    return { data: { session: session }, error: null };
+  };
+
+  MockSquaresAdapter.prototype.clearSession = async function () {
+    saveAuth(null);
+    return { error: null };
+  };
+
+  MockSquaresAdapter.prototype.resend = async function () {
+    return { error: null };
+  };
+
+  MockSquaresAdapter.prototype.getBoard = async function (slug, opts) {
+    opts = opts || {};
+    const state = load();
+    const board = state.boards[slug];
+    if (!board) return { status: 404, data: { error: 'not_found' } };
+    const session = loadAuth();
+    const hostId = session && !session.pending ? session.user.id : null;
+    const isHost = Boolean(hostId && hostId === board.host_user_id);
+    const guestToken = opts.guestToken || '';
+    const etag = etagFor(board, guestToken, isHost, hostId);
+    if (opts.etag && opts.etag === etag) return { status: 304, etag: etag, data: null };
+
+    const cells = board.cells.map(function (cell) {
+      return {
+        row_idx: cell.row_idx,
+        col_idx: cell.col_idx,
+        guest_name: cell.guest_name,
+        guest_initials: cell.guest_initials,
+        claimed: Boolean(cell.guest_token),
+        mine: Boolean(guestToken && cell.guest_token === guestToken),
+        claimed_at: cell.claimed_at,
+      };
+    });
+    const payload = { board: publicBoard(board, isHost), cells: cells };
+    if (board.include_party_props) {
+      const entries = board.prop_entries || [];
+      payload.prop_entries_count = entries.length;
+      if (board.props_locked_at) {
+        payload.prop_entries = entries.map(function (entry) {
+          return {
+            guest_token: entry.guest_token,
+            guest_name: entry.guest_name,
+            picks: entry.picks,
+            tiebreaker_total: entry.tiebreaker_total,
+            submitted_at: entry.submitted_at,
+            mine: Boolean(guestToken && entry.guest_token === guestToken),
+          };
+        });
+      } else if (guestToken) {
+        const mine = entries.find(function (e) { return e.guest_token === guestToken; });
+        payload.prop_entry = mine ? {
+          guest_name: mine.guest_name,
+          picks: mine.picks,
+          tiebreaker_total: mine.tiebreaker_total,
+        } : null;
+      }
+    }
+    return { status: 200, etag: etag, data: payload };
+  };
+
+  MockSquaresAdapter.prototype.getMyBoards = async function () {
+    const session = loadAuth();
+    if (!session || session.pending) return { status: 401, data: { error: 'unauthorized' } };
+    const state = load();
+    const boards = Object.keys(state.boards).map(function (slug) {
+      return state.boards[slug];
+    }).filter(function (board) {
+      return board.host_user_id === session.user.id;
+    }).map(function (board) {
+      return {
+        id: board.id,
+        slug: board.slug,
+        title: board.title,
+        status: board.status,
+        host_display_name: board.host_display_name,
+        created_at: board.created_at,
+        claimed_count: Logic.claimedCount(board.cells.map(function (c) {
+          return { guest_token: c.guest_token };
+        })),
+      };
+    });
+    return { status: 200, data: { boards: boards } };
+  };
+
+  MockSquaresAdapter.prototype.createBoard = async function (body) {
+    const session = loadAuth();
+    if (!session || session.pending) return { status: 401, data: { error: 'unauthorized' } };
+    const state = load();
+    const slug = (body.title || 'squares').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 18) + '-' + Math.random().toString(36).slice(2, 8);
+    const board = {
+      id: uid(),
+      slug: slug,
+      host_user_id: session.user.id,
+      host_display_name: body.host_display_name || session.user.user_metadata.display_name || 'Host',
+      title: body.title || 'Super Bowl LXI Party',
+      team_top: body.team_top || 'AFC',
+      team_left: body.team_left || 'NFC',
+      group_note: body.group_note || null,
+      max_squares_per_guest: body.max_squares_per_guest || null,
+      include_party_props: body.include_party_props !== false,
+      status: 'open',
+      top_digits: null,
+      left_digits: null,
+      locked_at: null,
+      props_locked_at: null,
+      scores: {},
+      prop_results: {},
+      prop_manual_overrides: {},
+      version: 1,
+      created_at: nowIso(),
+      updated_at: nowIso(),
+      cells: makeCells(),
+      prop_entries: [],
+    };
+    state.boards[slug] = board;
+    save(state);
+    return { status: 201, data: { board: publicBoard(board, true), slug: slug } };
+  };
+
+  MockSquaresAdapter.prototype.claim = async function (slug, body) {
+    const state = load();
+    const board = state.boards[slug];
+    if (!board) return { status: 404, data: { error: 'not_found' } };
+    if (state.forceConflict) {
+      state.forceConflict = false;
+      save(state);
+      const first = (body.cells && body.cells[0]) || { row: 0, col: 0 };
+      return {
+        status: 409,
+        data: {
+          error: 'conflict',
+          row: first.row,
+          col: first.col,
+          message: 'Row ' + (first.row + 1) + ' · Col ' + (first.col + 1) + ' was just claimed — board refreshed',
+        },
+      };
+    }
+    const check = Logic.validateClaim({
+      cells: board.cells,
+      wanted: body.cells,
+      guestToken: body.guest_token,
+      maxSquaresPerGuest: board.max_squares_per_guest,
+      status: board.status,
+    });
+    if (!check.ok) {
+      return { status: check.status || 400, data: check };
+    }
+    body.cells.forEach(function (item) {
+      const cell = board.cells.find(function (c) { return c.row_idx === item.row && c.col_idx === item.col; });
+      if (!cell) return;
+      cell.guest_token = body.guest_token;
+      cell.guest_name = body.guest_name;
+      cell.guest_initials = body.guest_initials;
+      cell.claimed_at = cell.claimed_at || nowIso();
+    });
+    bump(board);
+    save(state);
+    return { status: 200, data: { ok: true, version: board.version } };
+  };
+
+  MockSquaresAdapter.prototype.unclaim = async function (slug, body) {
+    const state = load();
+    const board = state.boards[slug];
+    if (!board) return { status: 404, data: { error: 'not_found' } };
+    if (board.status !== 'open') return { status: 409, data: { error: 'locked' } };
+    const cell = board.cells.find(function (c) { return c.row_idx === body.row && c.col_idx === body.col; });
+    if (!cell || cell.guest_token !== body.guest_token) return { status: 400, data: { error: 'not_owner' } };
+    cell.guest_token = null;
+    cell.guest_name = null;
+    cell.guest_initials = null;
+    cell.claimed_at = null;
+    bump(board);
+    save(state);
+    return { status: 200, data: { ok: true, version: board.version } };
+  };
+
+  function requireHost(board) {
+    const session = loadAuth();
+    if (!session || session.pending) return { status: 401, data: { error: 'unauthorized' } };
+    if (!board) return { status: 404, data: { error: 'not_found' } };
+    if (board.host_user_id !== session.user.id) return { status: 403, data: { error: 'forbidden' } };
+    return null;
+  }
+
+  MockSquaresAdapter.prototype.hostCell = async function (slug, body) {
+    const state = load();
+    const board = state.boards[slug];
+    const denied = requireHost(board);
+    if (denied) return denied;
+    if (board.status !== 'open') return { status: 409, data: { error: 'locked' } };
+    const cell = board.cells.find(function (c) { return c.row_idx === body.row && c.col_idx === body.col; });
+    if (!cell) return { status: 400, data: { error: 'coords' } };
+    if (body.action === 'clear') {
+      cell.guest_token = null;
+      cell.guest_name = null;
+      cell.guest_initials = null;
+      cell.claimed_at = null;
+    } else {
+      cell.guest_token = cell.guest_token || ('host-edit-' + uid());
+      cell.guest_name = body.guest_name;
+      cell.guest_initials = body.guest_initials;
+      cell.claimed_at = nowIso();
+    }
+    bump(board);
+    save(state);
+    return { status: 200, data: { ok: true, version: board.version } };
+  };
+
+  MockSquaresAdapter.prototype.hostLock = async function (slug, body) {
+    const state = load();
+    const board = state.boards[slug];
+    const denied = requireHost(board);
+    if (denied) return denied;
+    if (board.status !== 'open') return { status: 409, data: { error: 'already_locked' } };
+    board.status = 'locked';
+    board.locked_at = nowIso();
+    if (body && body.randomize) {
+      board.top_digits = Logic.fisherYates([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+      board.left_digits = Logic.fisherYates([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    }
+    bump(board);
+    save(state);
+    return { status: 200, data: { ok: true, version: board.version, top_digits: board.top_digits, left_digits: board.left_digits } };
+  };
+
+  MockSquaresAdapter.prototype.hostScores = async function (slug, body) {
+    const state = load();
+    const board = state.boards[slug];
+    const denied = requireHost(board);
+    if (denied) return denied;
+    board.scores = Object.assign({}, board.scores, body.scores || body);
+    if (board.scores.final) board.status = 'final';
+    else if (board.status === 'final') board.status = 'locked';
+    bump(board);
+    save(state);
+    return { status: 200, data: { ok: true, version: board.version, scores: board.scores, status: board.status } };
+  };
+
+  MockSquaresAdapter.prototype.hostSyncScore = async function (slug) {
+    const state = load();
+    const board = state.boards[slug];
+    const denied = requireHost(board);
+    if (denied) return denied;
+    return { status: 200, data: { ok: true, suggested_scores: state.liveScore.suggested_scores, event_name: state.liveScore.event_name } };
+  };
+
+  MockSquaresAdapter.prototype.submitProps = async function (slug, body) {
+    const state = load();
+    const board = state.boards[slug];
+    if (!board) return { status: 404, data: { error: 'not_found' } };
+    if (board.props_locked_at) return { status: 409, data: { error: 'props_locked' } };
+    board.prop_entries = board.prop_entries || [];
+    const idx = board.prop_entries.findIndex(function (e) { return e.guest_token === body.guest_token; });
+    const row = {
+      guest_token: body.guest_token,
+      guest_name: body.guest_name,
+      picks: body.picks || {},
+      tiebreaker_total: body.tiebreaker_total == null || body.tiebreaker_total === '' ? null : Number(body.tiebreaker_total),
+      submitted_at: nowIso(),
+    };
+    if (idx >= 0) board.prop_entries[idx] = row;
+    else board.prop_entries.push(row);
+    bump(board);
+    save(state);
+    return { status: 200, data: { ok: true, version: board.version } };
+  };
+
+  MockSquaresAdapter.prototype.hostPropsLock = async function (slug) {
+    const state = load();
+    const board = state.boards[slug];
+    const denied = requireHost(board);
+    if (denied) return denied;
+    board.props_locked_at = board.props_locked_at || nowIso();
+    bump(board);
+    save(state);
+    return { status: 200, data: { ok: true, version: board.version } };
+  };
+
+  MockSquaresAdapter.prototype.hostPropsGrade = async function (slug, body) {
+    const state = load();
+    const board = state.boards[slug];
+    const denied = requireHost(board);
+    if (denied) return denied;
+    board.prop_results = board.prop_results || {};
+    board.prop_manual_overrides = board.prop_manual_overrides || {};
+    if (body.clear) {
+      delete board.prop_results[body.prop_id];
+      delete board.prop_manual_overrides[body.prop_id];
+    } else {
+      board.prop_results[body.prop_id] = body.value;
+      board.prop_manual_overrides[body.prop_id] = body.value;
+    }
+    if (!board.props_locked_at) board.props_locked_at = nowIso();
+    bump(board);
+    save(state);
+    return { status: 200, data: { ok: true, version: board.version, prop_results: board.prop_results } };
+  };
+
+  MockSquaresAdapter.prototype.hostPropsSyncOfficial = async function (slug) {
+    const state = load();
+    const board = state.boards[slug];
+    const denied = requireHost(board);
+    if (denied) return denied;
+    const official = state.official || {};
+    const overrides = board.prop_manual_overrides || {};
+    board.prop_results = board.prop_results || {};
+    Object.keys(official).forEach(function (id) {
+      if (overrides[id]) return;
+      board.prop_results[id] = official[id];
+    });
+    if (!board.props_locked_at) board.props_locked_at = nowIso();
+    bump(board);
+    save(state);
+    return { status: 200, data: { ok: true, version: board.version, prop_results: board.prop_results } };
+  };
+
+  MockSquaresAdapter.prototype.seedSampleParty = async function (slug) {
+    const state = load();
+    let board = slug ? state.boards[slug] : null;
+    if (!board) {
+      const session = loadAuth();
+      if (!session || session.pending) {
+        await this.signIn({ email: 'host@example.com' });
+      }
+      const created = await this.createBoard({
+        title: 'Super Bowl LXI Party',
+        host_display_name: 'Tyler',
+        team_top: 'AFC',
+        team_left: 'NFC',
+        group_note: '$5/square — settle with host',
+        include_party_props: true,
+      });
+      slug = created.data.slug;
+      board = load().boards[slug];
+    }
+    const names = ['Sarah M.', 'Alex', 'Jordan', 'Riley', 'Casey', 'Morgan', 'Quinn', 'Avery'];
+    const fresh = load();
+    board = fresh.boards[slug];
+    let claimed = board.cells.filter(function (cell) { return cell.guest_token; }).length;
+    let seedIndex = 0;
+    for (let i = 0; i < board.cells.length && claimed < 42; i++) {
+      const cell = board.cells[i];
+      if (cell.guest_token) continue;
+      const name = names[seedIndex % names.length];
+      cell.guest_token = 'seed-' + seedIndex;
+      cell.guest_name = name;
+      cell.guest_initials = Logic.deriveInitials(name);
+      cell.claimed_at = nowIso();
+      claimed += 1;
+      seedIndex += 1;
+    }
+    const seeded = [
+      { guest_token: 'seed-0', guest_name: 'Sarah M.', picks: { coin_toss: 'heads', overtime: 'no', mvp_position: 'qb' }, tiebreaker_total: 47, submitted_at: nowIso() },
+      { guest_token: 'seed-1', guest_name: 'Alex', picks: { coin_toss: 'tails', overtime: 'no', mvp_position: 'wr_rb' }, tiebreaker_total: 44, submitted_at: nowIso() },
+    ];
+    const existingEntries = board.prop_entries || [];
+    seeded.forEach(function (row) {
+      if (!existingEntries.some(function (entry) { return entry.guest_token === row.guest_token; })) {
+        existingEntries.push(row);
+      }
+    });
+    board.prop_entries = existingEntries;
+    fresh.official = {
+      coin_toss: 'heads',
+      anthem_length: 'over_2',
+      first_score_type: 'touchdown',
+      first_scoring_team: 'team_top',
+      overtime: 'no',
+      mvp_position: 'qb',
+    };
+    bump(board);
+    save(fresh);
+    return { slug: slug, claimed: claimed };
+  };
+
+  MockSquaresAdapter.prototype.forceNextConflict = function () {
+    const state = load();
+    state.forceConflict = true;
+    save(state);
+  };
+
+  MockSquaresAdapter.prototype.applySandboxScores = async function (slug, scores, lockProps) {
+    const state = load();
+    const board = state.boards[slug];
+    if (!board) return;
+    if (!board.top_digits) {
+      board.status = 'locked';
+      board.locked_at = nowIso();
+      board.top_digits = [7, 0, 1, 2, 3, 4, 5, 6, 8, 9];
+      board.left_digits = [3, 4, 0, 1, 2, 5, 6, 7, 8, 9];
+    }
+    board.scores = scores || state.liveScore.suggested_scores;
+    if (board.scores.final) board.status = 'final';
+    if (lockProps) {
+      board.props_locked_at = nowIso();
+      board.prop_results = Object.assign({}, state.official, { longest_td: 'under_35_5', lead_changes: '3_4', gatorade_color: 'orange', halftime_opener: 'solo', anthem_length: 'over_2', first_score_type: 'touchdown', first_scoring_team: 'team_top' });
+    }
+    bump(board);
+    save(state);
+  };
+
+  MockSquaresAdapter.prototype.listSlugs = function () {
+    return Object.keys(load().boards);
+  };
+
+  root.MockSquaresAdapter = MockSquaresAdapter;
+  if (typeof module !== 'undefined' && module.exports) module.exports = MockSquaresAdapter;
+})(typeof globalThis !== 'undefined' ? globalThis : this);

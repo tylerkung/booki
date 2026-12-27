@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Super Bowl Squares — Booki</title>
+  <meta name="description" content="Create a free 10×10 Super Bowl Squares board, share the link, and let guests claim squares on their phone.">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon_io/favicon-32x32.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/squares/tokens.css">
+  <link rel="stylesheet" href="/squares/squares.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+</head>
+<body class="sq-body">
+  <div id="sq-app" class="sq-app">
+    <header class="sq-header">
+      <a class="sq-brand" href="/squares/">
+        <img src="/assets/logo-booki-wh.svg" alt="Booki">
+        <span class="sq-badge">FREE</span>
+      </a>
+      <div class="sq-header-actions" id="sq-header-actions"></div>
+    </header>
+    <main class="sq-main" id="sq-main"></main>
+  </div>
+  <div id="sq-layer"></div>
+  <script src="/squares/logic.js"></script>
+  <script src="/squares/props-template.js"></script>
+  <script src="/squares/mock-adapter.js"></script>
+  <script src="/squares/api.js"></script>
+  <script src="/squares/squares.js"></script>
+</body>
+</html>

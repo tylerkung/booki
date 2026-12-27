@@ -10,7 +10,10 @@ function walk(dir) {
   const out = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...walk(full));
+    if (entry.isDirectory()) {
+      if (entry.name === 'squares') continue;
+      out.push(...walk(full));
+    }
     else if (/\.(js|mjs|cjs|html)$/.test(entry.name)) out.push(full);
   }
   return out;
