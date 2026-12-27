@@ -283,8 +283,8 @@
       host_user_id: session.user.id,
       host_display_name: body.host_display_name || session.user.user_metadata.display_name || 'Host',
       title: body.title || 'Super Bowl LXI Party',
-      team_top: body.team_top || 'AFC',
-      team_left: body.team_left || 'NFC',
+      team_top: body.team_top || 'AFC Champ',
+      team_left: body.team_left || 'NFC Champ',
       group_note: body.group_note || null,
       max_squares_per_guest: body.max_squares_per_guest || null,
       include_party_props: body.include_party_props !== false,
@@ -313,15 +313,24 @@
     if (!board) return { status: 404, data: { error: 'not_found' } };
     if (state.forceConflict) {
       state.forceConflict = false;
-      save(state);
       const first = (body.cells && body.cells[0]) || { row: 0, col: 0 };
+      const stolen = board.cells.find(function (c) { return c.row_idx === first.row && c.col_idx === first.col; });
+      if (stolen && !stolen.guest_token) {
+        stolen.guest_token = 'conflict-bot';
+        stolen.guest_name = 'Alex';
+        stolen.guest_initials = 'ALE';
+        stolen.claimed_at = nowIso();
+        bump(board);
+      }
+      save(state);
       return {
         status: 409,
         data: {
           error: 'conflict',
           row: first.row,
           col: first.col,
-          message: 'Row ' + (first.row + 1) + ' · Col ' + (first.col + 1) + ' was just claimed — board refreshed',
+          taken: [{ row: first.row, col: first.col }],
+          message: Logic.conflictMessage([{ row: first.row, col: first.col }]),
         },
       };
     }
@@ -515,8 +524,8 @@
       const created = await this.createBoard({
         title: 'Super Bowl LXI Party',
         host_display_name: 'Tyler',
-        team_top: 'AFC',
-        team_left: 'NFC',
+        team_top: 'AFC Champ',
+        team_left: 'NFC Champ',
         group_note: '$5/square — settle with host',
         include_party_props: true,
       });

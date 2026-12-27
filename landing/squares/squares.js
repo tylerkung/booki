@@ -40,13 +40,16 @@
     tiebreaker: '',
     scoreDraft: {},
     hostCell: null,
+    checkoutOpen: false,
+    releaseCell: null,
+    identityEdit: false,
   };
 
   function defaultDraft() {
     return {
       title: 'Super Bowl LXI Party',
-      team_top: 'AFC',
-      team_left: 'NFC',
+      team_top: 'AFC Champ',
+      team_left: 'NFC Champ',
       group_note: '',
       max_squares_per_guest: null,
       include_party_props: true,
@@ -359,6 +362,10 @@
       html += '<p class="sq-help">Numbers locked ' + escapeHtml(formatLocal(b.locked_at)) + '</p>';
     }
 
+    if (!isHost() && state.guest.name && state.guest.initials) {
+      html += '<button type="button" class="sq-identity" data-act="edit-identity">Playing as ' +
+        escapeHtml(state.guest.name) + ' (' + escapeHtml(state.guest.initials) + ') · Edit</button>';
+    }
     html += '<div class="sq-desktop-split"><div>' + renderGrid(b, winner) + '</div>';
     html += '<aside class="sq-rail">' + renderClaimPanel() + '</aside></div>';
 
@@ -381,7 +388,10 @@
 
   function renderGrid(b, winner) {
     const locked = b.status !== 'open' && b.top_digits && b.left_digits;
-    let html = '<div class="sq-grid-wrap ' + (state.fit ? 'is-fit' : 'is-zoom') + '"><div class="sq-grid">';
+    let html = '<div class="sq-grid-wrap ' + (state.fit ? 'is-fit' : 'is-zoom') + '"><div class="sq-axis-board">' +
+      '<div class="sq-team-top">' + escapeHtml(b.team_top) + '</div>' +
+      '<div class="sq-team-left"><span>' + escapeHtml(b.team_left) + '</span></div>' +
+      '<div class="sq-grid">';
     html += '<div class="sq-axis sq-axis-corner"></div>';
     for (let c = 0; c < 10; c++) {
       const label = locked ? b.top_digits[c] : '?';
@@ -411,18 +421,17 @@
           '</button>';
       }
     }
-    html += '</div></div>';
-    html += '<p class="sq-help">' + escapeHtml(b.team_top) + ' across · ' + escapeHtml(b.team_left) + ' down · ' +
-      (locked ? 'digits locked' : 'Numbers randomize on lock') + '</p>';
+    html += '</div></div></div>';
+    html += '<p class="sq-help">' + (locked ? 'Digits locked' : 'Numbers randomize on lock') + '</p>';
     return html;
   }
 
   function renderClaimPanel() {
     const b = board();
     if (!b) return '';
-    const mineSelected = state.selected.length === 1 && cells().some(function (c) {
+    const mineSelected = Boolean(state.releaseCell) || (state.selected.length === 1 && cells().some(function (c) {
       return c.row_idx === state.selected[0].row && c.col_idx === state.selected[0].col && c.mine;
-    });
+    }));
     const kind = Logic.claimPanelKind({
       isHost: isHost(),
       status: b.status,
@@ -445,18 +454,57 @@
       return '<p class="sq-help">Claims are frozen.</p>' +
         (myClaimed().length ? '<p>You hold ' + myClaimed().length + ' squares.</p>' : '');
     }
-    if (kind === 'guest-release') {
-      return '<p>Your square · Row ' + (state.selected[0].row + 1) + ' · Col ' + (state.selected[0].col + 1) + '</p>' +
+    if (kind === 'guest-release' && state.releaseCell) {
+      return '<p>Your square · ' + Logic.coordLabel(state.releaseCell.row, state.releaseCell.col) + '</p>' +
         '<button class="sq-btn sq-btn-danger" data-act="release">Release Square</button>';
     }
-    const coords = state.selected.length === 1
-      ? ('Row ' + (state.selected[0].row + 1) + ' · Col ' + (state.selected[0].col + 1))
-      : (state.selected.length ? (state.selected.length + ' squares selected') : 'Tap open squares to claim');
-    return '<h2>' + escapeHtml(coords) + '</h2>' +
-      '<p class="sq-help">Numbers randomize on lock</p>' +
-      '<label class="sq-label">Name<input class="sq-guest-name" value="' + escapeHtml(state.guest.name) + '"></label>' +
-      '<label class="sq-label">Initials<input class="sq-guest-initials" maxlength="3" value="' + escapeHtml(state.guest.initials) + '"></label>' +
-      '<button class="sq-btn sq-btn-primary" data-act="claim"' + (state.selected.length ? '' : ' disabled') + '>Claim</button>';
+    if (state.checkoutOpen || state.identityEdit) {
+      return renderCheckoutSheet();
+    }
+    return '<p class="sq-help">Tap open squares to select them, then confirm from the checkout bar.</p>';
+  }
+
+  function guestReady() {
+    return Boolean(state.guest.name && state.guest.initials && state.guest.initials.length >= 2);
+  }
+
+  function selectedCoordText() {
+    return state.selected.map(function (item) {
+      return Logic.coordLabel(item.row, item.col);
+    }).join(', ');
+  }
+
+  function renderCheckoutSheet() {
+    const n = state.selected.length;
+    let html = '';
+    if (state.identityEdit && !state.checkoutOpen) {
+      html += '<h2>Edit your name</h2>';
+    } else {
+      html += '<h2>Confirm ' + n + ' square' + (n === 1 ? '' : 's') + '</h2>';
+      html += '<p class="sq-help">' + escapeHtml(selectedCoordText()) + '</p>';
+    }
+    html += '<label class="sq-label">Name<input class="sq-guest-name" value="' + escapeHtml(state.guest.name) + '"></label>' +
+      '<label class="sq-label">Initials<input class="sq-guest-initials" maxlength="3" value="' + escapeHtml(state.guest.initials) + '"></label>';
+    if (state.identityEdit && !state.checkoutOpen) {
+      html += '<button class="sq-btn sq-btn-primary" data-act="save-identity">Save</button>';
+    } else {
+      html += '<button class="sq-btn sq-btn-primary" data-act="claim">Confirm ' + n + ' Square' + (n === 1 ? '' : 's') + '</button>';
+    }
+    return html;
+  }
+
+  function checkoutLabel() {
+    const n = state.selected.length;
+    if (guestReady()) return 'Confirm ' + n + ' Square' + (n === 1 ? '' : 's');
+    return 'Continue (' + n + ')';
+  }
+
+  function checkoutSummary() {
+    const n = state.selected.length;
+    let text = n + ' square' + (n === 1 ? '' : 's') + ' selected';
+    const amount = board() ? Logic.parsePerSquareAmount(board().group_note) : null;
+    if (amount != null) text += ' · $' + (amount * n);
+    return text;
   }
 
   function renderHostControls(b) {
@@ -475,7 +523,7 @@
   function renderProps() {
     const b = board();
     if (!state.guest.name) {
-      return '<div class="sq-card"><h2>Join Party Props</h2>' +
+      return '<div class="sq-card sq-stack"><h2>Join Party Props</h2>' +
         '<label class="sq-label">Display name<input class="sq-guest-name" value=""></label>' +
         '<button class="sq-btn sq-btn-primary" data-act="save-guest">Continue</button></div>';
     }
@@ -498,7 +546,7 @@
       });
       html += '</div></div>';
     });
-    html += '<div class="sq-card"><h3>Tiebreaker: Total Combined Points</h3>' +
+    html += '<div class="sq-card sq-stack"><h3>Tiebreaker: Total Combined Points</h3>' +
       '<input class="sq-input" id="sq-tiebreaker" inputmode="numeric" placeholder="47" value="' + escapeHtml(state.tiebreaker) + '"></div>';
     html += '<div class="sq-sticky-bar"><span>' + picked + ' of 10 picked</span>' +
       '<button class="sq-btn sq-btn-primary" data-act="save-props">Save Picks</button></div>';
@@ -562,11 +610,26 @@
     let html = '';
     if (state.toast) html += '<div class="sq-toast">' + escapeHtml(state.toast) + '</div>';
 
-    const sheetOpen = state.view === 'board' && board() && state.tab === 'squares' && window.innerWidth < 900
-      && (state.selected.length || state.hostCell);
+    const guestCheckout = state.view === 'board' && board() && state.tab === 'squares' && !isHost()
+      && board().status === 'open' && state.selected.length > 0 && !state.checkoutOpen && !state.releaseCell;
+    const sheetOpen = window.innerWidth < 900 && state.view === 'board' && board() && state.tab === 'squares' && (
+      state.hostCell ||
+      state.releaseCell ||
+      state.checkoutOpen ||
+      state.identityEdit
+    );
     document.body.classList.toggle('sq-sheet-open', Boolean(sheetOpen));
+    document.body.classList.toggle('sq-checkout-open', Boolean(guestCheckout));
+    if (guestCheckout) {
+      html += '<div class="sq-sticky-bar sq-checkout-bar">' +
+        '<span>' + escapeHtml(checkoutSummary()) + '</span>' +
+        '<button class="sq-btn" data-act="clear-selection">Clear</button>' +
+        '<button class="sq-btn sq-btn-primary" data-act="checkout">' + escapeHtml(checkoutLabel()) + '</button>' +
+      '</div>';
+    }
     if (sheetOpen) {
-      html += '<div class="sq-sheet">' + renderClaimPanel() + '</div>';
+      html += '<div class="sq-overlay sq-sheet-overlay" data-act="close-sheet">' +
+        '<div class="sq-sheet" data-stop="1">' + closeButton('close-sheet') + renderClaimPanel() + '</div></div>';
     }
 
     if (state.modal === 'publish') html += renderPublishModal();
@@ -575,7 +638,9 @@
     if (state.modal === 'login-needed') html += renderLoginNeeded();
 
     if (state.runtime && state.runtime.sandbox && !state.sandboxHidden && state.sandboxOpen) {
-      html += '<div class="sq-sandbox is-open">' +
+      html += '<div class="sq-overlay sq-sandbox-overlay" data-act="sandbox-toggle"></div>' +
+        '<div class="sq-sandbox is-open">' +
+        closeButton('sandbox-toggle') +
         '<button class="sq-btn sq-sandbox-toggle" data-act="sandbox-toggle">Sandbox</button>' +
         '<button class="sq-btn" data-act="sandbox-role">' + (state.sandboxGuestMode ? 'Return to Host Mode' : 'Simulate Guest') + '</button>' +
         '<button class="sq-btn" data-act="sandbox-seed">Seed Sample Party (42/100)</button>' +
@@ -586,6 +651,14 @@
         '<button class="sq-btn sq-btn-ghost" data-act="sandbox-hide">Dismiss</button></div>';
     }
     layer.innerHTML = html;
+    if (state.modal && state.modal !== state._openedModal) {
+      const modal = layer.querySelector('.sq-modal');
+      if (modal) modal.scrollTop = 0;
+    }
+    state._openedModal = state.modal || null;
+    const sheet = layer.querySelector('.sq-sheet');
+    if (sheet && !state._sheetWasOpen) sheet.scrollTop = 0;
+    state._sheetWasOpen = Boolean(sheet);
   }
 
   function renderPublishModal() {
@@ -593,6 +666,7 @@
     const name = d.host_display_name || 'Host';
     if (state.confirmEmail) {
       return '<div class="sq-overlay" data-act="close-modal"><div class="sq-modal" data-stop="1">' +
+        closeButton('close-modal') +
         '<h2>Check your email to confirm your Booki account — your board draft is saved and will publish automatically when you click the link</h2>' +
         '<p class="sq-help">' + escapeHtml(state.confirmEmail) + '</p>' +
         '<button class="sq-btn sq-btn-primary" data-act="resend">Resend confirmation email</button>' +
@@ -601,6 +675,7 @@
         '</div></div>';
     }
     return '<div class="sq-overlay" data-act="close-modal"><div class="sq-modal" data-stop="1">' +
+      closeButton('close-modal') +
       '<p class="sq-chip">' + escapeHtml(d.title) + ' · Hosted by ' + escapeHtml(name) + '</p>' +
       '<div class="sq-seg"><button type="button" class="' + (state.publishTab === 'signup' ? 'is-on' : '') + '" data-act="tab-signup">Sign up</button>' +
       '<button type="button" class="' + (state.publishTab === 'login' ? 'is-on' : '') + '" data-act="tab-login">Log in</button></div>' +
@@ -613,7 +688,8 @@
   }
 
   function renderBoardsDrawer() {
-    let html = '<div class="sq-overlay" data-act="close-modal"><aside class="sq-drawer" data-stop="1"><h2>My Boards</h2>';
+    let html = '<div class="sq-overlay" data-act="close-modal"><aside class="sq-drawer" data-stop="1">' +
+      closeButton('close-modal') + '<h2>My Boards</h2>';
     if (!state.myBoards.length) html += '<p class="sq-help">No boards yet.</p>';
     state.myBoards.forEach(function (row) {
       const status = row.status === 'final' ? 'Final' : row.status === 'locked' ? 'Locked' : 'Open';
@@ -635,15 +711,41 @@
         '<label class="sq-label">' + label + ' ' + escapeHtml(board().team_left) +
         '<input data-score="' + key + '-left" inputmode="numeric" value="' + (sc.left == null ? '' : sc.left) + '"></label></div>';
     }
-    return '<div class="sq-overlay" data-act="close-modal"><div class="sq-modal" data-stop="1"><h2>Edit Scores</h2>' +
+    return '<div class="sq-overlay" data-act="close-modal"><div class="sq-modal" data-stop="1">' +
+      closeButton('close-modal') + '<h2>Edit Scores</h2>' +
       pair('q1', 'Q1') + pair('half', 'Half') + pair('q3', 'Q3') + pair('final', 'Final') +
       '<button class="sq-btn sq-btn-primary" data-act="save-scores">Save scores</button></div></div>';
   }
 
   function renderLoginNeeded() {
     return '<div class="sq-overlay" data-act="close-modal"><div class="sq-modal" data-stop="1">' +
+      closeButton('close-modal') +
       '<h2>Log in to see My Boards</h2>' +
       '<button class="sq-btn sq-btn-primary" data-act="open-publish-login">Log in</button></div></div>';
+  }
+
+  function closeButton(act) {
+    return '<button type="button" class="sq-close" data-act="' + act + '" aria-label="Close">×</button>';
+  }
+
+  function dismissOpenLayers() {
+    let changed = false;
+    if (state.modal) {
+      state.modal = null;
+      changed = true;
+    }
+    if (state.hostCell || state.releaseCell || state.checkoutOpen || state.identityEdit) {
+      state.hostCell = null;
+      state.releaseCell = null;
+      state.checkoutOpen = false;
+      state.identityEdit = false;
+      changed = true;
+    }
+    if (state.sandboxOpen) {
+      state.sandboxOpen = false;
+      changed = true;
+    }
+    if (changed) render();
   }
 
   function visibleField(selector) {
@@ -669,8 +771,8 @@
     const form = document.getElementById('sq-create-form');
     if (!form) return;
     state.draft.title = form.title.value.trim() || 'Super Bowl LXI Party';
-    state.draft.team_top = form.team_top.value.trim() || 'AFC';
-    state.draft.team_left = form.team_left.value.trim() || 'NFC';
+    state.draft.team_top = form.team_top.value.trim() || 'AFC Champ';
+    state.draft.team_left = form.team_left.value.trim() || 'NFC Champ';
     state.draft.group_note = form.group_note.value.trim();
     state.draft.include_party_props = form.include_party_props.checked;
   }
@@ -691,8 +793,14 @@
       cells: state.selected,
     });
     if (res.status === 409) {
-      toast((res.data && res.data.message) || 'That square was just claimed — board refreshed');
-      state.selected = [];
+      const taken = (res.data && res.data.taken) || (res.data && res.data.row != null ? [{ row: res.data.row, col: res.data.col }] : []);
+      toast((res.data && res.data.message) || Logic.conflictMessage(taken));
+      if (taken.length) {
+        state.selected = state.selected.filter(function (item) {
+          return !taken.some(function (hit) { return Number(hit.row) === item.row && Number(hit.col) === item.col; });
+        });
+      }
+      state.checkoutOpen = false;
       await refreshBoard();
       return;
     }
@@ -701,6 +809,7 @@
       return;
     }
     state.selected = [];
+    state.checkoutOpen = false;
     toast('Squares claimed');
     await refreshBoard();
   }
@@ -804,8 +913,7 @@
     const copyEl = event.target.closest('[data-copy]');
 
     if (event.target.classList.contains('sq-overlay') && !stop) {
-      state.modal = null;
-      renderLayer();
+      dismissOpenLayers();
       return;
     }
 
@@ -855,14 +963,23 @@
       }
       if (board().status !== 'open') return;
       if (cell.mine) {
-        state.selected = [{ row: row, col: col }];
+        state.releaseCell = { row: row, col: col };
+        state.selected = [];
+        state.checkoutOpen = false;
         render();
         return;
       }
       if (cell.claimed) return;
       const idx = state.selected.findIndex(function (s) { return s.row === row && s.col === col; });
       if (idx >= 0) state.selected.splice(idx, 1);
-      else state.selected.push({ row: row, col: col });
+      else {
+        const remaining = Logic.remainingAllowance(board().max_squares_per_guest, myClaimed().length);
+        if (state.selected.length >= remaining) {
+          toast('This board allows ' + board().max_squares_per_guest + ' squares per guest.');
+          return;
+        }
+        state.selected.push({ row: row, col: col });
+      }
       render();
       return;
     }
@@ -881,12 +998,29 @@
       state.modal = 'boards';
       renderLayer();
     }
-    if (act === 'close-modal') { state.modal = null; renderLayer(); }
+    if (act === 'close-modal' || act === 'close-sheet') { dismissOpenLayers(); return; }
     if (act === 'claim') onClaim();
+    if (act === 'clear-selection') { state.selected = []; render(); }
+    if (act === 'checkout') {
+      if (guestReady()) onClaim();
+      else { state.checkoutOpen = true; render(); }
+    }
+    if (act === 'edit-identity') { state.identityEdit = true; render(); }
+    if (act === 'save-identity') {
+      const nameInput = visibleField('.sq-guest-name');
+      const initInput = visibleField('.sq-guest-initials');
+      if (nameInput) state.guest.name = nameInput.value.trim();
+      if (initInput) state.guest.initials = Logic.normalizeInitials(initInput.value) || Logic.deriveInitials(state.guest.name);
+      if (!guestReady()) { toast('Enter your name and 2–3 initials'); return; }
+      saveGuest();
+      state.identityEdit = false;
+      render();
+    }
     if (act === 'release') {
-      const sel = state.selected[0];
+      const sel = state.releaseCell;
+      if (!sel) return;
       await state.runtime.api.unclaim(state.slug, { guest_token: state.guest.token, row: sel.row, col: sel.col });
-      state.selected = [];
+      state.releaseCell = null;
       await refreshBoard();
     }
     if (act === 'lock-only' || act === 'lock-rand') {
@@ -1032,6 +1166,10 @@
       if (state.slug) await refreshBoard();
       else render();
     }
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') dismissOpenLayers();
   });
 
   document.addEventListener('submit', function (event) {

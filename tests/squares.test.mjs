@@ -60,7 +60,22 @@ const conflict = Logic.validateClaim({
 assert.equal(conflict.ok, false);
 assert.equal(conflict.error, 'conflict');
 assert.equal(conflict.status, 409);
-assert.match(conflict.message, /Row 1 · Col 1 was just claimed/);
+assert.match(conflict.message, /R1·C1 was just claimed/);
+assert.deepEqual(conflict.taken, [{ row: 0, col: 0 }]);
+
+openCells[11].guest_token = 'other-guest';
+const multiConflict = Logic.validateClaim({
+  cells: openCells,
+  wanted: [{ row: 0, col: 0 }, { row: 1, col: 1 }],
+  guestToken: 'me',
+  status: 'open',
+});
+assert.equal(multiConflict.taken.length, 2);
+assert.match(multiConflict.message, /R1·C1, R2·C2 were just claimed/);
+
+assert.equal(Logic.parsePerSquareAmount('$5/square — settle with host'), 5);
+assert.equal(Logic.remainingAllowance(2, 1), 1);
+assert.equal(Logic.coordLabel(3, 6), 'R4·C7');
 
 const twoOwned = openCells.map((cell) => Object.assign({}, cell));
 twoOwned[1].guest_token = 'me';
@@ -120,6 +135,13 @@ for (const from of ['/squares', '/squares/', '/squares/*']) {
   assert.match(block.slice(0, 180), /status = 200/);
 }
 
+const css = fs.readFileSync(new URL('../landing/squares/squares.css', import.meta.url), 'utf8');
+assert.match(css, /\.sq-modal[\s\S]*max-height:\s*85dvh/);
+assert.match(css, /calc\(28px \+ env\(safe-area-inset-bottom, 0px\)\)/);
+assert.match(css, /\.sq-label \{ display: flex; flex-direction: column; gap: 6px;/);
+assert.match(css, /gap: 16px/);
+assert.match(css, /\.sq-modal \.sq-btn-primary[\s\S]*width: 100%/);
+
 const page = fs.readFileSync(new URL('../landing/squares/index.html', import.meta.url), 'utf8');
 assert.match(page, /href="\/squares\/tokens.css"/);
 assert.match(page, /src="\/squares\/squares.js"/);
@@ -131,6 +153,18 @@ assert.match(app, /claimPanelKind/);
 assert.match(app, /Host Mode · tap a square to edit or assign/);
 assert.match(app, /Return to Host Mode/);
 assert.match(app, /Enter a valid email address/);
+assert.match(app, /aria-label="Close"/);
+assert.match(app, /Confirm ' \+ n \+ ' Square/);
+assert.match(app, /Playing as /);
+assert.match(app, /clear-selection/);
+assert.match(app, /team_top: 'AFC Champ'/);
+assert.match(app, /team_left: 'NFC Champ'/);
+assert.match(app, /sq-team-top/);
+assert.match(app, /sq-team-left/);
+assert.match(css, /\.sq-team-left span \{[\s\S]*writing-mode: vertical-rl/);
+assert.match(app, /event.key === 'Escape'/);
+assert.match(css, /\.sq-close \{[\s\S]*min-width: 44px/);
+assert.match(css, /min-height: 44px/);
 assert.equal(app.includes('Simulate Guest / Switch Role'), false);
 
 const mock = fs.readFileSync(new URL('../landing/squares/mock-adapter.js', import.meta.url), 'utf8');

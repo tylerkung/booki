@@ -436,7 +436,7 @@ The app is **local-first** with cloud sync:
 
 ### Super Bowl Squares Iteration 1 (December 27, 2026, not deployed)
 
-- Free mobile-first web app at `/squares`. Create a 10×10 board, publish with a Booki account, share the link. Guests claim squares with a name only.
+- Free mobile-first web app at `/squares`. Create a 10×10 board, publish with a Booki account, share the link. Guests multi-select squares on the grid and confirm from a sticky checkout bar. Default team names are AFC Champ and NFC Champ.
 - Party Props is a fixed 10-pick Super Bowl LXI novelty sheet with a combined-points tiebreaker. Other guests' picks stay hidden until the host locks props.
 - Migration `073_super_bowl_squares.sql` and Edge Function `squares-api` are in the repo and are not applied or deployed. Netlify previews simulate the backend in `localStorage` until those land.
 - Visual tokens live in `landing/squares/tokens.css` so a later design pass can restyle without rewriting the claim and scoring logic.

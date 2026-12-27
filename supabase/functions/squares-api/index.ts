@@ -284,8 +284,8 @@ async function handleCreateBoard(req: Request, body: Json): Promise<Response> {
 
   const title = sanitizeName(body.title) || 'Super Bowl LXI Party';
   const hostDisplay = sanitizeName(body.host_display_name) || 'Host';
-  const teamTop = sanitizeName(body.team_top) || 'AFC';
-  const teamLeft = sanitizeName(body.team_left) || 'NFC';
+  const teamTop = sanitizeName(body.team_top) || 'AFC Champ';
+  const teamLeft = sanitizeName(body.team_left) || 'NFC Champ';
   const groupNote = typeof body.group_note === 'string' ? body.group_note.trim().slice(0, 140) : null;
   let maxSquares: number | null = null;
   if (body.max_squares_per_guest != null && body.max_squares_per_guest !== '') {
@@ -339,13 +339,19 @@ function rpcConflict(result: Json): Response | null {
   if (result.ok === true) return null;
   const error = String(result.error || 'error');
   if (error === 'conflict') {
+    const taken = Array.isArray(result.taken) ? result.taken as Array<{ row?: number; col?: number }> : [];
     const row = Number(result.row);
     const col = Number(result.col);
+    const labels = (taken.length ? taken : [{ row, col }]).map((item) => `R${Number(item.row) + 1}·C${Number(item.col) + 1}`);
+    const message = labels.length > 1
+      ? `${labels.join(', ')} were just claimed — board refreshed`
+      : `${labels[0]} was just claimed — board refreshed`;
     return jsonResponse({
       error: 'conflict',
       row,
       col,
-      message: `Row ${row + 1} · Col ${col + 1} was just claimed — board refreshed`,
+      taken: taken.length ? taken : [{ row, col }],
+      message,
     }, 409);
   }
   if (error === 'max_squares') {

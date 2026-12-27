@@ -119,6 +119,7 @@
     }
 
     const byKey = {};
+    const taken = [];
     cells.forEach(function (cell) {
       byKey[cell.row_idx + ':' + cell.col_idx] = cell;
     });
@@ -131,15 +132,21 @@
       }
       const existing = byKey[row + ':' + col];
       if (existing && existing.guest_token && existing.guest_token !== guestToken) {
-        return {
-          ok: false,
-          error: 'conflict',
-          status: 409,
-          row: row,
-          col: col,
-          message: 'Row ' + (row + 1) + ' · Col ' + (col + 1) + ' was just claimed — board refreshed',
-        };
+        taken.push({ row: row, col: col });
       }
+    }
+
+    if (taken.length) {
+      const first = taken[0];
+      return {
+        ok: false,
+        error: 'conflict',
+        status: 409,
+        row: first.row,
+        col: first.col,
+        taken: taken,
+        message: conflictMessage(taken),
+      };
     }
 
     const already = guestCells(cells, guestToken).length;
@@ -285,6 +292,31 @@
    * Which claim/host panel to show. Host Mode never falls through to the
    * guest Claim form, including after Edit or Clear Square.
    */
+  function coordLabel(row, col) {
+    return 'R' + (Number(row) + 1) + '·C' + (Number(col) + 1);
+  }
+
+  function conflictMessage(taken) {
+    const list = (taken || []).map(function (item) {
+      return coordLabel(item.row, item.col);
+    });
+    if (!list.length) return 'A square was just claimed — board refreshed';
+    if (list.length === 1) return list[0] + ' was just claimed — board refreshed';
+    return list.join(', ') + ' were just claimed — board refreshed';
+  }
+
+  function parsePerSquareAmount(note) {
+    const match = String(note || '').match(/\$(\d+(?:\.\d+)?)/);
+    if (!match) return null;
+    const amount = Number(match[1]);
+    return Number.isFinite(amount) ? amount : null;
+  }
+
+  function remainingAllowance(maxSquares, alreadyClaimed) {
+    if (maxSquares == null || maxSquares === '' || Number(maxSquares) <= 0) return Infinity;
+    return Math.max(0, Number(maxSquares) - Number(alreadyClaimed || 0));
+  }
+
   function claimPanelKind(opts) {
     const isHost = Boolean(opts && opts.isHost);
     const status = (opts && opts.status) || 'open';
@@ -317,6 +349,10 @@
     sharePath: sharePath,
     isValidEmail: isValidEmail,
     claimPanelKind: claimPanelKind,
+    coordLabel: coordLabel,
+    conflictMessage: conflictMessage,
+    parsePerSquareAmount: parsePerSquareAmount,
+    remainingAllowance: remainingAllowance,
   };
 
   root.SquaresLogic = api;

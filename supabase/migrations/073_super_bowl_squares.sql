@@ -20,8 +20,8 @@ CREATE TABLE IF NOT EXISTS public.squares_boards (
     host_user_id uuid NOT NULL,
     host_display_name text NOT NULL,
     title text NOT NULL,
-    team_top text NOT NULL DEFAULT 'AFC',
-    team_left text NOT NULL DEFAULT 'NFC',
+    team_top text NOT NULL DEFAULT 'AFC Champ',
+    team_left text NOT NULL DEFAULT 'NFC Champ',
     group_note text,
     max_squares_per_guest integer,
     include_party_props boolean NOT NULL DEFAULT true,
@@ -178,6 +178,7 @@ DECLARE
     already integer;
     adding integer := 0;
     next_version bigint;
+    taken jsonb := '[]'::jsonb;
 BEGIN
     IF p_guest_token IS NULL OR length(trim(p_guest_token)) < 8 THEN
         RETURN jsonb_build_object('ok', false, 'error', 'guest_token');
@@ -226,18 +227,23 @@ BEGIN
         END IF;
 
         IF existing.guest_token IS NOT NULL AND existing.guest_token <> p_guest_token THEN
-            RETURN jsonb_build_object(
-                'ok', false,
-                'error', 'conflict',
-                'row', r,
-                'col', c
-            );
+            taken := taken || jsonb_build_array(jsonb_build_object('row', r, 'col', c));
         END IF;
 
         IF existing.guest_token IS NULL THEN
             adding := adding + 1;
         END IF;
     END LOOP;
+
+    IF jsonb_array_length(taken) > 0 THEN
+        RETURN jsonb_build_object(
+            'ok', false,
+            'error', 'conflict',
+            'row', (taken->0->>'row')::integer,
+            'col', (taken->0->>'col')::integer,
+            'taken', taken
+        );
+    END IF;
 
     IF board.max_squares_per_guest IS NOT NULL
        AND already + adding > board.max_squares_per_guest THEN
