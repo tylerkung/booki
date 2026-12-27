@@ -5,14 +5,27 @@
 (function (root) {
   const STORE_KEY = 'booki_squares_sandbox_v1';
   const AUTH_KEY = 'booki_squares_sandbox_auth';
+  const HOST_AUTH_KEY = 'booki_squares_sandbox_host_auth';
   const Logic = root.SquaresLogic;
+  const SAMPLE_OFFICIAL = {
+    coin_toss: 'heads',
+    anthem_length: 'over_2',
+    first_score_type: 'touchdown',
+    first_scoring_team: 'team_top',
+    halftime_opener: 'solo',
+    longest_td: 'under_35_5',
+    lead_changes: '3_4',
+    overtime: 'no',
+    gatorade_color: 'orange',
+    mvp_position: 'qb',
+  };
 
   function nowIso() { return new Date().toISOString(); }
 
   function emptyState() {
     return {
       boards: {},
-      official: {},
+      official: Object.assign({}, SAMPLE_OFFICIAL),
       liveScore: {
         event_name: 'Super Bowl LXI',
         suggested_scores: {
@@ -31,7 +44,11 @@
       const raw = localStorage.getItem(STORE_KEY);
       if (!raw) return emptyState();
       const parsed = JSON.parse(raw);
-      return Object.assign(emptyState(), parsed);
+      const state = Object.assign(emptyState(), parsed);
+      if (!state.official || !Object.keys(state.official).length) {
+        state.official = Object.assign({}, SAMPLE_OFFICIAL);
+      }
+      return state;
     } catch (e) {
       return emptyState();
     }
@@ -156,6 +173,25 @@
   MockSquaresAdapter.prototype.clearSession = async function () {
     saveAuth(null);
     return { error: null };
+  };
+
+  MockSquaresAdapter.prototype.stashHostSession = async function () {
+    const session = loadAuth();
+    if (session && !session.pending) {
+      localStorage.setItem(HOST_AUTH_KEY, JSON.stringify(session));
+    }
+    return { error: null };
+  };
+
+  MockSquaresAdapter.prototype.restoreHostSession = async function () {
+    try {
+      const saved = JSON.parse(localStorage.getItem(HOST_AUTH_KEY) || 'null');
+      if (saved && saved.user && saved.user.id) {
+        saveAuth(saved);
+        return { data: { session: saved }, error: null };
+      }
+    } catch (e) { /* ignore */ }
+    return { data: { session: null }, error: { message: 'No saved host session' } };
   };
 
   MockSquaresAdapter.prototype.resend = async function () {
@@ -514,14 +550,7 @@
       }
     });
     board.prop_entries = existingEntries;
-    fresh.official = {
-      coin_toss: 'heads',
-      anthem_length: 'over_2',
-      first_score_type: 'touchdown',
-      first_scoring_team: 'team_top',
-      overtime: 'no',
-      mvp_position: 'qb',
-    };
+    fresh.official = Object.assign({}, SAMPLE_OFFICIAL, fresh.official || {});
     bump(board);
     save(fresh);
     return { slug: slug, claimed: claimed };

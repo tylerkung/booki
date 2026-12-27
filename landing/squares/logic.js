@@ -277,6 +277,23 @@
     return '/squares/' + encodeURIComponent(slug);
   }
 
+  function isValidEmail(value) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(value || '').trim());
+  }
+
+  /**
+   * Which claim/host panel to show. Host Mode never falls through to the
+   * guest Claim form, including after Edit or Clear Square.
+   */
+  function claimPanelKind(opts) {
+    const isHost = Boolean(opts && opts.isHost);
+    const status = (opts && opts.status) || 'open';
+    if (status !== 'open') return 'frozen';
+    if (isHost) return opts.hostCell ? 'host-edit' : 'host-idle';
+    if (opts && opts.mineSelected) return 'guest-release';
+    return 'guest-claim';
+  }
+
   const api = {
     PROP_IDS: PROP_IDS,
     QUARTERS: QUARTERS,
@@ -298,6 +315,8 @@
     boardEtag: boardEtag,
     parseSlugFromLocation: parseSlugFromLocation,
     sharePath: sharePath,
+    isValidEmail: isValidEmail,
+    claimPanelKind: claimPanelKind,
   };
 
   root.SquaresLogic = api;

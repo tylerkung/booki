@@ -97,6 +97,17 @@ assert.equal(Props.PROP_IDS.length, 10);
 assert.deepEqual(Props.PROP_IDS, Logic.PROP_IDS);
 assert.equal(Props.labeledProps('AFC', 'NFC')[3].options[0].label, 'AFC');
 
+assert.equal(Logic.claimPanelKind({ isHost: true, status: 'open', hostCell: { row: 4, col: 4 } }), 'host-edit');
+assert.equal(Logic.claimPanelKind({ isHost: true, status: 'open', hostCell: null }), 'host-idle');
+assert.equal(Logic.claimPanelKind({ isHost: true, status: 'open', hostCell: null, mineSelected: true }), 'host-idle');
+assert.equal(Logic.claimPanelKind({ isHost: false, status: 'open', mineSelected: false }), 'guest-claim');
+assert.equal(Logic.claimPanelKind({ isHost: false, status: 'locked' }), 'frozen');
+
+assert.equal(Logic.isValidEmail('tyler@example.com'), true);
+assert.equal(Logic.isValidEmail('not-an-email'), false);
+assert.equal(Logic.isValidEmail(''), false);
+assert.equal(Logic.isValidEmail('a@b'), false);
+
 assert.equal(Logic.parseSlugFromLocation({ pathname: '/squares/party-ab12', search: '' }), 'party-ab12');
 assert.equal(Logic.parseSlugFromLocation({ pathname: '/squares/', search: '?b=party-ab12' }), 'party-ab12');
 assert.equal(Logic.parseSlugFromLocation({ pathname: '/squares/', search: '' }), '');
@@ -114,6 +125,19 @@ assert.match(page, /href="\/squares\/tokens.css"/);
 assert.match(page, /src="\/squares\/squares.js"/);
 assert.equal(fs.existsSync(new URL('../landing/squares/tokens.css', import.meta.url)), true);
 assert.equal(fs.existsSync(new URL('../landing/squares/mock-adapter.js', import.meta.url)), true);
+
+const app = fs.readFileSync(new URL('../landing/squares/squares.js', import.meta.url), 'utf8');
+assert.match(app, /claimPanelKind/);
+assert.match(app, /Host Mode · tap a square to edit or assign/);
+assert.match(app, /Return to Host Mode/);
+assert.match(app, /Enter a valid email address/);
+assert.equal(app.includes('Simulate Guest / Switch Role'), false);
+
+const mock = fs.readFileSync(new URL('../landing/squares/mock-adapter.js', import.meta.url), 'utf8');
+assert.match(mock, /SAMPLE_OFFICIAL/);
+assert.match(mock, /stashHostSession/);
+assert.match(mock, /restoreHostSession/);
+assert.match(mock, /coin_toss: 'heads'/);
 
 const forbidden = [
   'standings',

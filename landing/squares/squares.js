@@ -27,6 +27,10 @@
     publishTab: 'signup',
     publishBusy: false,
     confirmEmail: '',
+    publishEmail: '',
+    publishPassword: '',
+    publishError: '',
+    sandboxGuestMode: false,
     myBoards: [],
     toast: '',
     pollTimer: null,
@@ -238,6 +242,9 @@
     const el = document.getElementById('sq-header-actions');
     const bits = [];
     if (state.view === 'board' && isHost()) bits.push('<span class="sq-chip sq-chip-host">Host Mode</span>');
+    if (state.runtime && state.runtime.sandbox && !state.sandboxHidden) {
+      bits.push('<button class="sq-btn sq-sandbox-toggle" data-act="sandbox-toggle">Sandbox</button>');
+    }
     if (state.view === 'board') bits.push('<button class="sq-btn" data-act="share">Share Link</button>');
     bits.push('<button class="sq-btn" data-act="my-boards">My Boards</button>');
     el.innerHTML = bits.join('');
@@ -413,22 +420,32 @@
   function renderClaimPanel() {
     const b = board();
     if (!b) return '';
-    if (state.hostCell && isHost() && b.status === 'open') {
+    const mineSelected = state.selected.length === 1 && cells().some(function (c) {
+      return c.row_idx === state.selected[0].row && c.col_idx === state.selected[0].col && c.mine;
+    });
+    const kind = Logic.claimPanelKind({
+      isHost: isHost(),
+      status: b.status,
+      hostCell: state.hostCell,
+      mineSelected: mineSelected,
+    });
+    if (kind === 'host-edit') {
       const cell = cells().find(function (c) { return c.row_idx === state.hostCell.row && c.col_idx === state.hostCell.col; }) || {};
       return '<h2>Row ' + (state.hostCell.row + 1) + ' · Col ' + (state.hostCell.col + 1) + '</h2>' +
+        '<p class="sq-help">Host Mode · edit or assign this square</p>' +
         '<label class="sq-label">Name<input class="sq-host-name" value="' + escapeHtml(cell.guest_name || '') + '"></label>' +
         '<label class="sq-label">Initials<input class="sq-host-initials" maxlength="3" value="' + escapeHtml(cell.guest_initials || '') + '"></label>' +
         '<div class="sq-host-bar"><button class="sq-btn sq-btn-primary" data-act="host-edit">Edit</button>' +
         '<button class="sq-btn sq-btn-danger" data-act="host-clear">Clear Square</button></div>';
     }
-    if (b.status !== 'open') {
+    if (kind === 'host-idle') {
+      return '<p class="sq-help">Host Mode · tap a square to edit or assign</p>';
+    }
+    if (kind === 'frozen') {
       return '<p class="sq-help">Claims are frozen.</p>' +
         (myClaimed().length ? '<p>You hold ' + myClaimed().length + ' squares.</p>' : '');
     }
-    const mineSelected = state.selected.length === 1 && cells().some(function (c) {
-      return c.row_idx === state.selected[0].row && c.col_idx === state.selected[0].col && c.mine;
-    });
-    if (mineSelected) {
+    if (kind === 'guest-release') {
       return '<p>Your square · Row ' + (state.selected[0].row + 1) + ' · Col ' + (state.selected[0].col + 1) + '</p>' +
         '<button class="sq-btn sq-btn-danger" data-act="release">Release Square</button>';
     }
@@ -557,19 +574,16 @@
     if (state.modal === 'scores') html += renderScoresModal();
     if (state.modal === 'login-needed') html += renderLoginNeeded();
 
-    if (state.runtime && state.runtime.sandbox && !state.sandboxHidden) {
-      html += '<div class="sq-sandbox' + (state.sandboxOpen ? ' is-open' : '') + '">' +
-        '<button class="sq-btn sq-sandbox-toggle" data-act="sandbox-toggle">Sandbox</button>';
-      if (state.sandboxOpen) {
-        html += '<button class="sq-btn" data-act="sandbox-role">Simulate Guest / Switch Role</button>' +
-          '<button class="sq-btn" data-act="sandbox-seed">Seed Sample Party (42/100)</button>' +
-          '<button class="sq-btn" data-act="sandbox-conflict">Force 409 conflict</button>' +
-          '<button class="sq-btn" data-act="sandbox-lock">Jump to locked + scores</button>' +
-          '<button class="sq-btn" data-act="sandbox-props">Jump to props leaderboard</button>' +
-          '<button class="sq-btn" data-act="sandbox-confirm">Preview email confirm</button>' +
-          '<button class="sq-btn sq-btn-ghost" data-act="sandbox-hide">Dismiss</button>';
-      }
-      html += '</div>';
+    if (state.runtime && state.runtime.sandbox && !state.sandboxHidden && state.sandboxOpen) {
+      html += '<div class="sq-sandbox is-open">' +
+        '<button class="sq-btn sq-sandbox-toggle" data-act="sandbox-toggle">Sandbox</button>' +
+        '<button class="sq-btn" data-act="sandbox-role">' + (state.sandboxGuestMode ? 'Return to Host Mode' : 'Simulate Guest') + '</button>' +
+        '<button class="sq-btn" data-act="sandbox-seed">Seed Sample Party (42/100)</button>' +
+        '<button class="sq-btn" data-act="sandbox-conflict">Force 409 conflict</button>' +
+        '<button class="sq-btn" data-act="sandbox-lock">Jump to locked + scores</button>' +
+        '<button class="sq-btn" data-act="sandbox-props">Jump to props leaderboard</button>' +
+        '<button class="sq-btn" data-act="sandbox-confirm">Preview email confirm</button>' +
+        '<button class="sq-btn sq-btn-ghost" data-act="sandbox-hide">Dismiss</button></div>';
     }
     layer.innerHTML = html;
   }
@@ -591,8 +605,9 @@
       '<div class="sq-seg"><button type="button" class="' + (state.publishTab === 'signup' ? 'is-on' : '') + '" data-act="tab-signup">Sign up</button>' +
       '<button type="button" class="' + (state.publishTab === 'login' ? 'is-on' : '') + '" data-act="tab-login">Log in</button></div>' +
       (state.publishTab === 'signup' ? '<label class="sq-label">Display Name<input id="sq-pub-name" value="' + escapeHtml(d.host_display_name) + '"></label>' : '') +
-      '<label class="sq-label">Email<input id="sq-pub-email" type="email"></label>' +
-      '<label class="sq-label">Password<input id="sq-pub-pass" type="password"></label>' +
+      '<label class="sq-label">Email<input id="sq-pub-email" type="email" value="' + escapeHtml(state.publishEmail) + '" autocomplete="email"></label>' +
+      (state.publishError ? '<p class="sq-error" id="sq-pub-error">' + escapeHtml(state.publishError) + '</p>' : '') +
+      '<label class="sq-label">Password<input id="sq-pub-pass" type="password" value="' + escapeHtml(state.publishPassword) + '" autocomplete="current-password"></label>' +
       '<button class="sq-btn sq-btn-primary" data-act="publish">' + (state.publishBusy ? 'Publishing…' : 'Publish &amp; Copy Share Link') + '</button>' +
       '</div></div>';
   }
@@ -661,6 +676,7 @@
   }
 
   async function onClaim() {
+    if (isHost()) return;
     const nameInput = visibleField('.sq-guest-name');
     const initInput = visibleField('.sq-guest-initials');
     if (nameInput) state.guest.name = nameInput.value.trim();
@@ -709,11 +725,23 @@
   }
 
   async function onPublish() {
-    const email = (document.getElementById('sq-pub-email') || {}).value || '';
+    const email = ((document.getElementById('sq-pub-email') || {}).value || '').trim();
     const password = (document.getElementById('sq-pub-pass') || {}).value || '';
     const nameEl = document.getElementById('sq-pub-name');
     if (nameEl) state.draft.host_display_name = nameEl.value.trim();
-    if (!email || !password) { toast('Email and password are required'); return; }
+    state.publishEmail = email;
+    state.publishPassword = password;
+    if (!email || !password) {
+      state.publishError = 'Email and password are required';
+      renderLayer();
+      return;
+    }
+    if (!Logic.isValidEmail(email)) {
+      state.publishError = 'Enter a valid email address';
+      renderLayer();
+      return;
+    }
+    state.publishError = '';
     state.publishBusy = true;
     renderLayer();
 
@@ -905,11 +933,13 @@
         guest_name: name, guest_initials: initials,
       });
       state.hostCell = null;
+      state.selected = [];
       await refreshBoard();
     }
     if (act === 'host-clear') {
       await state.runtime.api.hostCell(state.slug, { action: 'clear', row: state.hostCell.row, col: state.hostCell.col });
       state.hostCell = null;
+      state.selected = [];
       await refreshBoard();
     }
     if (act === 'save-guest') {
@@ -940,25 +970,35 @@
       await state.runtime.api.hostPropsSyncOfficial(state.slug);
       await refreshBoard();
     }
-    if (act === 'tab-signup') { state.publishTab = 'signup'; state.confirmEmail = ''; renderLayer(); }
-    if (act === 'tab-login' || act === 'switch-login') { state.publishTab = 'login'; state.confirmEmail = ''; state.modal = 'publish'; renderLayer(); }
+    if (act === 'tab-signup') { state.publishTab = 'signup'; state.confirmEmail = ''; state.publishError = ''; renderLayer(); }
+    if (act === 'tab-login' || act === 'switch-login') { state.publishTab = 'login'; state.confirmEmail = ''; state.publishError = ''; state.modal = 'publish'; renderLayer(); }
     if (act === 'open-publish-login') { state.modal = 'publish'; state.publishTab = 'login'; renderLayer(); }
     if (act === 'publish') onPublish();
     if (act === 'resend') {
       await state.runtime.auth.resend(state.confirmEmail);
       toast('Confirmation email sent');
     }
-    if (act === 'sandbox-toggle') { state.sandboxOpen = !state.sandboxOpen; renderLayer(); }
-    if (act === 'sandbox-hide') { state.sandboxHidden = true; renderLayer(); }
+    if (act === 'sandbox-toggle') { state.sandboxOpen = !state.sandboxOpen; render(); }
+    if (act === 'sandbox-hide') { state.sandboxHidden = true; state.sandboxOpen = false; render(); }
     if (act === 'sandbox-role') {
-      state.guest = { token: uuid(), name: 'Guest ' + Math.floor(Math.random() * 90 + 10), initials: '' };
-      state.guest.initials = Logic.deriveInitials(state.guest.name);
-      saveGuest();
       state.selected = [];
       state.hostCell = null;
-      await state.runtime.auth.clearSession();
-      state.session = null;
-      toast('Now acting as a guest');
+      if (state.sandboxGuestMode) {
+        if (state.runtime.auth.restoreHostSession) await state.runtime.auth.restoreHostSession();
+        state.session = await state.runtime.auth.getSession();
+        state.sandboxGuestMode = false;
+        toast('Returned to Host Mode');
+      } else {
+        if (state.runtime.auth.stashHostSession) await state.runtime.auth.stashHostSession();
+        state.guest = { token: uuid(), name: 'Guest ' + Math.floor(Math.random() * 90 + 10), initials: '' };
+        state.guest.initials = Logic.deriveInitials(state.guest.name);
+        saveGuest();
+        await state.runtime.auth.clearSession();
+        state.session = null;
+        state.sandboxGuestMode = true;
+        toast('Now acting as a guest');
+      }
+      state.sandboxOpen = false;
       if (state.slug) await refreshBoard();
       else render();
     }
