@@ -117,6 +117,28 @@
   status = 301
   force = true
 
+# Super Bowl picks. The file stays super-bowl-picks.html so pretty URLs serve
+# /super-bowl-picks with 200. The .html copy and two alternate slugs 301 here.
+# force keeps the real file from shadowing the .html rule. The clean path is
+# not a source, so this does not loop.
+[[redirects]]
+  from = "/super-bowl-picks.html"
+  to = "/super-bowl-picks"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/super-bowl"
+  to = "/super-bowl-picks"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/super-bowl-lxi"
+  to = "/super-bowl-picks"
+  status = 301
+  force = true
+
 # Canonical cleanup (backlog #12). Same pattern as the cluster .html rules above:
 # force = true because the .html file exists at the source path. Each target is a
 # clean pretty URL that is not a source, so none of these loop.
