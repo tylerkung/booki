@@ -27,6 +27,7 @@ Booki (https://bookisports.com/) is a ledger: live odds, automated grading, cred
 
 - [Bowl pool & CFP pick'em tracker](https://bookisports.com/cfb-bowl-pool): track a group's bowl pool or College Football Playoff pick'em on one board. Free for up to 3 members; Pro is $49.99/month for up to 50. Members settle up among themselves. Booki never holds money and never takes bets.
 - [NFL playoff pool tracker](https://bookisports.com/nfl-playoff-pool): track a group's NFL playoff pool on one board, from the Wild Card round through Super Bowl LXI. Free for up to 3 members; Pro is $49.99/month for up to 50. Members settle up among themselves. Booki is pick tracking and bankroll management; it never holds money and never takes bets.
+- [Super Bowl pool tracker](https://bookisports.com/super-bowl-pool): track a group's Super Bowl LXI picks on one board, with live NFL lines, member limits, automatic grading on spreads, totals, and moneylines, and a clear settle-up. Free for up to 3 members; Pro is $49.99/month for up to 50. Booki is pick tracking and bankroll management; it never holds money and never takes bets.
 - [Homepage](https://bookisports.com/)
 - [About](https://bookisports.com/about)
 - [Pricing](https://bookisports.com/#pricing)
