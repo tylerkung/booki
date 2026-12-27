@@ -229,14 +229,11 @@ body.squares-glass .sq-leader-row {
 
 body.squares-glass .sq-axis,
 body.squares-glass .sq-team-top,
+body.squares-glass .sq-team-left,
 body.squares-glass .sq-team-left span {
   color: #FFFFFF;
-  background: #11131D;
-}
-
-body.squares-glass .sq-team-top,
-body.squares-glass .sq-team-left span {
   background: transparent;
+  border-color: transparent;
 }
 
 body.squares-glass .sq-sticky-bar.glass-panel--cyan,

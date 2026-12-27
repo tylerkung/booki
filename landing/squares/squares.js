@@ -43,6 +43,7 @@
     checkoutOpen: false,
     releaseCell: null,
     identityEdit: false,
+    customizeOpen: false,
   };
 
   function defaultDraft() {
@@ -265,49 +266,86 @@
     if (state.runtime && state.runtime.sandbox && !state.sandboxHidden) {
       bits.push('<button class="sq-btn sq-sandbox-toggle" data-act="sandbox-toggle">Sandbox</button>');
     }
-    if (state.view === 'board') bits.push('<button class="sq-btn" data-act="share">Share Link</button>');
     bits.push('<button class="sq-btn" data-act="my-boards">My Boards</button>');
     el.innerHTML = bits.join('');
+  }
+
+  function teamShort(name) {
+    const value = String(name || '').trim();
+    if (/^AFC\b/i.test(value)) return 'AFC';
+    if (/^NFC\b/i.test(value)) return 'NFC';
+    return value || 'Team';
+  }
+
+  function customizeSummary(d) {
+    const bits = ['Customize rules'];
+    bits.push(d.include_party_props ? 'Props on' : 'Props off');
+    bits.push(d.unsold_rule === 'host_keeps' ? 'Host keeps' : 'Rollover');
+    if (d.reverse_enabled) bits.push('Reverse on');
+    bits.push(teamShort(d.team_top) + ' vs ' + teamShort(d.team_left));
+    return bits.join(' · ');
+  }
+
+  function switchBtn(act, on, label) {
+    return '<button type="button" class="sq-switch' + (on ? ' is-on' : '') + '" role="switch" aria-checked="' +
+      (on ? 'true' : 'false') + '" data-act="' + act + '" aria-label="' + escapeHtml(label) + '">' +
+      '<span class="sq-switch-knob"></span></button>';
+  }
+
+  function notePreset(label, value, current) {
+    return '<button type="button" class="sq-pill' + (current === value ? ' is-on' : '') + '" data-note="' +
+      escapeHtml(value) + '">' + escapeHtml(label) + '</button>';
   }
 
   function renderCreate() {
     const d = state.draft;
     const max = d.max_squares_per_guest;
-    return (
-      '<section class="sq-hero">' +
+    let html = (
+      '<section class="sq-hero sq-hero-compact">' +
         '<h1>Run Super Bowl Squares in 60 seconds</h1>' +
         '<p>Create a board, drop the link in your group chat, and let everyone claim squares on their phone.</p>' +
       '</section>' +
-      '<form class="sq-card sq-form glass-panel" id="sq-create-form">' +
+      '<form class="sq-card sq-form sq-create-form glass-panel" id="sq-create-form">' +
         field('Board Name', 'title', d.title) +
+        '<div><div class="sq-help">Board Size</div><div class="sq-seg sq-size-seg" data-pills="size">' +
+          sizeBtn(100, d.board_size === 100) + sizeBtn(50, d.board_size === 50) + sizeBtn(25, d.board_size === 25) +
+        '</div></div>' +
+        '<div><div class="sq-help">Optional Note</div>' +
+          '<div class="sq-pills sq-note-presets">' +
+            notePreset('Just for fun', 'Just for fun', d.group_note) +
+            notePreset('$5/sq', '$5/sq', d.group_note) +
+            notePreset('$10/sq', '$10/sq', d.group_note) +
+            notePreset('$20/sq', '$20/sq', d.group_note) +
+          '</div>' +
+          '<input name="group_note" maxlength="140" placeholder="Custom note" value="' + escapeHtml(d.group_note) + '">' +
+          '<span class="sq-help">Display only · Booki never handles money</span>' +
+        '</div>' +
+        '<button type="button" class="sq-customize" data-act="toggle-customize" aria-expanded="' +
+          (state.customizeOpen ? 'true' : 'false') + '">' +
+          '<span class="sq-customize-text">' + escapeHtml(customizeSummary(d)) + '</span>' +
+          '<span class="sq-customize-caret" aria-hidden="true">' + (state.customizeOpen ? '▴' : '▾') + '</span>' +
+        '</button>'
+    );
+    if (state.customizeOpen) {
+      html += '<div class="sq-customize-body">' +
         '<div class="sq-row">' +
           field('Top / Away team', 'team_top', d.team_top) +
           field('Left / Home team', 'team_left', d.team_left) +
         '</div>' +
-        '<label class="sq-label">Optional Group Note' +
-          '<input name="group_note" maxlength="140" placeholder="$5/square — settle with host" value="' + escapeHtml(d.group_note) + '">' +
-          '<span class="sq-help">Display only · Booki never handles money</span>' +
-        '</label>' +
-        '<div><div class="sq-help">Board Size</div><div class="sq-seg sq-size-seg" data-pills="size">' +
-          sizeBtn(100, d.board_size === 100) + sizeBtn(50, d.board_size === 50) + sizeBtn(25, d.board_size === 25) +
-        '</div><p class="sq-help">100 is the classic 10×10. 50 is 5×10. 25 is 5×5 for smaller parties.</p></div>' +
-        '<div><div class="sq-help">Max Squares / Guest</div><div class="sq-pills" data-pills="max">' +
-          pill('No limit', max == null) + pill('2', max === 2) + pill('5', max === 5) + pill('10', max === 10) +
+        '<div><div class="sq-help">Max Squares / Guest</div><div class="sq-seg" data-pills="max">' +
+          maxBtn('No limit', max == null) + maxBtn('2', max === 2) + maxBtn('5', max === 5) + maxBtn('10', max === 10) +
         '</div></div>' +
-        '<label class="sq-toggle"><span><strong>Reverse Squares</strong><span class="sq-help">Off by default. When on, each milestone splits 75% Normal / 25% Reverse.</span></span>' +
-          '<input type="checkbox" name="reverse_enabled"' + (d.reverse_enabled ? ' checked' : '') + '>' +
-        '</label>' +
-        '<div><div class="sq-help">Unsold-Square Rule</div><div class="sq-seg" data-pills="unsold">' +
-          '<button type="button" class="' + (d.unsold_rule !== 'host_keeps' ? 'is-on' : '') + '" data-unsold="rollover">Rollover to next quarter</button>' +
-          '<button type="button" class="' + (d.unsold_rule === 'host_keeps' ? 'is-on' : '') + '" data-unsold="host_keeps">Unclaimed (Host keeps)</button>' +
+        '<div class="sq-switch-row"><span>Reverse Squares (75/25)</span>' + switchBtn('toggle-reverse', d.reverse_enabled, 'Reverse Squares') + '</div>' +
+        '<div><div class="sq-help">Unsold Squares</div><div class="sq-seg sq-unsold-seg" data-pills="unsold">' +
+          '<button type="button" class="' + (d.unsold_rule !== 'host_keeps' ? 'is-on' : '') + '" data-unsold="rollover">Rollover</button>' +
+          '<button type="button" class="' + (d.unsold_rule === 'host_keeps' ? 'is-on' : '') + '" data-unsold="host_keeps">Host keeps</button>' +
         '</div></div>' +
-        '<label class="sq-toggle"><span><strong>Include Party Props</strong><span class="sq-help">10 fun novelty picks — free for everyone at the party</span></span>' +
-          '<input type="checkbox" name="include_party_props"' + (d.include_party_props ? ' checked' : '') + '>' +
-        '</label>' +
-        '<button class="sq-btn sq-btn-primary" type="submit">Create &amp; Get Share Link</button>' +
-        '<p class="sq-sub">Guests join with just a name — no signup required.</p>' +
-      '</form>'
-    );
+        '<div class="sq-switch-row"><span>Include Party Props</span>' + switchBtn('toggle-props', d.include_party_props, 'Include Party Props') + '</div>' +
+      '</div>';
+    }
+    html += '<button class="sq-btn sq-btn-primary" type="submit">Create &amp; Get Share Link</button>' +
+      '</form>';
+    return html;
   }
 
   function field(label, name, value) {
@@ -319,8 +357,14 @@
     return '<button type="button" class="sq-pill' + (on ? ' is-on' : '') + '" data-max="' + escapeHtml(label) + '">' + escapeHtml(label) + '</button>';
   }
 
+  function maxBtn(label, on) {
+    return '<button type="button" class="' + (on ? 'is-on' : '') + '" data-max="' + escapeHtml(label) + '">' + escapeHtml(label) + '</button>';
+  }
+
   function sizeBtn(size, on) {
-    return '<button type="button" class="' + (on ? 'is-on' : '') + '" data-size="' + size + '">' + size + '</button>';
+    const dims = Logic.boardDims(size);
+    return '<button type="button" class="' + (on ? 'is-on' : '') + '" data-size="' + size + '">' +
+      '<strong>' + size + '</strong><span>' + dims.rows + '×' + dims.cols + '</span></button>';
   }
 
   function renderBoard() {
@@ -349,19 +393,18 @@
       '<h1>' + escapeHtml(b.title) + '</h1>' +
       '<div class="sq-meta">Hosted by ' + escapeHtml(b.host_display_name) +
         (b.group_note ? ' · ' + escapeHtml(b.group_note) : '') + '</div>' +
+      '<div class="sq-meta-line">' + openCount() + '/' + size + ' open · <span class="sq-live">● Live</span></div>' +
       '<div class="sq-status">' +
-        '<span class="sq-chip">' + openCount() + '/' + size + ' open</span>' +
-        '<span class="sq-live">● Live</span>' +
         '<button class="sq-btn" data-act="fit">' + (state.fit ? 'Zoom' : 'Fit') + '</button>' +
         '<button class="sq-btn" data-act="spotlight">My Squares (' + myClaimed().length + ')</button>' +
         '<button class="sq-btn" data-act="share">Share Link</button>' +
       '</div>' +
-      '<div class="sq-rules glass-panel--cyan">' + escapeHtml(Logic.rulesBarText(b)) + '</div></div>';
+      '<p class="sq-rules">' + escapeHtml(Logic.rulesBarText(b)) + '</p></div>';
 
     if (b.include_party_props) {
-      html += '<div class="sq-tabs">' +
-        '<button class="sq-tab' + (state.tab === 'squares' ? ' is-on' : '') + '" data-tab="squares">Squares</button>' +
-        '<button class="sq-tab' + (state.tab === 'props' ? ' is-on' : '') + '" data-tab="props">Props</button>' +
+      html += '<div class="sq-seg sq-tabs">' +
+        '<button type="button" class="' + (state.tab === 'squares' ? 'is-on' : '') + '" data-tab="squares">Squares</button>' +
+        '<button type="button" class="' + (state.tab === 'props' ? 'is-on' : '') + '" data-tab="props">Props</button>' +
       '</div>';
     }
 
@@ -850,12 +893,10 @@
   function readCreateForm() {
     const form = document.getElementById('sq-create-form');
     if (!form) return;
-    state.draft.title = form.title.value.trim() || 'Super Bowl LXI Party';
-    state.draft.team_top = form.team_top.value.trim() || 'AFC Champ';
-    state.draft.team_left = form.team_left.value.trim() || 'NFC Champ';
-    state.draft.group_note = form.group_note.value.trim();
-    state.draft.include_party_props = form.include_party_props.checked;
-    state.draft.reverse_enabled = Boolean(form.reverse_enabled && form.reverse_enabled.checked);
+    if (form.title) state.draft.title = form.title.value.trim() || 'Super Bowl LXI Party';
+    if (form.team_top) state.draft.team_top = form.team_top.value.trim() || 'AFC Champ';
+    if (form.team_left) state.draft.team_left = form.team_left.value.trim() || 'NFC Champ';
+    if (form.group_note) state.draft.group_note = form.group_note.value.trim();
   }
 
   async function onClaim() {
@@ -994,6 +1035,7 @@
     const propEl = event.target.closest('[data-prop]');
     const gradeEl = event.target.closest('[data-grade]');
     const copyEl = event.target.closest('[data-copy]');
+    const noteEl = event.target.closest('[data-note]');
 
     if (event.target.classList.contains('sq-overlay') && !stop) {
       dismissOpenLayers();
@@ -1018,6 +1060,14 @@
     if (unsoldEl && state.view === 'create') {
       state.draft.unsold_rule = unsoldEl.getAttribute('data-unsold') === 'host_keeps' ? 'host_keeps' : 'rollover';
       readCreateForm();
+      render();
+      return;
+    }
+
+    if (noteEl && state.view === 'create') {
+      state.draft.group_note = noteEl.getAttribute('data-note') || '';
+      readCreateForm();
+      state.draft.group_note = noteEl.getAttribute('data-note') || '';
       render();
       return;
     }
@@ -1200,6 +1250,24 @@
     if (act === 'sync-official') {
       await state.runtime.api.hostPropsSyncOfficial(state.slug);
       await refreshBoard();
+    }
+    if (act === 'toggle-customize') {
+      readCreateForm();
+      state.customizeOpen = !state.customizeOpen;
+      render();
+      return;
+    }
+    if (act === 'toggle-reverse' && state.view === 'create') {
+      readCreateForm();
+      state.draft.reverse_enabled = !state.draft.reverse_enabled;
+      render();
+      return;
+    }
+    if (act === 'toggle-props' && state.view === 'create') {
+      readCreateForm();
+      state.draft.include_party_props = !state.draft.include_party_props;
+      render();
+      return;
     }
     if (act === 'tab-signup') { state.publishTab = 'signup'; state.confirmEmail = ''; state.publishError = ''; renderLayer(); }
     if (act === 'tab-login' || act === 'switch-login') { state.publishTab = 'login'; state.confirmEmail = ''; state.publishError = ''; state.modal = 'publish'; renderLayer(); }
