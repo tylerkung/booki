@@ -135,6 +135,9 @@
   SupabaseSquaresApi.prototype.hostLock = function (slug, body) {
     return this._request('/boards/' + encodeURIComponent(slug) + '/host/lock', { method: 'POST', body: body });
   };
+  SupabaseSquaresApi.prototype.hostSettings = function (slug, body) {
+    return this._request('/boards/' + encodeURIComponent(slug) + '/host/settings', { method: 'POST', body: body });
+  };
   SupabaseSquaresApi.prototype.hostScores = function (slug, body) {
     return this._request('/boards/' + encodeURIComponent(slug) + '/host/scores', { method: 'POST', body: body });
   };

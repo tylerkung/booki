@@ -11,9 +11,12 @@ import { createServiceClient } from '../_shared/supabase.ts';
 import {
   PROP_IDS,
   boardEtag,
+  boardDims,
   fisherYatesDigits,
   isPropId,
+  normalizeBoardSize,
   normalizeInitials,
+  normalizeUnsoldRule,
   randomSlugSuffix,
   sanitizeName,
   slugifyTitle,
@@ -46,6 +49,9 @@ interface BoardRow {
   group_note: string | null;
   max_squares_per_guest: number | null;
   include_party_props: boolean;
+  board_size: number;
+  reverse_enabled: boolean;
+  unsold_rule: string;
   status: string;
   top_digits: number[] | null;
   left_digits: number[] | null;
@@ -139,6 +145,9 @@ function publicBoard(board: BoardRow, isHost: boolean): Json {
     group_note: board.group_note,
     max_squares_per_guest: board.max_squares_per_guest,
     include_party_props: board.include_party_props,
+    board_size: normalizeBoardSize(board.board_size),
+    reverse_enabled: Boolean(board.reverse_enabled),
+    unsold_rule: normalizeUnsoldRule(board.unsold_rule),
     status: board.status,
     top_digits: board.top_digits,
     left_digits: board.left_digits,
@@ -261,7 +270,7 @@ async function handleMyBoards(req: Request): Promise<Response> {
   const supabase = createServiceClient();
   const { data, error } = await supabase
     .from('squares_boards')
-    .select('id, slug, title, status, host_display_name, created_at, locked_at, include_party_props')
+    .select('id, slug, title, status, host_display_name, created_at, locked_at, include_party_props, board_size')
     .eq('host_user_id', hostId)
     .order('created_at', { ascending: false });
   if (error) throw error;
@@ -273,7 +282,7 @@ async function handleMyBoards(req: Request): Promise<Response> {
       .select('row_idx', { count: 'exact', head: true })
       .eq('board_id', row.id)
       .not('guest_token', 'is', null);
-    boards.push({ ...row, claimed_count: count ?? 0 });
+    boards.push({ ...row, board_size: normalizeBoardSize(row.board_size), claimed_count: count ?? 0 });
   }
   return jsonResponse({ boards });
 }
@@ -296,6 +305,12 @@ async function handleCreateBoard(req: Request, body: Json): Promise<Response> {
     maxSquares = n;
   }
   const includeProps = body.include_party_props !== false;
+  const boardSize = normalizeBoardSize(body.board_size);
+  const reverseEnabled = body.reverse_enabled === true;
+  const unsoldRule = normalizeUnsoldRule(body.unsold_rule);
+  if (maxSquares != null && maxSquares > boardSize) {
+    return jsonResponse({ error: 'invalid_max_squares' }, 400);
+  }
 
   const supabase = createServiceClient();
   let slug = '';
@@ -313,6 +328,9 @@ async function handleCreateBoard(req: Request, body: Json): Promise<Response> {
         group_note: groupNote || null,
         max_squares_per_guest: maxSquares,
         include_party_props: includeProps,
+        board_size: boardSize,
+        reverse_enabled: reverseEnabled,
+        unsold_rule: unsoldRule,
         status: 'open',
       })
       .select('*')
@@ -322,9 +340,10 @@ async function handleCreateBoard(req: Request, body: Json): Promise<Response> {
       throw error;
     }
     const board = data as BoardRow;
+    const dims = boardDims(boardSize);
     const cells = [];
-    for (let r = 0; r < 10; r++) {
-      for (let c = 0; c < 10; c++) {
+    for (let r = 0; r < dims.rows; r++) {
+      for (let c = 0; c < dims.cols; c++) {
         cells.push({ board_id: board.id, row_idx: r, col_idx: c });
       }
     }
@@ -421,7 +440,8 @@ async function handleHostCell(req: Request, slug: string, body: Json): Promise<R
 
   const row = Number(body.row);
   const col = Number(body.col);
-  if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || row > 9 || col < 0 || col > 9) {
+  const dims = boardDims(gate.board.board_size);
+  if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || row >= dims.rows || col < 0 || col >= dims.cols) {
     return jsonResponse({ error: 'coords' }, 400);
   }
 
@@ -483,6 +503,32 @@ async function handleHostLock(req: Request, slug: string, body: Json): Promise<R
   const mapped = rpcConflict((data ?? {}) as Json);
   if (mapped) return mapped;
   return jsonResponse({ ok: true, version: (data as Json).version, top_digits: top, left_digits: left });
+}
+
+async function handleHostSettings(req: Request, slug: string, body: Json): Promise<Response> {
+  const gate = await requireHostBoard(req, slug);
+  if (gate instanceof Response) return gate;
+
+  const patch: Json = {};
+  if (body.reverse_enabled != null) patch.reverse_enabled = body.reverse_enabled === true;
+  if (body.unsold_rule != null) patch.unsold_rule = normalizeUnsoldRule(body.unsold_rule);
+
+  if (body.board_size != null && normalizeBoardSize(body.board_size) !== normalizeBoardSize(gate.board.board_size)) {
+    return jsonResponse({ error: 'board_size_locked' }, 409);
+  }
+
+  if (!Object.keys(patch).length) return jsonResponse({ error: 'empty' }, 400);
+
+  const supabase = createServiceClient();
+  const { data, error } = await supabase
+    .from('squares_boards')
+    .update({ ...patch, updated_at: new Date().toISOString() })
+    .eq('id', gate.board.id)
+    .select('*')
+    .single();
+  if (error) throw error;
+  await supabase.rpc('squares_bump_version', { p_board_id: gate.board.id });
+  return jsonResponse({ ok: true, board: publicBoard(data as BoardRow, true) });
 }
 
 function parseScorePair(value: unknown): { top: number; left: number } | null {
@@ -778,6 +824,9 @@ Deno.serve(async (req) => {
       }
       if (req.method === 'POST' && parts[2] === 'host' && parts[3] === 'lock') {
         return await handleHostLock(req, slug, body);
+      }
+      if (req.method === 'POST' && parts[2] === 'host' && parts[3] === 'settings') {
+        return await handleHostSettings(req, slug, body);
       }
       if (req.method === 'POST' && parts[2] === 'host' && parts[3] === 'scores') {
         return await handleHostScores(req, slug, body);

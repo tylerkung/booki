@@ -1,0 +1,311 @@
+/* Craig Phase 2 glassy visual pass for /squares.
+   Loaded after tokens.css and squares.css.
+   Blur is limited to structural containers only. */
+
+body.squares-glass {
+  --bg-obsidian: #0A0A12;
+  --surface-cell: rgba(22, 24, 36, 0.94);
+  --surface-cell-open: rgba(17, 19, 29, 0.94);
+  --surface-cell-crosshair: rgba(19, 41, 46, 0.92);
+  --glass-bg: rgba(17, 19, 29, 0.70);
+  --glass-bg-raised: rgba(26, 28, 41, 0.74);
+  --glass-bg-hero: rgba(17, 19, 29, 0.76);
+  --glass-blur: 20px;
+  --glass-blur-mobile: 18px;
+  --glass-border-specular: linear-gradient(180deg, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.06) 42%, rgba(255, 255, 255, 0.02));
+  --glass-border-cyan-specular: linear-gradient(180deg, rgba(220, 255, 249, 0.72), rgba(0, 245, 212, 0.18) 46%, rgba(0, 212, 184, 0.08));
+  --glass-sheen: linear-gradient(180deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0) 38%);
+  --glass-sheen-cyan: linear-gradient(180deg, rgba(0, 245, 212, 0.16), rgba(0, 245, 212, 0) 42%);
+  --glass-shadow: 0 20px 48px rgba(0, 0, 0, 0.58);
+  --glass-shadow-mobile: 0 14px 34px rgba(0, 0, 0, 0.54);
+  --cyan-primary: #00F5D4;
+  --cyan-emerald: #00D4B8;
+  --cyan-rim: #DCFFF9;
+  --cta-gradient: linear-gradient(90deg, #00F5D4 0%, #00D4B8 100%);
+  --cyan-glow-cell: 0 0 22px rgba(0, 245, 212, 0.55), 0 0 56px rgba(0, 245, 212, 0.28);
+  --cyan-glow-cta: 0 8px 22px rgba(0, 245, 212, 0.32);
+  --cyan-glow-panel: 0 0 28px rgba(0, 245, 212, 0.16);
+  --crosshair-tint: rgba(0, 245, 212, 0.13);
+  --crosshair-border: rgba(0, 245, 212, 0.42);
+  --amber-accent: #F5A623;
+  --amber-badge-rim: rgba(255, 227, 163, 0.70);
+  --amber-badge-glow: 0 0 12px rgba(245, 166, 35, 0.50);
+  --grain-opacity: 0.055;
+  background-color: var(--bg-obsidian);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 12% -10%, rgba(0, 245, 212, 0.16), transparent 58%),
+    radial-gradient(ellipse 70% 46% at 92% 8%, rgba(16, 185, 129, 0.12), transparent 54%),
+    radial-gradient(ellipse 90% 60% at 50% 110%, rgba(56, 92, 98, 0.22), transparent 62%),
+    radial-gradient(ellipse 40% 30% at 70% 40%, rgba(0, 212, 184, 0.06), transparent 70%);
+  color: #FFFFFF;
+}
+
+body.squares-glass::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  opacity: var(--grain-opacity);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+
+body.squares-glass .sq-app,
+body.squares-glass #sq-layer {
+  position: relative;
+  z-index: 2;
+}
+
+.glass-nav,
+.glass-chassis,
+.glass-panel,
+.glass-panel--cyan {
+  isolation: isolate;
+  background: var(--glass-bg);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+}
+
+.glass-chassis,
+.glass-panel:not(.sq-sticky-bar),
+.glass-panel--cyan:not(.sq-sticky-bar),
+.sq-card.glass-panel,
+.sq-rail.glass-panel,
+.sq-sheet.glass-panel,
+.sq-modal.glass-panel,
+.sq-drawer.glass-panel,
+.sq-sandbox.glass-panel {
+  position: relative;
+}
+
+body.squares-glass .sq-header.glass-nav {
+  position: sticky;
+  top: 0;
+}
+
+body.squares-glass .sq-sticky-bar.glass-panel,
+body.squares-glass .sq-sticky-bar.glass-panel--cyan {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+
+.glass-panel {
+  background: var(--glass-bg-raised);
+}
+
+.glass-panel--cyan,
+.glass-chassis {
+  background: var(--glass-bg-hero);
+}
+
+.glass-nav::before,
+.glass-chassis::before,
+.glass-panel::before,
+.glass-panel--cyan::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  pointer-events: none;
+  background: var(--glass-border-specular);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+}
+
+.glass-panel--cyan::before,
+.glass-chassis::before {
+  background: var(--glass-border-cyan-specular);
+}
+
+.glass-nav::after,
+.glass-chassis::after,
+.glass-panel::after,
+.glass-panel--cyan::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: var(--glass-sheen);
+}
+
+.glass-panel--cyan::after,
+.glass-chassis::after {
+  background: var(--glass-sheen-cyan);
+}
+
+body.squares-glass .sq-header.glass-nav {
+  background: var(--glass-bg);
+  border-bottom: 0;
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+}
+
+body.squares-glass .sq-grid-wrap.glass-chassis {
+  border-radius: 16px;
+  padding: 10px;
+  box-shadow: var(--glass-shadow), var(--cyan-glow-panel);
+}
+
+body.squares-glass .sq-card,
+body.squares-glass .sq-rail,
+body.squares-glass .sq-sheet,
+body.squares-glass .sq-modal,
+body.squares-glass .sq-drawer,
+body.squares-glass .sq-sandbox {
+  background: var(--glass-bg-raised);
+}
+
+body.squares-glass .sq-btn-primary {
+  background: var(--cta-gradient);
+  color: #0A0A12;
+  box-shadow: var(--cyan-glow-cta);
+}
+
+body.squares-glass .sq-cell,
+body.squares-glass .square-cell {
+  background: var(--surface-cell);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body.squares-glass .sq-cell:not(.is-claimed) {
+  background: var(--surface-cell-open);
+}
+
+body.squares-glass .sq-cell.is-cross {
+  background: var(--surface-cell-crosshair);
+  border-color: var(--crosshair-border);
+  box-shadow: inset 0 0 0 1px var(--crosshair-tint);
+}
+
+body.squares-glass .sq-cell.is-selected {
+  border-color: var(--cyan-primary);
+  box-shadow: inset 0 0 0 2px var(--cyan-primary), var(--cyan-glow-cell);
+  background: rgba(0, 245, 212, 0.16);
+}
+
+body.squares-glass .sq-cell.is-win {
+  outline: 2px solid var(--cyan-primary);
+  box-shadow: var(--cyan-glow-cell);
+  background: rgba(0, 245, 212, 0.18);
+}
+
+body.squares-glass .sq-cell.is-rev {
+  outline: 2px solid var(--amber-accent);
+  box-shadow: var(--amber-badge-glow);
+}
+
+body.squares-glass .sq-leader-row {
+  background: #161824;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body.squares-glass .sq-axis,
+body.squares-glass .sq-team-top,
+body.squares-glass .sq-team-left span {
+  color: #FFFFFF;
+  background: #11131D;
+}
+
+body.squares-glass .sq-team-top,
+body.squares-glass .sq-team-left span {
+  background: transparent;
+}
+
+body.squares-glass .sq-sticky-bar.glass-panel--cyan,
+body.squares-glass .sq-checkout-bar.glass-panel--cyan {
+  background: var(--glass-bg-hero);
+  box-shadow: var(--glass-shadow), var(--cyan-glow-panel);
+  padding-bottom: calc(14px + env(safe-area-inset-bottom, 0px));
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+}
+
+body.squares-glass .sq-badge-rev {
+  background: var(--amber-accent);
+  color: #0A0A12;
+  box-shadow: var(--amber-badge-glow);
+  border: 1px solid var(--amber-badge-rim);
+}
+
+body.squares-glass .sq-badge-final,
+body.squares-glass .sq-leader-row.is-first .sq-chip {
+  background: var(--amber-accent);
+  color: #0A0A12;
+}
+
+body.squares-glass .sq-close {
+  background: #1A1C29;
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+@media (max-width: 640px) {
+  .glass-nav,
+  .glass-chassis,
+  .glass-panel,
+  .glass-panel--cyan,
+  body.squares-glass .sq-header.glass-nav,
+  body.squares-glass .sq-sticky-bar.glass-panel--cyan {
+    backdrop-filter: blur(var(--glass-blur-mobile));
+    -webkit-backdrop-filter: blur(var(--glass-blur-mobile));
+    box-shadow: var(--glass-shadow-mobile);
+  }
+}
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-nav,
+  .glass-chassis,
+  .glass-panel,
+  .glass-panel--cyan,
+  body.squares-glass .sq-header.glass-nav,
+  body.squares-glass .sq-card,
+  body.squares-glass .sq-rail,
+  body.squares-glass .sq-sheet,
+  body.squares-glass .sq-modal,
+  body.squares-glass .sq-drawer,
+  body.squares-glass .sq-sandbox,
+  body.squares-glass .sq-sticky-bar {
+    background: #11131D;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .glass-panel,
+  body.squares-glass .sq-rail,
+  body.squares-glass .sq-sandbox {
+    background: #1A1C29;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-nav,
+  .glass-chassis,
+  .glass-panel,
+  .glass-panel--cyan,
+  body.squares-glass .sq-header.glass-nav,
+  body.squares-glass .sq-card,
+  body.squares-glass .sq-rail,
+  body.squares-glass .sq-sheet,
+  body.squares-glass .sq-modal,
+  body.squares-glass .sq-drawer,
+  body.squares-glass .sq-sandbox,
+  body.squares-glass .sq-sticky-bar {
+    background: #11131D;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .glass-panel,
+  body.squares-glass .sq-rail,
+  body.squares-glass .sq-sandbox {
+    background: #1A1C29;
+  }
+}

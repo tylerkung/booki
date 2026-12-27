@@ -17,6 +17,8 @@
   ];
 
   const QUARTERS = ['q1', 'half', 'q3', 'final'];
+  const QUARTER_LABELS = { q1: 'Q1', half: 'Halftime', q3: 'Q3', final: 'Final' };
+  const BOARD_SIZES = [25, 50, 100];
 
   function lastDigit(score) {
     const n = Number(score);
@@ -24,17 +26,63 @@
     return Math.abs(Math.trunc(n)) % 10;
   }
 
+  function normalizeBoardSize(value) {
+    const n = Number(value);
+    return BOARD_SIZES.indexOf(n) >= 0 ? n : 100;
+  }
+
+  function boardDims(boardSize) {
+    const size = normalizeBoardSize(boardSize);
+    if (size === 25) return { size: 25, rows: 5, cols: 5 };
+    if (size === 50) return { size: 50, rows: 5, cols: 10 };
+    return { size: 100, rows: 10, cols: 10 };
+  }
+
+  function axisCellIndex(digit, digits, axisCount) {
+    if (!Array.isArray(digits)) return -1;
+    const idx = digits.indexOf(digit);
+    if (idx < 0) return -1;
+    return Math.floor(idx / (10 / axisCount));
+  }
+
+  function axisCellDigits(digits, cellIndex, axisCount) {
+    if (!Array.isArray(digits) || cellIndex < 0) return [];
+    if (axisCount >= 10) return digits[cellIndex] == null ? [] : [digits[cellIndex]];
+    const a = digits[cellIndex * 2];
+    const b = digits[cellIndex * 2 + 1];
+    return [a, b].filter(function (d) { return d != null; });
+  }
+
+  function axisHeaderLabel(digits, cellIndex, axisCount, locked) {
+    if (!locked) return '?';
+    const owned = axisCellDigits(digits, cellIndex, axisCount);
+    return owned.length ? owned.join(' · ') : '?';
+  }
+
+  function digitsCoverZeroToNine(digits) {
+    if (!Array.isArray(digits) || digits.length !== 10) return false;
+    const seen = {};
+    for (let i = 0; i < digits.length; i++) {
+      const d = Number(digits[i]);
+      if (!Number.isInteger(d) || d < 0 || d > 9 || seen[d]) return false;
+      seen[d] = true;
+    }
+    return true;
+  }
+
   /**
-   * Winning cell for a quarter. top_digits[col] is the top/away team's last
-   * digit; left_digits[row] is the left/home team's last digit.
+   * Winning cell for a quarter. Digits stay a permutation of 0–9.
+   * A 10-cell axis maps digit index i to cell i. A 5-cell axis maps
+   * floor(index / 2) so each cell owns two digits.
    */
-  function quarterWinner(topScore, leftScore, topDigits, leftDigits) {
+  function quarterWinner(topScore, leftScore, topDigits, leftDigits, boardSize) {
     const topDigit = lastDigit(topScore);
     const leftDigit = lastDigit(leftScore);
     if (topDigit == null || leftDigit == null) return null;
     if (!Array.isArray(topDigits) || !Array.isArray(leftDigits)) return null;
-    const col = topDigits.indexOf(topDigit);
-    const row = leftDigits.indexOf(leftDigit);
+    const dims = boardDims(boardSize);
+    const col = axisCellIndex(topDigit, topDigits, dims.cols);
+    const row = axisCellIndex(leftDigit, leftDigits, dims.rows);
     if (col < 0 || row < 0) return null;
     return {
       row: row,
@@ -45,19 +93,53 @@
     };
   }
 
+  function reverseWinner(topScore, leftScore, topDigits, leftDigits, boardSize) {
+    return quarterWinner(leftScore, topScore, topDigits, leftDigits, boardSize);
+  }
+
+  function sameCell(a, b) {
+    return Boolean(a && b && a.row === b.row && a.col === b.col);
+  }
+
+  function cellClaimed(cells, row, col) {
+    const cell = (cells || []).find(function (item) {
+      return item.row_idx === row && item.col_idx === col;
+    });
+    return Boolean(cell && (cell.claimed || cell.guest_token || cell.guest_initials));
+  }
+
+  function quarterLabel(key) {
+    return QUARTER_LABELS[key] || key;
+  }
+
   function digitPairLabel(teamTop, teamLeft, topDigit, leftDigit) {
     return String(teamTop || 'Top') + ' ' + topDigit + ' · ' + String(teamLeft || 'Left') + ' ' + leftDigit;
   }
 
   function cellDigitPair(row, col, topDigits, leftDigits, teamTop, teamLeft) {
     if (!Array.isArray(topDigits) || !Array.isArray(leftDigits)) return null;
-    const topDigit = topDigits[col];
-    const leftDigit = leftDigits[row];
-    if (topDigit == null || leftDigit == null) return null;
+    return cellDigitPairs(row, col, topDigits, leftDigits, teamTop, teamLeft, 100);
+  }
+
+  function cellDigitPairs(row, col, topDigits, leftDigits, teamTop, teamLeft, boardSize) {
+    if (!Array.isArray(topDigits) || !Array.isArray(leftDigits)) return null;
+    const dims = boardDims(boardSize);
+    const topOwned = axisCellDigits(topDigits, col, dims.cols);
+    const leftOwned = axisCellDigits(leftDigits, row, dims.rows);
+    if (!topOwned.length || !leftOwned.length) return null;
+    const labels = [];
+    topOwned.forEach(function (topDigit) {
+      leftOwned.forEach(function (leftDigit) {
+        labels.push(digitPairLabel(teamTop, teamLeft, topDigit, leftDigit));
+      });
+    });
     return {
-      topDigit: topDigit,
-      leftDigit: leftDigit,
-      label: digitPairLabel(teamTop, teamLeft, topDigit, leftDigit),
+      topDigit: topOwned[0],
+      leftDigit: leftOwned[0],
+      topDigits: topOwned,
+      leftDigits: leftOwned,
+      label: labels.join(' · '),
+      labels: labels,
     };
   }
 
@@ -127,7 +209,8 @@
     for (let i = 0; i < wanted.length; i++) {
       const row = Number(wanted[i].row);
       const col = Number(wanted[i].col);
-      if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || row > 9 || col < 0 || col > 9) {
+      const dims = boardDims(opts.boardSize);
+      if (!Number.isInteger(row) || !Number.isInteger(col) || row < 0 || row >= dims.rows || col < 0 || col >= dims.cols) {
         return { ok: false, error: 'coords', message: 'Square is off the board.' };
       }
       const existing = byKey[row + ':' + col];
@@ -317,6 +400,100 @@
     return Math.max(0, Number(maxSquares) - Number(alreadyClaimed || 0));
   }
 
+  function quarterPayouts(opts) {
+    const scores = (opts && opts.scores) || {};
+    const cells = (opts && opts.cells) || [];
+    const reverse = Boolean(opts && opts.reverseEnabled);
+    const unsold = (opts && opts.unsoldRule) === 'host_keeps' ? 'host_keeps' : 'rollover';
+    const stake = Number(opts && opts.stake);
+    const hasStake = Number.isFinite(stake) && stake > 0;
+    const size = normalizeBoardSize(opts && opts.boardSize);
+    const topDigits = opts && opts.topDigits;
+    const leftDigits = opts && opts.leftDigits;
+    let carry = 0;
+    const rows = [];
+
+    QUARTERS.forEach(function (key, index) {
+      const score = scores[key];
+      const base = 0.25;
+      const pot = base + carry;
+      if (!score || !Number.isFinite(Number(score.top)) || !Number.isFinite(Number(score.left))) {
+        rows.push({
+          key: key,
+          label: quarterLabel(key),
+          pending: true,
+          pot: pot,
+          rolledIn: carry,
+          awards: [],
+          note: key === 'final' ? 'Final includes overtime' : '',
+        });
+        return;
+      }
+      carry = 0;
+      const normal = quarterWinner(score.top, score.left, topDigits, leftDigits, size);
+      const reverseCell = reverse ? reverseWinner(score.top, score.left, topDigits, leftDigits, size) : null;
+      const combined = reverse && sameCell(normal, reverseCell);
+      const awards = [];
+      function pushAward(kind, cell, share) {
+        const claimed = cell ? cellClaimed(cells, cell.row, cell.col) : false;
+        awards.push({
+          kind: kind,
+          cell: cell,
+          share: share,
+          claimed: claimed,
+          amount: hasStake ? stake * size * share : null,
+        });
+      }
+      if (!reverse) {
+        pushAward('normal', normal, pot);
+      } else if (combined) {
+        pushAward('both', normal, pot);
+      } else {
+        pushAward('normal', normal, pot * 0.75);
+        pushAward('reverse', reverseCell, pot * 0.25);
+      }
+
+      let rolled = 0;
+      awards.forEach(function (award) {
+        if (award.claimed) {
+          award.status = award.kind === 'both' ? 'Normal + Reverse' : (award.kind === 'reverse' ? 'Reverse' : 'Normal');
+          return;
+        }
+        if (unsold === 'host_keeps') {
+          award.status = 'Unclaimed — Host keeps';
+          return;
+        }
+        if (key === 'final') {
+          award.status = 'Unclaimed / House';
+          return;
+        }
+        award.status = 'Unclaimed — rolls over';
+        rolled += award.share;
+      });
+      if (unsold === 'rollover' && key !== 'final') carry = rolled;
+      rows.push({
+        key: key,
+        label: quarterLabel(key),
+        pending: false,
+        pot: pot,
+        rolledIn: pot - base,
+        awards: awards,
+        rolledOut: rolled,
+        note: key === 'final' ? 'Final includes overtime' : '',
+      });
+    });
+    return rows;
+  }
+
+  function rulesBarText(board) {
+    const size = normalizeBoardSize(board && board.board_size);
+    const bits = [size + ' sq'];
+    if (board && board.reverse_enabled) bits.push('Reverse: On (75/25)');
+    bits.push(board && board.unsold_rule === 'host_keeps' ? 'Unsold: Host keeps' : 'Unsold: Rollover');
+    bits.push('Final includes overtime');
+    return bits.join(' · ');
+  }
+
   function claimPanelKind(opts) {
     const isHost = Boolean(opts && opts.isHost);
     const status = (opts && opts.status) || 'open';
@@ -329,6 +506,20 @@
   const api = {
     PROP_IDS: PROP_IDS,
     QUARTERS: QUARTERS,
+    QUARTER_LABELS: QUARTER_LABELS,
+    BOARD_SIZES: BOARD_SIZES,
+    normalizeBoardSize: normalizeBoardSize,
+    boardDims: boardDims,
+    axisCellIndex: axisCellIndex,
+    axisCellDigits: axisCellDigits,
+    axisHeaderLabel: axisHeaderLabel,
+    digitsCoverZeroToNine: digitsCoverZeroToNine,
+    reverseWinner: reverseWinner,
+    sameCell: sameCell,
+    quarterLabel: quarterLabel,
+    quarterPayouts: quarterPayouts,
+    rulesBarText: rulesBarText,
+    cellDigitPairs: cellDigitPairs,
     lastDigit: lastDigit,
     quarterWinner: quarterWinner,
     digitPairLabel: digitPairLabel,

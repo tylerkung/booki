@@ -32,6 +32,24 @@ export const PROP_OPTIONS: Record<PropId, readonly string[]> = {
 };
 
 export const QUARTERS = ['q1', 'half', 'q3', 'final'] as const;
+export const BOARD_SIZES = [25, 50, 100] as const;
+
+export function normalizeBoardSize(value: unknown): 25 | 50 | 100 {
+  const n = Number(value);
+  if (n === 25 || n === 50 || n === 100) return n;
+  return 100;
+}
+
+export function boardDims(boardSize: unknown): { size: 25 | 50 | 100; rows: number; cols: number } {
+  const size = normalizeBoardSize(boardSize);
+  if (size === 25) return { size: 25, rows: 5, cols: 5 };
+  if (size === 50) return { size: 50, rows: 5, cols: 10 };
+  return { size: 100, rows: 10, cols: 10 };
+}
+
+export function normalizeUnsoldRule(value: unknown): 'rollover' | 'host_keeps' {
+  return value === 'host_keeps' ? 'host_keeps' : 'rollover';
+}
 
 export function lastDigit(score: unknown): number | null {
   const n = Number(score);
@@ -39,18 +57,26 @@ export function lastDigit(score: unknown): number | null {
   return Math.abs(Math.trunc(n)) % 10;
 }
 
+export function axisCellIndex(digit: number, digits: number[], axisCount: number): number {
+  const idx = digits.indexOf(digit);
+  if (idx < 0) return -1;
+  return Math.floor(idx / (10 / axisCount));
+}
+
 export function quarterWinner(
   topScore: unknown,
   leftScore: unknown,
   topDigits: number[] | null | undefined,
   leftDigits: number[] | null | undefined,
+  boardSize?: unknown,
 ): { row: number; col: number; topDigit: number; leftDigit: number } | null {
   const topDigit = lastDigit(topScore);
   const leftDigit = lastDigit(leftScore);
   if (topDigit == null || leftDigit == null) return null;
   if (!Array.isArray(topDigits) || !Array.isArray(leftDigits)) return null;
-  const col = topDigits.indexOf(topDigit);
-  const row = leftDigits.indexOf(leftDigit);
+  const dims = boardDims(boardSize);
+  const col = axisCellIndex(topDigit, topDigits, dims.cols);
+  const row = axisCellIndex(leftDigit, leftDigits, dims.rows);
   if (col < 0 || row < 0) return null;
   return { row, col, topDigit, leftDigit };
 }

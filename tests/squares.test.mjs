@@ -195,5 +195,164 @@ assert.match(migration, /CREATE TABLE IF NOT EXISTS public.squares_boards/);
 assert.equal(/REFERENCES public\.(bookies|players|bets|events|ledger_entries)/.test(migration), false);
 assert.match(migration, /squares_claim_cells/);
 assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
+assert.match(migration, /board_size integer NOT NULL DEFAULT 100/);
+assert.match(migration, /reverse_enabled boolean NOT NULL DEFAULT false/);
+assert.match(migration, /unsold_rule text NOT NULL DEFAULT 'rollover'/);
+
+assert.deepEqual(Logic.boardDims(100), { size: 100, rows: 10, cols: 10 });
+assert.deepEqual(Logic.boardDims(50), { size: 50, rows: 5, cols: 10 });
+assert.deepEqual(Logic.boardDims(25), { size: 25, rows: 5, cols: 5 });
+assert.equal(Logic.digitsCoverZeroToNine(topDigits), true);
+assert.equal(Logic.digitsCoverZeroToNine(leftDigits), true);
+assert.deepEqual(Logic.axisCellDigits(topDigits, 0, 10), [7]);
+assert.deepEqual(Logic.axisCellDigits(topDigits, 0, 5), [7, 0]);
+assert.equal(Logic.axisHeaderLabel(topDigits, 2, 5, true), '3 · 4');
+
+const shuffled = Logic.fisherYates([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+assert.equal(Logic.digitsCoverZeroToNine(shuffled), true);
+for (let d = 0; d <= 9; d++) {
+  assert.equal(Logic.axisCellIndex(d, shuffled, 10), shuffled.indexOf(d));
+  assert.equal(Logic.axisCellIndex(d, shuffled, 5), Math.floor(shuffled.indexOf(d) / 2));
+}
+
+const win50 = Logic.quarterWinner(24, 21, topDigits, leftDigits, 50);
+assert.equal(win50.col, 5);
+assert.equal(win50.row, Math.floor(leftDigits.indexOf(1) / 2));
+const win25 = Logic.quarterWinner(24, 21, topDigits, leftDigits, 25);
+assert.equal(win25.col, Math.floor(topDigits.indexOf(4) / 2));
+assert.equal(win25.row, Math.floor(leftDigits.indexOf(1) / 2));
+
+const offBoard = Logic.validateClaim({
+  cells: [],
+  wanted: [{ row: 5, col: 0 }],
+  guestToken: 'guest-token',
+  status: 'open',
+  boardSize: 25,
+});
+assert.equal(offBoard.error, 'coords');
+
+const reverseSame = Logic.reverseWinner(17, 17, topDigits, leftDigits, 100);
+const normalSame = Logic.quarterWinner(17, 17, topDigits, leftDigits, 100);
+assert.equal(Logic.sameCell(normalSame, reverseSame), true);
+
+function claimedCells(pairs) {
+  return pairs.map(function (pair) {
+    return { row_idx: pair[0], col_idx: pair[1], guest_token: 'g', claimed: true };
+  });
+}
+
+const q1Normal = Logic.quarterWinner(7, 3, topDigits, leftDigits, 100);
+const q1Reverse = Logic.reverseWinner(7, 3, topDigits, leftDigits, 100);
+assert.equal(Logic.sameCell(q1Normal, q1Reverse), false);
+
+const reverseSplit = Logic.quarterPayouts({
+  scores: { q1: { top: 7, left: 3 } },
+  cells: claimedCells([[q1Normal.row, q1Normal.col], [q1Reverse.row, q1Reverse.col]]),
+  reverseEnabled: true,
+  unsoldRule: 'rollover',
+  boardSize: 100,
+  topDigits: topDigits,
+  leftDigits: leftDigits,
+  stake: 5,
+});
+assert.equal(reverseSplit[0].awards[0].share, 0.1875);
+assert.equal(reverseSplit[0].awards[1].share, 0.0625);
+assert.equal(reverseSplit[0].awards[0].status, 'Normal');
+assert.equal(reverseSplit[0].awards[1].status, 'Reverse');
+
+const reverseCombined = Logic.quarterPayouts({
+  scores: { q1: { top: 7, left: 7 } },
+  cells: claimedCells([[Logic.quarterWinner(7, 7, topDigits, leftDigits, 100).row, Logic.quarterWinner(7, 7, topDigits, leftDigits, 100).col]]),
+  reverseEnabled: true,
+  unsoldRule: 'rollover',
+  boardSize: 100,
+  topDigits: topDigits,
+  leftDigits: leftDigits,
+});
+assert.equal(reverseCombined[0].awards.length, 1);
+assert.equal(reverseCombined[0].awards[0].share, 0.25);
+assert.equal(reverseCombined[0].awards[0].status, 'Normal + Reverse');
+
+const consecutive = Logic.quarterPayouts({
+  scores: {
+    q1: { top: 7, left: 3 },
+    half: { top: 14, left: 10 },
+    q3: { top: 17, left: 13 },
+    final: { top: 24, left: 21 },
+  },
+  cells: [],
+  reverseEnabled: false,
+  unsoldRule: 'rollover',
+  boardSize: 100,
+  topDigits: topDigits,
+  leftDigits: leftDigits,
+  stake: 5,
+});
+assert.equal(consecutive[0].awards[0].status, 'Unclaimed — rolls over');
+assert.equal(consecutive[1].pot, 0.5);
+assert.equal(consecutive[2].pot, 0.75);
+assert.equal(consecutive[3].pot, 1);
+assert.equal(consecutive[3].awards[0].status, 'Unclaimed / House');
+assert.equal(consecutive[3].label, 'Final');
+
+const partialReverse = Logic.quarterPayouts({
+  scores: {
+    q1: { top: 7, left: 3 },
+    half: { top: 14, left: 10 },
+  },
+  cells: claimedCells([[q1Normal.row, q1Normal.col]]),
+  reverseEnabled: true,
+  unsoldRule: 'rollover',
+  boardSize: 100,
+  topDigits: topDigits,
+  leftDigits: leftDigits,
+});
+assert.equal(partialReverse[0].awards[0].claimed, true);
+assert.equal(partialReverse[0].awards[1].status, 'Unclaimed — rolls over');
+assert.equal(partialReverse[0].rolledOut, 0.0625);
+assert.equal(partialReverse[1].pot, 0.3125);
+
+const hostKeeps = Logic.quarterPayouts({
+  scores: { q1: { top: 7, left: 3 }, half: { top: 14, left: 10 } },
+  cells: [],
+  reverseEnabled: false,
+  unsoldRule: 'host_keeps',
+  boardSize: 100,
+  topDigits: topDigits,
+  leftDigits: leftDigits,
+});
+assert.equal(hostKeeps[0].awards[0].status, 'Unclaimed — Host keeps');
+assert.equal(hostKeeps[1].pot, 0.25);
+
+assert.equal(Logic.quarterLabel('half'), 'Halftime');
+assert.equal(Logic.quarterLabel('final'), 'Final');
+assert.equal(Logic.QUARTER_LABELS.final, 'Final');
+assert.equal(Object.values(Logic.QUARTER_LABELS).includes('Q4'), false);
+assert.match(Logic.rulesBarText({ board_size: 100, reverse_enabled: false, unsold_rule: 'rollover' }), /100 sq/);
+assert.match(Logic.rulesBarText({ board_size: 50, reverse_enabled: true, unsold_rule: 'host_keeps' }), /Reverse: On \(75\/25\)/);
+assert.match(Logic.rulesBarText({ board_size: 25, unsold_rule: 'rollover' }), /Final includes overtime/);
+
+assert.match(app, /Halftime/);
+assert.match(app, /Final includes overtime/);
+assert.equal(app.includes('Q4'), false);
+assert.match(app, /data-size="/);
+assert.match(app, /sizeBtn\(100/);
+assert.match(app, /Reverse Squares/);
+assert.match(app, /Rollover to next quarter/);
+assert.match(page, /squares-glass\.css/);
+assert.match(page, /class="sq-body squares-glass"/);
+assert.equal(fs.existsSync(new URL('../landing/squares/squares-glass.css', import.meta.url)), true);
+
+const glass = fs.readFileSync(new URL('../landing/squares/squares-glass.css', import.meta.url), 'utf8');
+assert.match(glass, /--bg-obsidian: #0A0A12/);
+assert.match(glass, /--grain-opacity: 0.055/);
+assert.match(glass, /backdrop-filter: blur\(var\(--glass-blur\)\)/);
+assert.match(glass, /sq-sticky-bar\.glass-panel--cyan[\s\S]*position: fixed/);
+assert.match(glass, /sq-header\.glass-nav[\s\S]*position: sticky/);
+assert.match(app, /if \(!award\.claimed\) return/);
+assert.match(glass, /prefers-reduced-transparency: reduce/);
+assert.match(glass, /@supports not \(\(backdrop-filter: blur\(1px\)\)/);
+assert.equal(/\.square-cell[^{]*\{[^}]*backdrop-filter:\s*blur/.test(glass), false);
+assert.equal(glass.toLowerCase().includes('purple'), false);
 
 console.log('squares: passed');

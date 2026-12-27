@@ -48,6 +48,12 @@
       if (!state.official || !Object.keys(state.official).length) {
         state.official = Object.assign({}, SAMPLE_OFFICIAL);
       }
+      Object.keys(state.boards || {}).forEach(function (slug) {
+        const board = state.boards[slug];
+        board.board_size = Logic.normalizeBoardSize(board.board_size);
+        board.reverse_enabled = Boolean(board.reverse_enabled);
+        board.unsold_rule = board.unsold_rule === 'host_keeps' ? 'host_keeps' : 'rollover';
+      });
       return state;
     } catch (e) {
       return emptyState();
@@ -76,10 +82,11 @@
     return 'guest-' + Math.random().toString(16).slice(2) + Date.now();
   }
 
-  function makeCells() {
+  function makeCells(boardSize) {
+    const dims = Logic.boardDims(boardSize);
     const cells = [];
-    for (let r = 0; r < 10; r++) {
-      for (let c = 0; c < 10; c++) {
+    for (let r = 0; r < dims.rows; r++) {
+      for (let c = 0; c < dims.cols; c++) {
         cells.push({
           row_idx: r, col_idx: c, guest_token: null, guest_name: null,
           guest_initials: null, claimed_at: null,
@@ -105,6 +112,9 @@
       group_note: board.group_note,
       max_squares_per_guest: board.max_squares_per_guest,
       include_party_props: board.include_party_props,
+      board_size: Logic.normalizeBoardSize(board.board_size),
+      reverse_enabled: Boolean(board.reverse_enabled),
+      unsold_rule: board.unsold_rule === 'host_keeps' ? 'host_keeps' : 'rollover',
       status: board.status,
       top_digits: board.top_digits,
       left_digits: board.left_digits,
@@ -264,6 +274,7 @@
         status: board.status,
         host_display_name: board.host_display_name,
         created_at: board.created_at,
+        board_size: Logic.normalizeBoardSize(board.board_size),
         claimed_count: Logic.claimedCount(board.cells.map(function (c) {
           return { guest_token: c.guest_token };
         })),
@@ -288,6 +299,9 @@
       group_note: body.group_note || null,
       max_squares_per_guest: body.max_squares_per_guest || null,
       include_party_props: body.include_party_props !== false,
+      board_size: Logic.normalizeBoardSize(body.board_size),
+      reverse_enabled: body.reverse_enabled === true,
+      unsold_rule: body.unsold_rule === 'host_keeps' ? 'host_keeps' : 'rollover',
       status: 'open',
       top_digits: null,
       left_digits: null,
@@ -299,7 +313,7 @@
       version: 1,
       created_at: nowIso(),
       updated_at: nowIso(),
-      cells: makeCells(),
+      cells: makeCells(body.board_size),
       prop_entries: [],
     };
     state.boards[slug] = board;
@@ -340,6 +354,7 @@
       guestToken: body.guest_token,
       maxSquaresPerGuest: board.max_squares_per_guest,
       status: board.status,
+      boardSize: board.board_size,
     });
     if (!check.ok) {
       return { status: check.status || 400, data: check };
@@ -420,6 +435,21 @@
     bump(board);
     save(state);
     return { status: 200, data: { ok: true, version: board.version, top_digits: board.top_digits, left_digits: board.left_digits } };
+  };
+
+  MockSquaresAdapter.prototype.hostSettings = async function (slug, body) {
+    const state = load();
+    const board = state.boards[slug];
+    const denied = requireHost(board);
+    if (denied) return denied;
+    if (body && body.board_size != null && Logic.normalizeBoardSize(body.board_size) !== Logic.normalizeBoardSize(board.board_size)) {
+      return { status: 409, data: { error: 'board_size_locked' } };
+    }
+    if (body && body.reverse_enabled != null) board.reverse_enabled = body.reverse_enabled === true;
+    if (body && body.unsold_rule != null) board.unsold_rule = body.unsold_rule === 'host_keeps' ? 'host_keeps' : 'rollover';
+    bump(board);
+    save(state);
+    return { status: 200, data: { ok: true, board: publicBoard(board, true) } };
   };
 
   MockSquaresAdapter.prototype.hostScores = async function (slug, body) {
@@ -537,7 +567,8 @@
     board = fresh.boards[slug];
     let claimed = board.cells.filter(function (cell) { return cell.guest_token; }).length;
     let seedIndex = 0;
-    for (let i = 0; i < board.cells.length && claimed < 42; i++) {
+    const seedCap = Math.min(42, board.cells.length);
+    for (let i = 0; i < board.cells.length && claimed < seedCap; i++) {
       const cell = board.cells[i];
       if (cell.guest_token) continue;
       const name = names[seedIndex % names.length];

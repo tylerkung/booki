@@ -25,6 +25,9 @@ CREATE TABLE IF NOT EXISTS public.squares_boards (
     group_note text,
     max_squares_per_guest integer,
     include_party_props boolean NOT NULL DEFAULT true,
+    board_size integer NOT NULL DEFAULT 100,
+    reverse_enabled boolean NOT NULL DEFAULT false,
+    unsold_rule text NOT NULL DEFAULT 'rollover',
     status text NOT NULL DEFAULT 'open',
     top_digits integer[],
     left_digits integer[],
@@ -40,8 +43,29 @@ CREATE TABLE IF NOT EXISTS public.squares_boards (
     CONSTRAINT squares_boards_max_squares_check CHECK (
         max_squares_per_guest IS NULL OR max_squares_per_guest > 0
     ),
-    CONSTRAINT squares_boards_slug_check CHECK (slug ~ '^[a-z0-9][a-z0-9-]{2,62}$')
+    CONSTRAINT squares_boards_slug_check CHECK (slug ~ '^[a-z0-9][a-z0-9-]{2,62}$'),
+    CONSTRAINT squares_boards_size_check CHECK (board_size IN (25, 50, 100)),
+    CONSTRAINT squares_boards_unsold_check CHECK (unsold_rule IN ('rollover', 'host_keeps'))
 );
+
+ALTER TABLE public.squares_boards ADD COLUMN IF NOT EXISTS board_size integer NOT NULL DEFAULT 100;
+ALTER TABLE public.squares_boards ADD COLUMN IF NOT EXISTS reverse_enabled boolean NOT NULL DEFAULT false;
+ALTER TABLE public.squares_boards ADD COLUMN IF NOT EXISTS unsold_rule text NOT NULL DEFAULT 'rollover';
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'squares_boards_size_check'
+    ) THEN
+        ALTER TABLE public.squares_boards
+            ADD CONSTRAINT squares_boards_size_check CHECK (board_size IN (25, 50, 100));
+    END IF;
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint WHERE conname = 'squares_boards_unsold_check'
+    ) THEN
+        ALTER TABLE public.squares_boards
+            ADD CONSTRAINT squares_boards_unsold_check CHECK (unsold_rule IN ('rollover', 'host_keeps'));
+    END IF;
+END $$;
 
 CREATE INDEX IF NOT EXISTS squares_boards_host_user_id_idx
     ON public.squares_boards (host_user_id, created_at DESC);
@@ -177,6 +201,8 @@ DECLARE
     existing public.squares_cells%ROWTYPE;
     already integer;
     adding integer := 0;
+    rows_count integer;
+    cols_count integer;
     next_version bigint;
     taken jsonb := '[]'::jsonb;
 BEGIN
@@ -202,6 +228,9 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'error', 'locked');
     END IF;
 
+    rows_count := CASE WHEN COALESCE(board.board_size, 100) IN (25, 50) THEN 5 ELSE 10 END;
+    cols_count := CASE WHEN COALESCE(board.board_size, 100) = 25 THEN 5 ELSE 10 END;
+
     SELECT count(*) INTO already
       FROM public.squares_cells
      WHERE board_id = board.id
@@ -211,7 +240,7 @@ BEGIN
     LOOP
         r := (cell->>'row')::integer;
         c := (cell->>'col')::integer;
-        IF r IS NULL OR c IS NULL OR r < 0 OR r > 9 OR c < 0 OR c > 9 THEN
+        IF r IS NULL OR c IS NULL OR r < 0 OR r >= rows_count OR c < 0 OR c >= cols_count THEN
             RETURN jsonb_build_object('ok', false, 'error', 'coords');
         END IF;
 

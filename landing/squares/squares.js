@@ -54,6 +54,9 @@
       max_squares_per_guest: null,
       include_party_props: true,
       host_display_name: '',
+      board_size: 100,
+      reverse_enabled: false,
+      unsold_rule: 'rollover',
     };
   }
 
@@ -116,8 +119,16 @@
     return cells().filter(function (c) { return c.mine; });
   }
 
+  function boardSize() {
+    return Logic.normalizeBoardSize(board() && board().board_size);
+  }
+
+  function boardDims() {
+    return Logic.boardDims(boardSize());
+  }
+
   function openCount() {
-    return 100 - Logic.claimedCount(cells().map(function (c) {
+    return boardSize() - Logic.claimedCount(cells().map(function (c) {
       return { guest_token: c.claimed ? 'x' : null };
     }));
   }
@@ -227,6 +238,9 @@
       max_squares_per_guest: draft.max_squares_per_guest,
       include_party_props: draft.include_party_props,
       host_display_name: displayName,
+      board_size: Logic.normalizeBoardSize(draft.board_size),
+      reverse_enabled: draft.reverse_enabled === true,
+      unsold_rule: draft.unsold_rule === 'host_keeps' ? 'host_keeps' : 'rollover',
     });
     if (res.status >= 400) {
       toast((res.data && res.data.error) || 'Could not publish');
@@ -262,9 +276,9 @@
     return (
       '<section class="sq-hero">' +
         '<h1>Run Super Bowl Squares in 60 seconds</h1>' +
-        '<p>Create a 10×10 board, drop the link in your group chat, and let everyone claim squares on their phone.</p>' +
+        '<p>Create a board, drop the link in your group chat, and let everyone claim squares on their phone.</p>' +
       '</section>' +
-      '<form class="sq-card sq-form" id="sq-create-form">' +
+      '<form class="sq-card sq-form glass-panel" id="sq-create-form">' +
         field('Board Name', 'title', d.title) +
         '<div class="sq-row">' +
           field('Top / Away team', 'team_top', d.team_top) +
@@ -274,8 +288,18 @@
           '<input name="group_note" maxlength="140" placeholder="$5/square — settle with host" value="' + escapeHtml(d.group_note) + '">' +
           '<span class="sq-help">Display only · Booki never handles money</span>' +
         '</label>' +
+        '<div><div class="sq-help">Board Size</div><div class="sq-seg sq-size-seg" data-pills="size">' +
+          sizeBtn(100, d.board_size === 100) + sizeBtn(50, d.board_size === 50) + sizeBtn(25, d.board_size === 25) +
+        '</div><p class="sq-help">100 is the classic 10×10. 50 is 5×10. 25 is 5×5 for smaller parties.</p></div>' +
         '<div><div class="sq-help">Max Squares / Guest</div><div class="sq-pills" data-pills="max">' +
           pill('No limit', max == null) + pill('2', max === 2) + pill('5', max === 5) + pill('10', max === 10) +
+        '</div></div>' +
+        '<label class="sq-toggle"><span><strong>Reverse Squares</strong><span class="sq-help">Off by default. When on, each milestone splits 75% Normal / 25% Reverse.</span></span>' +
+          '<input type="checkbox" name="reverse_enabled"' + (d.reverse_enabled ? ' checked' : '') + '>' +
+        '</label>' +
+        '<div><div class="sq-help">Unsold-Square Rule</div><div class="sq-seg" data-pills="unsold">' +
+          '<button type="button" class="' + (d.unsold_rule !== 'host_keeps' ? 'is-on' : '') + '" data-unsold="rollover">Rollover to next quarter</button>' +
+          '<button type="button" class="' + (d.unsold_rule === 'host_keeps' ? 'is-on' : '') + '" data-unsold="host_keeps">Unclaimed (Host keeps)</button>' +
         '</div></div>' +
         '<label class="sq-toggle"><span><strong>Include Party Props</strong><span class="sq-help">10 fun novelty picks — free for everyone at the party</span></span>' +
           '<input type="checkbox" name="include_party_props"' + (d.include_party_props ? ' checked' : '') + '>' +
@@ -295,29 +319,44 @@
     return '<button type="button" class="sq-pill' + (on ? ' is-on' : '') + '" data-max="' + escapeHtml(label) + '">' + escapeHtml(label) + '</button>';
   }
 
+  function sizeBtn(size, on) {
+    return '<button type="button" class="' + (on ? 'is-on' : '') + '" data-size="' + size + '">' + size + '</button>';
+  }
+
   function renderBoard() {
     if (!state.payload) {
       return '<div class="sq-card"><p>Board not found.</p><p><a href="/squares/">Create a board</a></p></div>';
     }
     const b = board();
-    const claimed = 100 - openCount();
+    const size = Logic.normalizeBoardSize(b.board_size);
+    const claimed = size - openCount();
     const locked = b.status !== 'open';
     const latest = Logic.latestScoredQuarter(b.scores);
-    const winner = latest && b.top_digits && b.scores[latest]
-      ? Logic.quarterWinner(b.scores[latest].top, b.scores[latest].left, b.top_digits, b.left_digits)
-      : null;
+    const payouts = Logic.quarterPayouts({
+      scores: b.scores,
+      cells: cells(),
+      reverseEnabled: b.reverse_enabled,
+      unsoldRule: b.unsold_rule,
+      boardSize: size,
+      topDigits: b.top_digits,
+      leftDigits: b.left_digits,
+      stake: Logic.parsePerSquareAmount(b.group_note),
+    });
+    const latestRow = latest ? payouts.find(function (row) { return row.key === latest; }) : null;
+    const winner = latestRow && latestRow.awards[0] ? latestRow.awards[0].cell : null;
 
     let html = '<div class="sq-board-head">' +
       '<h1>' + escapeHtml(b.title) + '</h1>' +
       '<div class="sq-meta">Hosted by ' + escapeHtml(b.host_display_name) +
         (b.group_note ? ' · ' + escapeHtml(b.group_note) : '') + '</div>' +
       '<div class="sq-status">' +
-        '<span class="sq-chip">' + openCount() + '/100 open</span>' +
+        '<span class="sq-chip">' + openCount() + '/' + size + ' open</span>' +
         '<span class="sq-live">● Live</span>' +
         '<button class="sq-btn" data-act="fit">' + (state.fit ? 'Zoom' : 'Fit') + '</button>' +
         '<button class="sq-btn" data-act="spotlight">My Squares (' + myClaimed().length + ')</button>' +
         '<button class="sq-btn" data-act="share">Share Link</button>' +
-      '</div></div>';
+      '</div>' +
+      '<div class="sq-rules glass-panel--cyan">' + escapeHtml(Logic.rulesBarText(b)) + '</div></div>';
 
     if (b.include_party_props) {
       html += '<div class="sq-tabs">' +
@@ -329,7 +368,7 @@
     if (state.tab === 'props' && b.include_party_props) {
       html += renderProps();
     } else {
-      html += renderSquares(b, locked, winner, latest, claimed);
+      html += renderSquares(b, locked, winner, latest, claimed, payouts, latestRow);
     }
 
     html += '<div class="sq-gateway">Running picks with your group next? Track lines, auto-grading, and balances free on Booki. ' +
@@ -337,17 +376,35 @@
     return html;
   }
 
-  function renderSquares(b, locked, winner, latest, claimed) {
+  function awardSummary(award) {
+    if (!award) return '—';
+    const cell = award.cell ? cells().find(function (c) { return c.row_idx === award.cell.row && c.col_idx === award.cell.col; }) : null;
+    const share = Math.round(award.share * 1000) / 10;
+    const money = award.amount != null ? ' · $' + (Math.round(award.amount * 100) / 100) : '';
+    if (!award.claimed) return (award.status || 'Unclaimed') + ' · ' + share + '%' + money;
+    const who = cell && cell.guest_initials ? cell.guest_initials : 'Claimed';
+    return who + ' · ' + award.status + ' · ' + share + '%' + money;
+  }
+
+  function renderSquares(b, locked, winner, latest, claimed, payouts, latestRow) {
     let html = '';
     if (b.scores && (b.scores.q1 || b.scores.half || b.scores.q3 || b.scores.final)) {
       html += '<div class="sq-quarters">';
-      [['q1', 'Q1'], ['half', 'Half'], ['q3', 'Q3'], ['final', 'Final']].forEach(function (pair) {
-        const sc = b.scores[pair[0]];
-        const win = sc && b.top_digits ? Logic.quarterWinner(sc.top, sc.left, b.top_digits, b.left_digits) : null;
-        const cell = win ? cells().find(function (c) { return c.row_idx === win.row && c.col_idx === win.col; }) : null;
-        html += '<div class="sq-q' + (latest === pair[0] ? ' is-on' : '') + '"><strong>' + pair[1] + '</strong>' +
-          (sc ? (sc.top + '–' + sc.left) : '—') +
-          '<div>' + (cell && cell.guest_initials ? escapeHtml(cell.guest_initials) : '—') + '</div></div>';
+      (payouts || []).forEach(function (row) {
+        const sc = b.scores[row.key];
+        html += '<div class="sq-q' + (latest === row.key ? ' is-on' : '') + (row.key === 'final' ? ' is-final' : '') + '"><strong>' +
+          escapeHtml(row.label) + '</strong>' +
+          (sc ? (sc.top + '–' + sc.left) : '—');
+        (row.awards || []).forEach(function (award) {
+          html += '<div class="sq-award sq-award-' + award.kind + '">' +
+            (award.kind === 'reverse' ? '<span class="sq-badge-rev">REV</span> ' : '') +
+            (award.kind === 'both' ? '<span class="sq-badge-final">Normal + Reverse</span> ' : '') +
+            (row.key === 'final' && award.kind !== 'reverse' ? '<span class="sq-badge-final">FINAL</span> ' : '') +
+            escapeHtml(awardSummary(award)) + '</div>';
+        });
+        if (row.rolledIn) html += '<div class="sq-help">Includes rolled-over slice</div>';
+        if (row.note) html += '<div class="sq-help">' + escapeHtml(row.note) + '</div>';
+        html += '</div>';
       });
       html += '</div>';
     }
@@ -355,7 +412,7 @@
     if (locked && b.top_digits && myClaimed().length) {
       html += '<div class="sq-pairs">';
       myClaimed().forEach(function (cell) {
-        const pair = Logic.cellDigitPair(cell.row_idx, cell.col_idx, b.top_digits, b.left_digits, b.team_top, b.team_left);
+        const pair = Logic.cellDigitPairs(cell.row_idx, cell.col_idx, b.top_digits, b.left_digits, b.team_top, b.team_left, b.board_size);
         if (pair) html += '<span class="sq-pair">' + escapeHtml(pair.label) + '</span>';
       });
       html += '</div>';
@@ -369,8 +426,8 @@
       html += '<button type="button" class="sq-identity" data-act="edit-identity">Playing as ' +
         escapeHtml(state.guest.name) + ' (' + escapeHtml(state.guest.initials) + ') · Edit</button>';
     }
-    html += '<div class="sq-desktop-split"><div>' + renderGrid(b, winner) + '</div>';
-    html += '<aside class="sq-rail">' + renderClaimPanel() + '</aside></div>';
+    html += '<div class="sq-desktop-split"><div>' + renderGrid(b, winner, latestRow) + '</div>';
+    html += '<aside class="sq-rail glass-panel">' + renderClaimPanel() + '</aside></div>';
 
     if (isHost()) html += renderHostControls(b);
     if (b.status === 'final' || (b.scores && b.scores.final)) {
@@ -389,38 +446,48 @@
     }
   }
 
-  function renderGrid(b, winner) {
+  function renderGrid(b, winner, latestRow) {
     const locked = b.status !== 'open' && b.top_digits && b.left_digits;
-    let html = '<div class="sq-grid-wrap ' + (state.fit ? 'is-fit' : 'is-zoom') + '"><div class="sq-axis-board">' +
+    const dims = Logic.boardDims(b.board_size);
+    const reverseAward = latestRow && (latestRow.awards || []).find(function (award) {
+      return award.kind === 'reverse' || award.kind === 'both';
+    });
+    const reverseCell = reverseAward && reverseAward.cell;
+    let html = '<div class="sq-grid-wrap glass-chassis ' + (state.fit ? 'is-fit' : 'is-zoom') + '" data-cols="' + dims.cols + '"><div class="sq-axis-board">' +
       '<div class="sq-team-top">' + escapeHtml(b.team_top) + '</div>' +
       '<div class="sq-team-left"><span>' + escapeHtml(b.team_left) + '</span></div>' +
-      '<div class="sq-grid">';
+      '<div class="sq-grid" data-cols="' + dims.cols + '" data-rows="' + dims.rows + '">';
     html += '<div class="sq-axis sq-axis-corner"></div>';
-    for (let c = 0; c < 10; c++) {
-      const label = locked ? b.top_digits[c] : '?';
-      const cross = winner && winner.col === c;
-      html += '<div class="sq-axis sq-axis-top' + (cross ? ' is-cross' : '') + (state.reveal ? ' is-reveal' : '') + '">' + label + '</div>';
+    for (let c = 0; c < dims.cols; c++) {
+      const label = Logic.axisHeaderLabel(b.top_digits, c, dims.cols, locked);
+      const cross = (winner && winner.col === c) || (reverseCell && reverseCell.col === c);
+      html += '<div class="sq-axis sq-axis-top' + (cross ? ' is-cross' : '') + (state.reveal ? ' is-reveal' : '') + '">' + escapeHtml(String(label)) + '</div>';
     }
-    for (let r = 0; r < 10; r++) {
-      const rowLabel = locked ? b.left_digits[r] : '?';
-      const rowCross = winner && winner.row === r;
-      html += '<div class="sq-axis sq-axis-left' + (rowCross ? ' is-cross' : '') + (state.reveal ? ' is-reveal' : '') + '">' + rowLabel + '</div>';
-      for (let c = 0; c < 10; c++) {
+    for (let r = 0; r < dims.rows; r++) {
+      const rowLabel = Logic.axisHeaderLabel(b.left_digits, r, dims.rows, locked);
+      const rowCross = (winner && winner.row === r) || (reverseCell && reverseCell.row === r);
+      html += '<div class="sq-axis sq-axis-left' + (rowCross ? ' is-cross' : '') + (state.reveal ? ' is-reveal' : '') + '">' + escapeHtml(String(rowLabel)) + '</div>';
+      for (let c = 0; c < dims.cols; c++) {
         const cell = cells().find(function (item) { return item.row_idx === r && item.col_idx === c; }) || {};
         const selected = state.selected.some(function (s) { return s.row === r && s.col === c; });
         const dim = state.spotlight && cell.claimed && !cell.mine;
         const win = winner && winner.row === r && winner.col === c;
-        const cross = winner && (winner.row === r || winner.col === c);
-        html += '<button type="button" class="sq-cell' +
+        const rev = reverseCell && reverseCell.row === r && reverseCell.col === c && !(win && reverseAward && reverseAward.kind === 'both');
+        const both = win && reverseAward && reverseAward.kind === 'both' && reverseCell.row === r && reverseCell.col === c;
+        const cross = (winner && (winner.row === r || winner.col === c)) || (reverseCell && (reverseCell.row === r || reverseCell.col === c));
+        html += '<button type="button" class="sq-cell square-cell' +
           (cell.claimed ? ' is-claimed' : '') +
           (cell.mine ? ' is-mine' : '') +
           (selected ? ' is-selected' : '') +
           (dim ? ' is-dim' : '') +
           (win ? ' is-win' : '') +
-          (cross && !win ? ' is-cross' : '') +
+          (rev ? ' is-rev' : '') +
+          (both ? ' is-both' : '') +
+          (cross && !win && !rev ? ' is-cross' : '') +
           '" data-row="' + r + '" data-col="' + c + '">' +
-          escapeHtml(cell.guest_initials || '') +
+          ((rev || both) ? '' : escapeHtml(cell.guest_initials || '')) +
           (win ? ' ★' : '') +
+          (rev || both ? '<span class="sq-badge-rev">REV</span>' : '') +
           '</button>';
       }
     }
@@ -511,7 +578,7 @@
   }
 
   function renderHostControls(b) {
-    let html = '<div class="sq-card" style="margin-top:16px"><h2>Host controls</h2><div class="sq-host-bar">';
+    let html = '<div class="sq-card glass-panel" style="margin-top:16px"><h2>Host controls</h2><div class="sq-host-bar">';
     if (b.status === 'open') {
       html += '<button class="sq-btn" data-act="lock-only">Lock Only</button>';
       html += '<button class="sq-btn sq-btn-primary" data-act="lock-rand">Lock &amp; Randomize 0–9</button>';
@@ -519,7 +586,14 @@
     }
     html += '<button class="sq-btn" data-act="edit-scores">Edit Scores</button>';
     html += '<button class="sq-btn" data-act="sync-score">Sync Live Score</button>';
-    html += '</div></div>';
+    html += '</div>';
+    html += '<p class="sq-help">Board size: ' + Logic.normalizeBoardSize(b.board_size) + ' squares · locked after publish</p>';
+    html += '<label class="sq-toggle"><span><strong>Reverse Squares</strong><span class="sq-help">75% Normal / 25% Reverse</span></span>' +
+      '<input type="checkbox" data-act="host-reverse"' + (b.reverse_enabled ? ' checked' : '') + '></label>';
+    html += '<div><div class="sq-help">Unsold-Square Rule</div><div class="sq-seg">' +
+      '<button type="button" class="' + (b.unsold_rule !== 'host_keeps' ? 'is-on' : '') + '" data-act="host-unsold" data-unsold="rollover">Rollover to next quarter</button>' +
+      '<button type="button" class="' + (b.unsold_rule === 'host_keeps' ? 'is-on' : '') + '" data-act="host-unsold" data-unsold="host_keeps">Unclaimed (Host keeps)</button>' +
+      '</div></div></div>';
     return html;
   }
 
@@ -551,7 +625,7 @@
     });
     html += '<div class="sq-card sq-stack"><h3>Tiebreaker: Total Combined Points</h3>' +
       '<input class="sq-input" id="sq-tiebreaker" inputmode="numeric" placeholder="47" value="' + escapeHtml(state.tiebreaker) + '"></div>';
-    html += '<div class="sq-sticky-bar"><span>' + picked + ' of 10 picked</span>' +
+    html += '<div class="sq-sticky-bar glass-panel"><span>' + picked + ' of 10 picked</span>' +
       '<button class="sq-btn sq-btn-primary" data-act="save-props">Save Picks</button></div>';
     if (isHost()) {
       html += '<div class="sq-host-bar"><button class="sq-btn" data-act="lock-props">Lock Props</button></div>';
@@ -624,7 +698,7 @@
     document.body.classList.toggle('sq-sheet-open', Boolean(sheetOpen));
     document.body.classList.toggle('sq-checkout-open', Boolean(guestCheckout));
     if (guestCheckout) {
-      html += '<div class="sq-sticky-bar sq-checkout-bar">' +
+      html += '<div class="sq-sticky-bar sq-checkout-bar glass-panel--cyan">' +
         '<span>' + escapeHtml(checkoutSummary()) + '</span>' +
         '<button class="sq-btn" data-act="clear-selection">Clear</button>' +
         '<button class="sq-btn sq-btn-primary" data-act="checkout">' + escapeHtml(checkoutLabel()) + '</button>' +
@@ -632,7 +706,7 @@
     }
     if (sheetOpen) {
       html += '<div class="sq-overlay sq-sheet-overlay" data-act="close-sheet">' +
-        '<div class="sq-sheet" data-stop="1">' + closeButton('close-sheet') + renderClaimPanel() + '</div></div>';
+        '<div class="sq-sheet glass-panel" data-stop="1">' + closeButton('close-sheet') + renderClaimPanel() + '</div></div>';
     }
 
     if (state.modal === 'publish') html += renderPublishModal();
@@ -642,11 +716,13 @@
 
     if (state.runtime && state.runtime.sandbox && !state.sandboxHidden && state.sandboxOpen) {
       html += '<div class="sq-overlay sq-sandbox-overlay" data-act="sandbox-toggle"></div>' +
-        '<div class="sq-sandbox is-open">' +
+        '<div class="sq-sandbox glass-panel is-open">' +
         closeButton('sandbox-toggle') +
         '<button class="sq-btn sq-sandbox-toggle" data-act="sandbox-toggle">Sandbox</button>' +
         '<button class="sq-btn" data-act="sandbox-role">' + (state.sandboxGuestMode ? 'Return to Host Mode' : 'Simulate Guest') + '</button>' +
-        '<button class="sq-btn" data-act="sandbox-seed">Seed Sample Party (42/100)</button>' +
+        '<button class="sq-btn" data-act="sandbox-seed">Seed Sample Party</button>' +
+        '<button class="sq-btn" data-act="sandbox-size-50">Create 50-square board</button>' +
+        '<button class="sq-btn" data-act="sandbox-size-25">Create 25-square board</button>' +
         '<button class="sq-btn" data-act="sandbox-conflict">Force 409 conflict</button>' +
         '<button class="sq-btn" data-act="sandbox-lock">Jump to locked + scores</button>' +
         '<button class="sq-btn" data-act="sandbox-props">Jump to props leaderboard</button>' +
@@ -668,7 +744,7 @@
     const d = state.draft;
     const name = d.host_display_name || 'Host';
     if (state.confirmEmail) {
-      return '<div class="sq-overlay" data-act="close-modal"><div class="sq-modal" data-stop="1">' +
+      return '<div class="sq-overlay" data-act="close-modal"><div class="sq-modal glass-panel" data-stop="1">' +
         closeButton('close-modal') +
         '<h2>Check your email to confirm your Booki account — your board draft is saved and will publish automatically when you click the link</h2>' +
         '<p class="sq-help">' + escapeHtml(state.confirmEmail) + '</p>' +
@@ -677,7 +753,7 @@
         (state.runtime.sandbox ? '<button class="sq-btn" data-act="sandbox-finish-confirm">Simulate email confirm</button>' : '') +
         '</div></div>';
     }
-    return '<div class="sq-overlay" data-act="close-modal"><div class="sq-modal" data-stop="1">' +
+    return '<div class="sq-overlay" data-act="close-modal"><div class="sq-modal glass-panel" data-stop="1">' +
       closeButton('close-modal') +
       '<p class="sq-chip">' + escapeHtml(d.title) + ' · Hosted by ' + escapeHtml(name) + '</p>' +
       '<div class="sq-seg"><button type="button" class="' + (state.publishTab === 'signup' ? 'is-on' : '') + '" data-act="tab-signup">Sign up</button>' +
@@ -691,13 +767,13 @@
   }
 
   function renderBoardsDrawer() {
-    let html = '<div class="sq-overlay" data-act="close-modal"><aside class="sq-drawer" data-stop="1">' +
+    let html = '<div class="sq-overlay" data-act="close-modal"><aside class="sq-drawer glass-panel" data-stop="1">' +
       closeButton('close-modal') + '<h2>My Boards</h2>';
     if (!state.myBoards.length) html += '<p class="sq-help">No boards yet.</p>';
     state.myBoards.forEach(function (row) {
       const status = row.status === 'final' ? 'Final' : row.status === 'locked' ? 'Locked' : 'Open';
       html += '<div class="sq-board-item"><strong>' + escapeHtml(row.title) + '</strong>' +
-        '<span class="sq-help">' + status + ' · ' + (row.claimed_count || 0) + '/100</span>' +
+        '<span class="sq-help">' + status + ' · ' + (row.claimed_count || 0) + '/' + Logic.normalizeBoardSize(row.board_size) + '</span>' +
         '<div class="sq-host-bar"><a class="sq-btn" href="' + Logic.sharePath(row.slug) + '">Open</a>' +
         '<button class="sq-btn" data-copy="' + escapeHtml(row.slug) + '">Share Link</button></div></div>';
     });
@@ -714,14 +790,15 @@
         '<label class="sq-label">' + label + ' ' + escapeHtml(board().team_left) +
         '<input data-score="' + key + '-left" inputmode="numeric" value="' + (sc.left == null ? '' : sc.left) + '"></label></div>';
     }
-    return '<div class="sq-overlay" data-act="close-modal"><div class="sq-modal" data-stop="1">' +
+    return '<div class="sq-overlay" data-act="close-modal"><div class="sq-modal glass-panel" data-stop="1">' +
       closeButton('close-modal') + '<h2>Edit Scores</h2>' +
-      pair('q1', 'Q1') + pair('half', 'Half') + pair('q3', 'Q3') + pair('final', 'Final') +
+      pair('q1', 'Q1') + pair('half', 'Halftime') + pair('q3', 'Q3') + pair('final', 'Final') +
+      '<p class="sq-help">Final includes overtime</p>' +
       '<button class="sq-btn sq-btn-primary" data-act="save-scores">Save scores</button></div></div>';
   }
 
   function renderLoginNeeded() {
-    return '<div class="sq-overlay" data-act="close-modal"><div class="sq-modal" data-stop="1">' +
+    return '<div class="sq-overlay" data-act="close-modal"><div class="sq-modal glass-panel" data-stop="1">' +
       closeButton('close-modal') +
       '<h2>Log in to see My Boards</h2>' +
       '<button class="sq-btn sq-btn-primary" data-act="open-publish-login">Log in</button></div></div>';
@@ -778,6 +855,7 @@
     state.draft.team_left = form.team_left.value.trim() || 'NFC Champ';
     state.draft.group_note = form.group_note.value.trim();
     state.draft.include_party_props = form.include_party_props.checked;
+    state.draft.reverse_enabled = Boolean(form.reverse_enabled && form.reverse_enabled.checked);
   }
 
   async function onClaim() {
@@ -911,6 +989,8 @@
     const cellEl = event.target.closest('.sq-cell');
     const tabEl = event.target.closest('[data-tab]');
     const pillMax = event.target.closest('[data-max]');
+    const sizeEl = event.target.closest('[data-size]');
+    const unsoldEl = event.target.closest('[data-unsold]');
     const propEl = event.target.closest('[data-prop]');
     const gradeEl = event.target.closest('[data-grade]');
     const copyEl = event.target.closest('[data-copy]');
@@ -923,6 +1003,20 @@
     if (pillMax) {
       const label = pillMax.getAttribute('data-max');
       state.draft.max_squares_per_guest = label === 'No limit' ? null : Number(label);
+      readCreateForm();
+      render();
+      return;
+    }
+
+    if (sizeEl && state.view === 'create') {
+      state.draft.board_size = Logic.normalizeBoardSize(sizeEl.getAttribute('data-size'));
+      readCreateForm();
+      render();
+      return;
+    }
+
+    if (unsoldEl && state.view === 'create') {
+      state.draft.unsold_rule = unsoldEl.getAttribute('data-unsold') === 'host_keeps' ? 'host_keeps' : 'rollover';
       readCreateForm();
       render();
       return;
@@ -1144,6 +1238,37 @@
     if (act === 'sandbox-seed') {
       const seeded = await state.runtime.api.seedSampleParty(state.slug || null);
       window.location.href = Logic.sharePath(seeded.slug) + (window.location.search || '?demo=1');
+    }
+    if (act === 'sandbox-size-50' || act === 'sandbox-size-25') {
+      const size = act === 'sandbox-size-25' ? 25 : 50;
+      if (!state.session || state.session.pending) {
+        await state.runtime.auth.signIn({ email: 'host@example.com', password: 'sandbox' });
+        state.session = await state.runtime.auth.getSession();
+      }
+      const created = await state.runtime.api.createBoard({
+        title: size + '-Square Party',
+        team_top: 'AFC Champ',
+        team_left: 'NFC Champ',
+        board_size: size,
+        reverse_enabled: false,
+        unsold_rule: 'rollover',
+        include_party_props: true,
+        host_display_name: 'Host',
+      });
+      if (created.status < 400) {
+        window.location.href = Logic.sharePath(created.data.slug) + (window.location.search || '?demo=1');
+      }
+    }
+    if (act === 'host-reverse' && isHost()) {
+      await state.runtime.api.hostSettings(state.slug, { reverse_enabled: !board().reverse_enabled });
+      await refreshBoard();
+    }
+    if (act === 'host-unsold' && isHost()) {
+      const rule = (event.target.closest('[data-unsold]') || {}).getAttribute
+        ? event.target.closest('[data-unsold]').getAttribute('data-unsold')
+        : 'rollover';
+      await state.runtime.api.hostSettings(state.slug, { unsold_rule: rule });
+      await refreshBoard();
     }
     if (act === 'sandbox-conflict') {
       state.runtime.api.forceNextConflict();
