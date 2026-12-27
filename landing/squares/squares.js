@@ -30,7 +30,7 @@
     publishEmail: '',
     publishPassword: '',
     publishError: '',
-    sandboxGuestMode: false,
+    sandboxGuestMode: localStorage.getItem('booki_squares_sandbox_guest_mode') === '1',
     myBoards: [],
     toast: '',
     pollTimer: null,
@@ -166,6 +166,9 @@
     state.runtime = await window.SquaresApiConfig.createSquaresRuntime();
     state.session = await state.runtime.auth.getSession();
     if (state.session && state.session.pending) state.session = null;
+    if (state.runtime.sandbox && !state.session && localStorage.getItem('booki_squares_sandbox_host_auth')) {
+      state.sandboxGuestMode = true;
+    }
 
     const params = new URLSearchParams(window.location.search);
     state.slug = Logic.parseSlugFromLocation(window.location);
@@ -1121,6 +1124,7 @@
         if (state.runtime.auth.restoreHostSession) await state.runtime.auth.restoreHostSession();
         state.session = await state.runtime.auth.getSession();
         state.sandboxGuestMode = false;
+        localStorage.removeItem('booki_squares_sandbox_guest_mode');
         toast('Returned to Host Mode');
       } else {
         if (state.runtime.auth.stashHostSession) await state.runtime.auth.stashHostSession();
@@ -1130,6 +1134,7 @@
         await state.runtime.auth.clearSession();
         state.session = null;
         state.sandboxGuestMode = true;
+        localStorage.setItem('booki_squares_sandbox_guest_mode', '1');
         toast('Now acting as a guest');
       }
       state.sandboxOpen = false;

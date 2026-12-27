@@ -84,7 +84,15 @@ body.sq-checkout-open .sq-main { padding-bottom: 120px; }
   width: 100%; background: var(--sq-raised); border: var(--sq-hairline);
   border-radius: var(--sq-radius-sm); padding: 12px; min-height: 44px;
 }
-.sq-help { font-size: 12px; color: var(--sq-text-muted); }
+.sq-help { font-size: 12px; color: var(--sq-text-muted); margin: 0; }
+.sq-modal h2,
+.sq-sheet h2,
+.sq-rail h2,
+.sq-drawer h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.25;
+}
 .sq-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .sq-pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .sq-pill {
