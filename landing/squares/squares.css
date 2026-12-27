@@ -128,6 +128,9 @@ body.sq-checkout-open .sq-main { padding-bottom: 120px; }
 .sq-tab.is-on { background: var(--sq-raised); border-color: var(--sq-accent); color: var(--sq-accent); }
 
 .sq-quarters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+@media (max-width: 640px) {
+  .sq-quarters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .sq-q {
   background: var(--sq-card); border: var(--sq-hairline); border-radius: var(--sq-radius-sm);
   padding: 8px; text-align: center; font-size: 12px;
@@ -239,8 +242,8 @@ body.sq-checkout-open .sq-main { padding-bottom: 120px; }
 }
 .sq-badge-rev { background: #F5A623; }
 .sq-badge-final { background: #00F5D4; }
-.sq-cell.is-rev { outline: 2px solid #F5A623; }
-.sq-cell.is-both { outline: 2px solid #00F5D4; }
+.sq-cell.is-rev { outline: 2px solid #F5A623; color: #FFFFFF; font-weight: 700; }
+.sq-cell.is-both { outline: 2px solid #00F5D4; color: #FFFFFF; font-weight: 700; }
 .sq-size-seg button { font-weight: 700; }
 .sq-axis-top, .sq-axis-left { white-space: nowrap; overflow: hidden; }
 .sq-axis, .sq-cell {
@@ -260,10 +263,24 @@ body.sq-checkout-open .sq-main { padding-bottom: 120px; }
 .sq-grid-wrap.is-zoom .sq-axis-top { position: sticky; top: 0; z-index: 3; background: var(--sq-raised); }
 .sq-grid-wrap.is-zoom .sq-axis-left { position: sticky; left: 0; z-index: 3; background: var(--sq-raised); }
 .sq-grid-wrap.is-zoom .sq-axis-corner { position: sticky; left: 0; top: 0; z-index: 4; background: var(--sq-base); }
-.sq-cell { min-width: 0; position: relative; overflow: hidden; }
+.sq-cell { min-width: 0; position: relative; overflow: hidden; padding: 0; }
+.sq-cell.is-rev,
+.sq-cell.is-both {
+  flex-direction: column;
+  justify-content: center;
+  gap: 1px;
+  line-height: 1;
+}
+@media (max-width: 640px) {
+  .sq-grid[data-cols="10"] .sq-cell.is-rev,
+  .sq-grid[data-cols="10"] .sq-cell.is-both {
+    font-size: 7px;
+  }
+}
 .sq-cell .sq-badge-rev {
-  position: absolute; top: 1px; right: 1px;
-  min-height: 12px; padding: 0 3px; font-size: 7px;
+  position: static;
+  min-height: 9px; padding: 0 2px; font-size: 6px;
+  max-width: 100%;
 }
 .sq-cell.is-claimed { background: var(--sq-raised); }
 .sq-cell.is-mine { border-color: var(--sq-cell-mine); box-shadow: inset 0 0 0 1px var(--sq-cell-mine); }

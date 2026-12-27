@@ -485,7 +485,7 @@
           (both ? ' is-both' : '') +
           (cross && !win && !rev ? ' is-cross' : '') +
           '" data-row="' + r + '" data-col="' + c + '">' +
-          ((rev || both) ? '' : escapeHtml(cell.guest_initials || '')) +
+          escapeHtml(cell.guest_initials || '') +
           (win ? ' ★' : '') +
           (rev || both ? '<span class="sq-badge-rev">REV</span>' : '') +
           '</button>';

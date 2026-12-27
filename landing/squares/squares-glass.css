@@ -69,14 +69,12 @@ body.squares-glass #sq-layer {
 }
 
 .glass-chassis,
-.glass-panel:not(.sq-sticky-bar),
+.glass-panel:not(.sq-sticky-bar):not(.sq-sandbox):not(.sq-rail),
 .glass-panel--cyan:not(.sq-sticky-bar),
 .sq-card.glass-panel,
-.sq-rail.glass-panel,
 .sq-sheet.glass-panel,
 .sq-modal.glass-panel,
-.sq-drawer.glass-panel,
-.sq-sandbox.glass-panel {
+.sq-drawer.glass-panel {
   position: relative;
 }
 
@@ -91,6 +89,21 @@ body.squares-glass .sq-sticky-bar.glass-panel--cyan {
   left: 0;
   right: 0;
   bottom: 0;
+}
+
+body.squares-glass .sq-sandbox.glass-panel {
+  position: fixed;
+  top: calc(var(--sq-header-h) + 8px);
+  right: 8px;
+  left: auto;
+  bottom: auto;
+}
+
+@media (min-width: 900px) {
+  body.squares-glass .sq-rail.glass-panel {
+    position: sticky;
+    top: 72px;
+  }
 }
 
 .glass-panel {
@@ -198,9 +211,14 @@ body.squares-glass .sq-cell.is-win {
   background: rgba(0, 245, 212, 0.18);
 }
 
-body.squares-glass .sq-cell.is-rev {
+body.squares-glass .sq-cell.is-rev,
+body.squares-glass .sq-cell.is-both {
+  color: #FFFFFF;
   outline: 2px solid var(--amber-accent);
   box-shadow: var(--amber-badge-glow);
+}
+body.squares-glass .sq-cell.is-both {
+  outline-color: var(--cyan-primary);
 }
 
 body.squares-glass .sq-leader-row {
