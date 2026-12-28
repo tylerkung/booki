@@ -576,7 +576,7 @@
   function renderClaimPanel(opts) {
     const b = board();
     if (!b) return '';
-    const mineSelected = Boolean(state.releaseCell) || (state.selected.length === 1 && cells().some(function (c) {
+    const mineSelected = (Boolean(state.releaseCell) && !state.selected.length) || (state.selected.length === 1 && cells().some(function (c) {
       return c.row_idx === state.selected[0].row && c.col_idx === state.selected[0].col && c.mine;
     }));
     const kind = Logic.claimPanelKind({
@@ -604,7 +604,7 @@
       return '<p class="sq-help">Claims are frozen.</p>' +
         (myClaimed().length ? '<p>You hold ' + myClaimed().length + ' squares.</p>' : '');
     }
-    if (kind === 'guest-release' && state.releaseCell) {
+    if (kind === 'guest-release' && state.releaseCell && !state.selected.length) {
       return '<p>Your square · ' + Logic.coordLabel(state.releaseCell.row, state.releaseCell.col) + '</p>' +
         '<button class="sq-btn sq-btn-danger" data-act="release">Release Square</button>';
     }
@@ -931,7 +931,8 @@
       '</div>';
     }
     if (sheetOpen) {
-      html += '<div class="sq-overlay sq-sheet-overlay">' +
+      const releaseOnly = Boolean(state.releaseCell) && !state.selected.length && !state.checkoutOpen && !state.identityEdit && !state.hostCell;
+      html += '<div class="sq-overlay sq-sheet-overlay' + (releaseOnly ? ' sq-release-overlay' : '') + '">' +
         '<div class="sq-sheet glass-panel" data-stop="1">' + layerHeader(sheetTitle(), 'close-sheet') +
         renderClaimPanel({ hideTitle: true }) + '</div></div>';
     }
@@ -1381,23 +1382,26 @@
       }
       if (board().status !== 'open') return;
       if (cell.mine) {
-        state.releaseCell = { row: row, col: col };
-        state.selected = [];
+        const nextMine = Logic.applyGuestSquareTap(state, { row: row, col: col, mine: true, claimed: true });
+        state.releaseCell = nextMine.releaseCell;
+        state.selected = nextMine.selected;
         state.checkoutOpen = false;
         render();
         return;
       }
       if (cell.claimed) return;
-      const idx = state.selected.findIndex(function (s) { return s.row === row && s.col === col; });
-      if (idx >= 0) state.selected.splice(idx, 1);
-      else {
+      const already = state.selected.some(function (s) { return s.row === row && s.col === col; });
+      if (!already) {
         const remaining = Logic.remainingAllowance(board().max_squares_per_guest, myClaimed().length);
         if (state.selected.length >= remaining) {
           toast('This board allows ' + board().max_squares_per_guest + ' squares per guest.');
           return;
         }
-        state.selected.push({ row: row, col: col });
       }
+      const nextOpen = Logic.applyGuestSquareTap(state, { row: row, col: col, mine: false, claimed: false });
+      state.releaseCell = nextOpen.releaseCell;
+      state.selected = nextOpen.selected;
+      state.checkoutOpen = false;
       render();
       return;
     }
@@ -1419,7 +1423,7 @@
     }
     if (act === 'close-modal' || act === 'close-sheet') { dismissOpenLayers(); return; }
     if (act === 'claim') onClaim();
-    if (act === 'clear-selection') { state.selected = []; render(); }
+    if (act === 'clear-selection') { state.selected = []; state.releaseCell = null; render(); }
     if (act === 'checkout') {
       if (guestReady()) onClaim();
       else openIdentityPrompt('claim');

@@ -477,6 +477,11 @@ body.sq-checkout-open .sq-main { padding-bottom: 120px; }
   -webkit-overflow-scrolling: touch;
 }
 .sq-sheet-overlay { z-index: 30; }
+.sq-release-overlay {
+  pointer-events: none;
+  background: transparent;
+}
+.sq-release-overlay .sq-sheet { pointer-events: auto; }
 .sq-sandbox-overlay { z-index: 35; background: rgba(0,0,0,0.35); }
 .sq-overlay.sq-sandbox-overlay { z-index: 35; }
 .sq-overlay:has(.sq-drawer) { align-items: stretch; justify-content: flex-end; padding: 0; }

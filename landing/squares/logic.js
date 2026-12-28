@@ -627,6 +627,33 @@
     return 'guest-claim';
   }
 
+  /**
+   * Guest tap on a board square. Tapping an open square leaves release mode
+   * so a pending claim can be confirmed or cleared. Tapping a claimed square
+   * the guest owns returns to release mode and drops any pending selection.
+   */
+  function applyGuestSquareTap(current, tap) {
+    const selected = ((current && current.selected) || []).map(function (item) {
+      return { row: item.row, col: item.col };
+    });
+    if (tap && tap.mine) {
+      return { releaseCell: { row: tap.row, col: tap.col }, selected: [] };
+    }
+    if (tap && tap.claimed) {
+      return {
+        releaseCell: current && current.releaseCell ? { row: current.releaseCell.row, col: current.releaseCell.col } : null,
+        selected: selected,
+      };
+    }
+    const nextSelected = selected.filter(function (item) {
+      return !(item.row === tap.row && item.col === tap.col);
+    });
+    if (nextSelected.length === selected.length) {
+      nextSelected.push({ row: tap.row, col: tap.col });
+    }
+    return { releaseCell: null, selected: nextSelected };
+  }
+
   const api = {
     PROP_IDS: PROP_IDS,
     NUMBER_PROP_IDS: NUMBER_PROP_IDS,
@@ -674,6 +701,7 @@
     sharePath: sharePath,
     isValidEmail: isValidEmail,
     claimPanelKind: claimPanelKind,
+    applyGuestSquareTap: applyGuestSquareTap,
     coordLabel: coordLabel,
     conflictMessage: conflictMessage,
     remainingAllowance: remainingAllowance,

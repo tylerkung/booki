@@ -134,6 +134,19 @@ assert.equal(Logic.claimPanelKind({ isHost: true, status: 'open', hostCell: null
 assert.equal(Logic.claimPanelKind({ isHost: false, status: 'open', mineSelected: false }), 'guest-claim');
 assert.equal(Logic.claimPanelKind({ isHost: false, status: 'locked' }), 'frozen');
 
+const releaseThenOpen = Logic.applyGuestSquareTap(
+  { releaseCell: { row: 7, col: 9 }, selected: [] },
+  { row: 7, col: 8, mine: false, claimed: false },
+);
+assert.equal(releaseThenOpen.releaseCell, null);
+assert.deepEqual(releaseThenOpen.selected, [{ row: 7, col: 8 }]);
+const unselectOpen = Logic.applyGuestSquareTap(releaseThenOpen, { row: 7, col: 8, mine: false, claimed: false });
+assert.equal(unselectOpen.releaseCell, null);
+assert.deepEqual(unselectOpen.selected, []);
+const backToRelease = Logic.applyGuestSquareTap(releaseThenOpen, { row: 7, col: 9, mine: true, claimed: true });
+assert.deepEqual(backToRelease.releaseCell, { row: 7, col: 9 });
+assert.deepEqual(backToRelease.selected, []);
+
 assert.equal(Logic.isValidEmail('tyler@example.com'), true);
 assert.equal(Logic.isValidEmail('not-an-email'), false);
 assert.equal(Logic.isValidEmail(''), false);
