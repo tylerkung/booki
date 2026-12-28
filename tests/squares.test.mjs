@@ -165,6 +165,16 @@ assert.match(css, /\.sq-team-left span \{[\s\S]*writing-mode: vertical-rl/);
 assert.match(app, /event.key === 'Escape'/);
 assert.match(css, /\.sq-close \{[\s\S]*min-width: 44px/);
 assert.match(css, /min-height: 44px/);
+assert.match(app, /<svg width="18" height="18" viewBox="0 0 18 18"/);
+assert.match(app, /M4.5 4.5L13.5 13.5/);
+assert.match(app, /M13.5 4.5L4.5 13.5/);
+assert.match(app, /Publish your board/);
+assert.match(app, /Confirm your squares/);
+assert.match(app, /sq-layer-head/);
+assert.equal(app.includes('>×</button>'), false);
+assert.match(css, /\.sq-close \{[\s\S]*display: grid; place-items: center/);
+assert.match(css, /\.sq-checkout-cta \{[\s\S]*white-space: nowrap/);
+assert.match(css, /@media \(max-width: 640px\)[\s\S]*\.sq-checkout-bar \{[\s\S]*flex-direction: column/);
 assert.equal(app.includes('Simulate Guest / Switch Role'), false);
 
 const mock = fs.readFileSync(new URL('../landing/squares/mock-adapter.js', import.meta.url), 'utf8');

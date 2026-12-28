@@ -539,7 +539,7 @@
     return html;
   }
 
-  function renderClaimPanel() {
+  function renderClaimPanel(opts) {
     const b = board();
     if (!b) return '';
     const mineSelected = Boolean(state.releaseCell) || (state.selected.length === 1 && cells().some(function (c) {
@@ -553,7 +553,7 @@
     });
     if (kind === 'host-edit') {
       const cell = cells().find(function (c) { return c.row_idx === state.hostCell.row && c.col_idx === state.hostCell.col; }) || {};
-      return '<h2>Row ' + (state.hostCell.row + 1) + ' · Col ' + (state.hostCell.col + 1) + '</h2>' +
+      return (opts && opts.hideTitle ? '' : '<h2>Edit square</h2>') +
         '<p class="sq-help">Host Mode · edit or assign this square</p>' +
         '<label class="sq-label">Name<input class="sq-host-name" value="' + escapeHtml(cell.guest_name || '') + '"></label>' +
         '<label class="sq-label">Initials<input class="sq-host-initials" maxlength="3" value="' + escapeHtml(cell.guest_initials || '') + '"></label>' +
@@ -572,7 +572,7 @@
         '<button class="sq-btn sq-btn-danger" data-act="release">Release Square</button>';
     }
     if (state.checkoutOpen || state.identityEdit) {
-      return renderCheckoutSheet();
+      return renderCheckoutSheet(opts);
     }
     return '<p class="sq-help">Tap open squares to select them, then confirm from the checkout bar.</p>';
   }
@@ -587,13 +587,13 @@
     }).join(', ');
   }
 
-  function renderCheckoutSheet() {
+  function renderCheckoutSheet(opts) {
     const n = state.selected.length;
     let html = '';
     if (state.identityEdit && !state.checkoutOpen) {
-      html += '<h2>Edit your name</h2>';
+      if (!(opts && opts.hideTitle)) html += '<h2>Edit your name</h2>';
     } else {
-      html += '<h2>Confirm ' + n + ' square' + (n === 1 ? '' : 's') + '</h2>';
+      if (!(opts && opts.hideTitle)) html += '<h2>Confirm your squares</h2>';
       html += '<p class="sq-help">' + escapeHtml(selectedCoordText()) + '</p>';
     }
     html += '<label class="sq-label">Name<input class="sq-guest-name" value="' + escapeHtml(state.guest.name) + '"></label>' +
@@ -742,14 +742,17 @@
     document.body.classList.toggle('sq-checkout-open', Boolean(guestCheckout));
     if (guestCheckout) {
       html += '<div class="sq-sticky-bar sq-checkout-bar glass-panel--cyan">' +
-        '<span>' + escapeHtml(checkoutSummary()) + '</span>' +
-        '<button class="sq-btn" data-act="clear-selection">Clear</button>' +
-        '<button class="sq-btn sq-btn-primary" data-act="checkout">' + escapeHtml(checkoutLabel()) + '</button>' +
+        '<div class="sq-checkout-top">' +
+          '<span>' + escapeHtml(checkoutSummary()) + '</span>' +
+          '<button class="sq-btn sq-btn-ghost sq-checkout-clear" data-act="clear-selection">Clear</button>' +
+        '</div>' +
+        '<button class="sq-btn sq-btn-primary sq-checkout-cta" data-act="checkout">' + escapeHtml(checkoutLabel()) + '</button>' +
       '</div>';
     }
     if (sheetOpen) {
       html += '<div class="sq-overlay sq-sheet-overlay" data-act="close-sheet">' +
-        '<div class="sq-sheet glass-panel" data-stop="1">' + closeButton('close-sheet') + renderClaimPanel() + '</div></div>';
+        '<div class="sq-sheet glass-panel" data-stop="1">' + layerHeader(sheetTitle(), 'close-sheet') +
+        renderClaimPanel({ hideTitle: true }) + '</div></div>';
     }
 
     if (state.modal === 'publish') html += renderPublishModal();
@@ -760,8 +763,7 @@
     if (state.runtime && state.runtime.sandbox && !state.sandboxHidden && state.sandboxOpen) {
       html += '<div class="sq-overlay sq-sandbox-overlay" data-act="sandbox-toggle"></div>' +
         '<div class="sq-sandbox glass-panel is-open">' +
-        closeButton('sandbox-toggle') +
-        '<button class="sq-btn sq-sandbox-toggle" data-act="sandbox-toggle">Sandbox</button>' +
+        layerHeader('Sandbox', 'sandbox-toggle') +
         '<button class="sq-btn" data-act="sandbox-role">' + (state.sandboxGuestMode ? 'Return to Host Mode' : 'Simulate Guest') + '</button>' +
         '<button class="sq-btn" data-act="sandbox-seed">Seed Sample Party</button>' +
         '<button class="sq-btn" data-act="sandbox-size-50">Create 50-square board</button>' +
@@ -788,17 +790,17 @@
     const name = d.host_display_name || 'Host';
     if (state.confirmEmail) {
       return '<div class="sq-overlay" data-act="close-modal"><div class="sq-modal glass-panel" data-stop="1">' +
-        closeButton('close-modal') +
-        '<h2>Check your email to confirm your Booki account — your board draft is saved and will publish automatically when you click the link</h2>' +
-        '<p class="sq-help">' + escapeHtml(state.confirmEmail) + '</p>' +
+        layerHeader('Check your email', 'close-modal') +
+        '<p class="sq-help">Confirm your Booki account — your board draft is saved and will publish automatically when you click the link</p>' +
+        '<p class="sq-subhead">' + escapeHtml(state.confirmEmail) + '</p>' +
         '<button class="sq-btn sq-btn-primary" data-act="resend">Resend confirmation email</button>' +
         '<button class="sq-btn" data-act="switch-login">Log in</button>' +
         (state.runtime.sandbox ? '<button class="sq-btn" data-act="sandbox-finish-confirm">Simulate email confirm</button>' : '') +
         '</div></div>';
     }
     return '<div class="sq-overlay" data-act="close-modal"><div class="sq-modal glass-panel" data-stop="1">' +
-      closeButton('close-modal') +
-      '<p class="sq-chip">' + escapeHtml(d.title) + ' · Hosted by ' + escapeHtml(name) + '</p>' +
+      layerHeader('Publish your board', 'close-modal') +
+      '<p class="sq-subhead">' + escapeHtml(d.title) + ' · Hosted by ' + escapeHtml(name) + '</p>' +
       '<div class="sq-seg"><button type="button" class="' + (state.publishTab === 'signup' ? 'is-on' : '') + '" data-act="tab-signup">Sign up</button>' +
       '<button type="button" class="' + (state.publishTab === 'login' ? 'is-on' : '') + '" data-act="tab-login">Log in</button></div>' +
       (state.publishTab === 'signup' ? '<label class="sq-label">Display Name<input id="sq-pub-name" value="' + escapeHtml(d.host_display_name) + '"></label>' : '') +
@@ -811,7 +813,7 @@
 
   function renderBoardsDrawer() {
     let html = '<div class="sq-overlay" data-act="close-modal"><aside class="sq-drawer glass-panel" data-stop="1">' +
-      closeButton('close-modal') + '<h2>My Boards</h2>';
+      layerHeader('My boards', 'close-modal');
     if (!state.myBoards.length) html += '<p class="sq-help">No boards yet.</p>';
     state.myBoards.forEach(function (row) {
       const status = row.status === 'final' ? 'Final' : row.status === 'locked' ? 'Locked' : 'Open';
@@ -834,7 +836,7 @@
         '<input data-score="' + key + '-left" inputmode="numeric" value="' + (sc.left == null ? '' : sc.left) + '"></label></div>';
     }
     return '<div class="sq-overlay" data-act="close-modal"><div class="sq-modal glass-panel" data-stop="1">' +
-      closeButton('close-modal') + '<h2>Edit Scores</h2>' +
+      layerHeader('Edit scores', 'close-modal') +
       pair('q1', 'Q1') + pair('half', 'Halftime') + pair('q3', 'Q3') + pair('final', 'Final') +
       '<p class="sq-help">Final includes overtime</p>' +
       '<button class="sq-btn sq-btn-primary" data-act="save-scores">Save scores</button></div></div>';
@@ -842,13 +844,28 @@
 
   function renderLoginNeeded() {
     return '<div class="sq-overlay" data-act="close-modal"><div class="sq-modal glass-panel" data-stop="1">' +
-      closeButton('close-modal') +
-      '<h2>Log in to see My Boards</h2>' +
+      layerHeader('Log in to see My boards', 'close-modal') +
       '<button class="sq-btn sq-btn-primary" data-act="open-publish-login">Log in</button></div></div>';
   }
 
   function closeButton(act) {
-    return '<button type="button" class="sq-close" data-act="' + act + '" aria-label="Close">×</button>';
+    return '<button type="button" class="sq-close" data-act="' + act + '" aria-label="Close">' +
+      '<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">' +
+      '<path d="M4.5 4.5L13.5 13.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>' +
+      '<path d="M13.5 4.5L4.5 13.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>' +
+      '</svg></button>';
+  }
+
+  function layerHeader(title, act) {
+    return '<div class="sq-layer-head"><h2>' + escapeHtml(title) + '</h2>' + closeButton(act) + '</div>';
+  }
+
+  function sheetTitle() {
+    if (state.identityEdit && !state.checkoutOpen) return 'Edit your name';
+    if (state.checkoutOpen) return 'Confirm your squares';
+    if (state.hostCell) return 'Edit square';
+    if (state.releaseCell) return 'Your square';
+    return 'Squares';
   }
 
   function dismissOpenLayers() {

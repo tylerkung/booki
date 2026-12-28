@@ -56,6 +56,19 @@ body.sq-checkout-open .sq-main { padding-bottom: 120px; }
 }
 .sq-checkout-bar { z-index: 26; }
 .sq-checkout-bar .sq-btn-primary { flex: 1; }
+.sq-checkout-top { display: contents; }
+.sq-checkout-cta {
+  white-space: nowrap;
+  flex-shrink: 0;
+  height: 48px;
+  min-height: 48px;
+}
+.sq-checkout-clear {
+  border: 0;
+  background: transparent;
+  min-height: 36px;
+  padding: 6px 8px;
+}
 .sq-cell.is-selected {
   border-color: var(--sq-accent);
   box-shadow: inset 0 0 0 2px var(--sq-accent);
@@ -168,6 +181,20 @@ body.sq-checkout-open .sq-main { padding-bottom: 120px; }
   .sq-quarters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .sq-main { padding-top: 12px; }
   .sq-hero-compact p { display: none; }
+  .sq-checkout-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-items: stretch;
+  }
+  .sq-checkout-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .sq-checkout-cta { width: 100%; }
+  body.sq-checkout-open .sq-main { padding-bottom: 168px; }
 }
 .sq-q {
   background: var(--sq-card); border: var(--sq-hairline); border-radius: var(--sq-radius-sm);
@@ -343,7 +370,7 @@ body.sq-checkout-open .sq-main { padding-bottom: 120px; }
   position: relative; left: auto; right: auto; bottom: auto; z-index: 30;
   width: 100%;
   border-radius: 16px 16px 0 0;
-  padding: 52px 16px calc(28px + env(safe-area-inset-bottom, 0px));
+  padding: 16px 16px calc(28px + env(safe-area-inset-bottom, 0px));
   max-height: 85vh;
   max-height: 85dvh;
   overflow-y: auto;
@@ -371,7 +398,7 @@ body.sq-checkout-open .sq-main { padding-bottom: 120px; }
 .sq-modal {
   position: relative;
   width: min(440px, 100%); border-radius: 16px 16px 0 0;
-  padding: 52px 18px calc(28px + env(safe-area-inset-bottom, 0px));
+  padding: 16px 18px calc(28px + env(safe-area-inset-bottom, 0px));
   max-height: 85vh;
   max-height: 85dvh;
   overflow-y: auto;
@@ -397,7 +424,7 @@ body.sq-checkout-open .sq-main { padding-bottom: 120px; }
 .sq-drawer {
   position: relative; top: auto; right: auto; bottom: auto; width: min(380px, 100%);
   margin-left: auto; height: 100%;
-  z-index: 45; padding: 52px 16px calc(28px + env(safe-area-inset-bottom, 0px)); overflow: auto;
+  z-index: 45; padding: 16px 16px calc(28px + env(safe-area-inset-bottom, 0px)); overflow: auto;
 }
 .sq-board-item {
   display: grid; gap: 6px; padding: 12px 0; border-bottom: var(--sq-hairline);
@@ -414,25 +441,48 @@ body.sq-checkout-open .sq-main { padding-bottom: 120px; }
 .sq-sandbox {
   position: fixed; top: calc(var(--sq-header-h) + 8px); right: 8px; left: auto; bottom: auto; z-index: 42;
   background: var(--sq-raised); border: 1px solid var(--sq-gold);
-  border-radius: var(--sq-radius-sm); padding: 48px 6px 6px; width: min(240px, calc(100vw - 16px));
+  border-radius: var(--sq-radius-sm); padding: 10px 8px 8px; width: min(240px, calc(100vw - 16px));
   font-size: 12px;
 }
+.sq-layer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.sq-layer-head h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.25;
+  font-weight: 700;
+}
+.sq-subhead {
+  margin: 0;
+  color: var(--sq-text-secondary);
+  font-size: 14px;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
 .sq-close {
-  position: absolute; top: 8px; right: 8px;
+  position: static;
   min-width: 44px; min-height: 44px; width: 44px; height: 44px;
-  display: inline-flex; align-items: center; justify-content: center;
+  display: grid; place-items: center;
   border: var(--sq-hairline); border-radius: 999px;
   background: var(--sq-raised); color: var(--sq-text);
-  font-size: 24px; line-height: 1; padding: 0;
+  padding: 0; line-height: 0;
 }
+.sq-close svg { display: block; }
 .sq-modal .sq-close,
 .sq-sheet .sq-close,
 .sq-drawer .sq-close,
 .sq-sandbox .sq-close {
   width: 44px;
-  display: inline-flex;
+  display: grid;
 }
-.sq-sandbox button { width: 100%; margin-top: 6px; min-height: 36px; font-size: 12px; }
+.sq-sandbox button:not(.sq-close) { width: 100%; margin-top: 6px; min-height: 36px; font-size: 12px; }
+.sq-sandbox .sq-layer-head { margin-bottom: 4px; }
+.sq-sandbox .sq-layer-head h2 { font-size: 16px; }
 .sq-sandbox-toggle { margin-top: 0 !important; border-color: #F59E0B66; color: var(--sq-gold); }
 .sq-error { color: var(--sq-danger); font-size: 13px; margin: 0; }
 
