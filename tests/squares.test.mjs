@@ -30,6 +30,20 @@ const results = {
 const scored = Logic.scoreProps({ coin_toss: 'heads', overtime: 'yes', mvp_position: 'qb' }, results);
 assert.equal(scored.correct, 2);
 assert.equal(scored.graded, 3);
+assert.equal(scored.total, 20);
+
+const closest = Logic.scoreProps(
+  { exact_combined_final: '46' },
+  { exact_combined_final: '45' },
+  {
+    guestToken: 'b',
+    entries: [
+      { guest_token: 'a', picks: { exact_combined_final: '50' } },
+      { guest_token: 'b', picks: { exact_combined_final: '46' } },
+    ],
+  },
+);
+assert.equal(closest.breakdown.find((row) => row.id === 'exact_combined_final').state, 'correct');
 assert.equal(scored.breakdown.find((row) => row.id === 'overtime').state, 'missed');
 assert.equal(scored.breakdown.find((row) => row.id === 'gatorade_color').state, 'pending');
 
@@ -108,9 +122,10 @@ const locked = Logic.validateClaim({
 });
 assert.equal(locked.error, 'locked');
 
-assert.equal(Props.PROP_IDS.length, 10);
+assert.equal(Props.PROP_IDS.length, 20);
 assert.deepEqual(Props.PROP_IDS, Logic.PROP_IDS);
-assert.equal(Props.labeledProps('AFC', 'NFC')[3].options[0].label, 'AFC');
+assert.equal(Props.labeledProps('AFC Champ', 'NFC Champ').find((prop) => prop.id === 'first_scoring_team').options[0].label, 'AFC Champ');
+assert.equal(Props.labeledProps('AFC Champ', 'NFC Champ').find((prop) => prop.id === 'coin_toss_winner').options[1].label, 'NFC Champ');
 
 assert.equal(Logic.claimPanelKind({ isHost: true, status: 'open', hostCell: { row: 4, col: 4 } }), 'host-edit');
 assert.equal(Logic.claimPanelKind({ isHost: true, status: 'open', hostCell: null }), 'host-idle');
@@ -162,7 +177,11 @@ assert.match(app, /Return to Host Mode/);
 assert.match(app, /Enter a valid email address/);
 assert.match(app, /aria-label="Close"/);
 assert.match(app, /Confirm ' \+ n \+ ' Square/);
-assert.match(app, /Playing as /);
+assert.equal(app.includes('Playing as '), false);
+assert.match(app, /PropsTpl.PROP_IDS.length/);
+assert.match(app, /sq-props-grid/);
+assert.match(app, /sq-pick-tile/);
+assert.match(app, /data-prop-section/);
 assert.match(app, /clear-selection/);
 assert.match(app, /team_top: 'AFC Champ'/);
 assert.match(app, /team_left: 'NFC Champ'/);
@@ -184,9 +203,9 @@ assert.equal(app.includes('>×</button>'), false);
 assert.match(css, /\.sq-close \{[\s\S]*display: grid; place-items: center/);
 assert.match(css, /\.sq-checkout-cta \{[\s\S]*white-space: nowrap/);
 assert.match(css, /@media \(max-width: 640px\)[\s\S]*\.sq-checkout-bar \{[\s\S]*flex-direction: column/);
-assert.match(css, /@media \(min-width: 641px\)[\s\S]*\.sq-checkout-inner \{[\s\S]*max-width: 1040px/);
-assert.match(css, /@media \(min-width: 641px\)[\s\S]*\.sq-checkout-cta \{[\s\S]*min-width: 150px/);
-assert.match(css, /@media \(min-width: 641px\)[\s\S]*\.sq-checkout-cta \{[\s\S]*width: auto/);
+assert.match(css, /@media \(min-width: 641px\)[\s\S]*\.sq-checkout-bar \{ display: none !important; \}/);
+assert.match(css, /@media \(min-width: 641px\)[\s\S]*\.sq-rail \{/);
+assert.match(css, /--sq-axis-gap: 8px/);
 assert.match(css, /\.sq-checkout-clear \{[\s\S]*background: var\(--sq-raised\)/);
 assert.match(css, /\.sq-checkout-count \{[\s\S]*color: var\(--sq-text-secondary\)/);
 assert.match(app, /sq-checkout-inner/);
@@ -220,6 +239,7 @@ assert.match(mock, /restoreHostSession/);
 assert.match(mock, /coin_toss: 'heads'/);
 
 const forbidden = [
+  'pool',
   'standings',
   'Monday',
   'no credit card required',
@@ -386,7 +406,7 @@ assert.match(app, /sizeBtn\(100/);
 assert.match(app, /Reverse Squares/);
 assert.match(app, /Customize rules/);
 assert.match(app, /Just for fun/);
-assert.match(app, /Office pool/);
+assert.match(app, /Office party/);
 assert.match(app, /Settle with host/);
 assert.equal(app.includes('$5/sq'), false);
 assert.equal(app.includes('parsePerSquareAmount'), false);

@@ -5,16 +5,28 @@
 (function (root) {
   const PROP_IDS = [
     'coin_toss',
+    'coin_toss_winner',
     'anthem_length',
     'first_score_type',
     'first_scoring_team',
-    'halftime_opener',
+    'first_td_type',
     'longest_td',
+    'turnover_first_half',
+    'missed_kick',
+    'fourth_down_first_half',
     'lead_changes',
     'overtime',
-    'gatorade_color',
+    'exact_combined_final',
+    'surprise_guest',
+    'outfit_changes',
+    'first_song_energy',
+    'bold_halftime_call',
     'mvp_position',
+    'gatorade_color',
+    'exact_winning_margin',
   ];
+  const NUMBER_PROP_IDS = ['exact_combined_final', 'exact_winning_margin'];
+  const TEXT_PROP_IDS = ['bold_halftime_call'];
 
   const QUARTERS = ['q1', 'half', 'q3', 'final'];
   const QUARTER_LABELS = { q1: 'Q1', half: 'Halftime', q3: 'Q3', final: 'Final' };
@@ -289,18 +301,59 @@
     return { ok: true, adding: adding, already: already };
   }
 
-  function scoreProps(picks, results) {
+  function closestGuessTokens(entries, propId, actual) {
+    const target = Number(actual);
+    if (!Number.isFinite(target)) return [];
+    let best = Infinity;
+    const scored = [];
+    (entries || []).forEach(function (entry) {
+      const guess = Number(entry && entry.picks && entry.picks[propId]);
+      if (!Number.isFinite(guess)) return;
+      const diff = Math.abs(guess - target);
+      scored.push({ token: entry.guest_token, diff: diff });
+      if (diff < best) best = diff;
+    });
+    return scored.filter(function (row) { return row.diff === best; }).map(function (row) { return row.token; });
+  }
+
+  function scoreProps(picks, results, context) {
     const safePicks = picks || {};
     const safeResults = results || {};
+    const entries = (context && context.entries) || [];
+    const guestToken = context && context.guestToken;
     let correct = 0;
     let graded = 0;
     const breakdown = PROP_IDS.map(function (id) {
       const actual = safeResults[id];
       const pick = safePicks[id];
       let state = 'pending';
+      if (TEXT_PROP_IDS.indexOf(id) >= 0) {
+        const awards = safeResults.bold_halftime_awards || {};
+        if (actual != null && actual !== '') {
+          graded += 1;
+          if (guestToken && awards[guestToken]) {
+            correct += 1;
+            state = 'correct';
+          } else {
+            state = 'missed';
+          }
+        }
+        return { id: id, pick: pick || null, actual: actual || null, state: state };
+      }
       if (actual != null && actual !== '') {
         graded += 1;
-        if (pick != null && pick === actual) {
+        if (NUMBER_PROP_IDS.indexOf(id) >= 0) {
+          const winners = closestGuessTokens(entries.length ? entries : [{ guest_token: guestToken, picks: safePicks }], id, actual);
+          if (guestToken && winners.indexOf(guestToken) >= 0) {
+            correct += 1;
+            state = 'correct';
+          } else if (!guestToken && pick != null && Number(pick) === Number(actual)) {
+            correct += 1;
+            state = 'correct';
+          } else {
+            state = 'missed';
+          }
+        } else if (pick != null && String(pick) === String(actual)) {
           correct += 1;
           state = 'correct';
         } else {
@@ -320,11 +373,28 @@
     return top + left;
   }
 
+  function winningMargin(scores) {
+    if (!scores || !scores.final) return null;
+    const top = Number(scores.final.top);
+    const left = Number(scores.final.left);
+    if (!Number.isFinite(top) || !Number.isFinite(left)) return null;
+    return Math.abs(top - left);
+  }
+
   function tiebreakerDiff(guess, scores) {
     const total = combinedFinal(scores);
     const n = Number(guess);
     if (total == null || !Number.isFinite(n)) return null;
     return Math.abs(n - total);
+  }
+
+  function marginDiff(guess, scores, results) {
+    const actual = results && results.exact_winning_margin != null && results.exact_winning_margin !== ''
+      ? Number(results.exact_winning_margin)
+      : winningMargin(scores);
+    const n = Number(guess);
+    if (actual == null || !Number.isFinite(actual) || !Number.isFinite(n)) return null;
+    return Math.abs(n - actual);
   }
 
   /**
@@ -333,19 +403,25 @@
    */
   function rankPropEntries(entries, results, scores) {
     const list = (entries || []).map(function (entry) {
-      const scored = scoreProps(entry.picks, results);
+      const scored = scoreProps(entry.picks, results, { entries: entries, guestToken: entry.guest_token });
+      const marginGuess = entry.picks && entry.picks.exact_winning_margin;
+      const combinedGuess = (entry.picks && entry.picks.exact_combined_final) || entry.tiebreaker_total;
       return {
         guest_token: entry.guest_token,
         guest_name: entry.guest_name,
         picks: entry.picks,
-        tiebreaker_total: entry.tiebreaker_total,
+        tiebreaker_total: combinedGuess,
         correct: scored.correct,
         graded: scored.graded,
-        diff: tiebreakerDiff(entry.tiebreaker_total, scores),
+        marginDiff: marginDiff(marginGuess, scores, results),
+        diff: tiebreakerDiff(combinedGuess, scores),
       };
     });
     list.sort(function (a, b) {
       if (b.correct !== a.correct) return b.correct - a.correct;
+      if (a.marginDiff != null && b.marginDiff != null && a.marginDiff !== b.marginDiff) return a.marginDiff - b.marginDiff;
+      if (a.marginDiff != null && b.marginDiff == null) return -1;
+      if (a.marginDiff == null && b.marginDiff != null) return 1;
       if (a.diff != null && b.diff != null && a.diff !== b.diff) return a.diff - b.diff;
       if (a.diff != null && b.diff == null) return -1;
       if (a.diff == null && b.diff != null) return 1;
@@ -547,6 +623,8 @@
 
   const api = {
     PROP_IDS: PROP_IDS,
+    NUMBER_PROP_IDS: NUMBER_PROP_IDS,
+    TEXT_PROP_IDS: TEXT_PROP_IDS,
     QUARTERS: QUARTERS,
     QUARTER_LABELS: QUARTER_LABELS,
     BOARD_SIZES: BOARD_SIZES,
@@ -576,7 +654,10 @@
     validateClaim: validateClaim,
     scoreProps: scoreProps,
     combinedFinal: combinedFinal,
+    winningMargin: winningMargin,
     tiebreakerDiff: tiebreakerDiff,
+    marginDiff: marginDiff,
+    closestGuessTokens: closestGuessTokens,
     rankPropEntries: rankPropEntries,
     latestScoredQuarter: latestScoredQuarter,
     fisherYates: fisherYates,

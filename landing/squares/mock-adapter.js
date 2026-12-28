@@ -9,15 +9,25 @@
   const Logic = root.SquaresLogic;
   const SAMPLE_OFFICIAL = {
     coin_toss: 'heads',
+    coin_toss_winner: 'team_top',
     anthem_length: 'over_2',
     first_score_type: 'touchdown',
     first_scoring_team: 'team_top',
-    halftime_opener: 'solo',
-    longest_td: 'under_35_5',
-    lead_changes: '3_4',
+    first_td_type: 'passing',
+    longest_td: 'under_39_5',
+    turnover_first_half: 'yes',
+    missed_kick: 'no',
+    fourth_down_first_half: 'no',
+    lead_changes: '3_or_fewer',
     overtime: 'no',
-    gatorade_color: 'orange',
+    exact_combined_final: '45',
+    surprise_guest: 'yes',
+    outfit_changes: '3_or_more',
+    first_song_energy: 'upbeat',
+    bold_halftime_call: 'graded',
     mvp_position: 'qb',
+    gatorade_color: 'orange',
+    exact_winning_margin: '3',
   };
 
   function nowIso() { return new Date().toISOString(); }
@@ -516,7 +526,9 @@
       guest_token: body.guest_token,
       guest_name: body.guest_name,
       picks: body.picks || {},
-      tiebreaker_total: body.tiebreaker_total == null || body.tiebreaker_total === '' ? null : Number(body.tiebreaker_total),
+      tiebreaker_total: body.picks && body.picks.exact_combined_final != null && body.picks.exact_combined_final !== ''
+        ? Number(body.picks.exact_combined_final)
+        : (body.tiebreaker_total == null || body.tiebreaker_total === '' ? null : Number(body.tiebreaker_total)),
       submitted_at: nowIso(),
     };
     if (idx >= 0) board.prop_entries[idx] = row;
@@ -544,9 +556,17 @@
     if (denied) return denied;
     board.prop_results = board.prop_results || {};
     board.prop_manual_overrides = board.prop_manual_overrides || {};
-    if (body.clear) {
+    if (body.award_guest_token) {
+      const awards = Object.assign({}, board.prop_results.bold_halftime_awards || {});
+      if (body.awarded === false) delete awards[body.award_guest_token];
+      else awards[body.award_guest_token] = true;
+      board.prop_results.bold_halftime_awards = awards;
+      board.prop_results.bold_halftime_call = 'graded';
+      board.prop_manual_overrides.bold_halftime_call = 'graded';
+    } else if (body.clear) {
       delete board.prop_results[body.prop_id];
       delete board.prop_manual_overrides[body.prop_id];
+      if (body.prop_id === 'bold_halftime_call') delete board.prop_results.bold_halftime_awards;
     } else {
       board.prop_results[body.prop_id] = body.value;
       board.prop_manual_overrides[body.prop_id] = body.value;
@@ -612,8 +632,8 @@
       seedIndex += 1;
     }
     const seeded = [
-      { guest_token: 'seed-0', guest_name: 'Sarah M.', picks: { coin_toss: 'heads', overtime: 'no', mvp_position: 'qb' }, tiebreaker_total: 47, submitted_at: nowIso() },
-      { guest_token: 'seed-1', guest_name: 'Alex', picks: { coin_toss: 'tails', overtime: 'no', mvp_position: 'wr_rb' }, tiebreaker_total: 44, submitted_at: nowIso() },
+      { guest_token: 'seed-0', guest_name: 'Sarah M.', picks: { coin_toss: 'heads', overtime: 'no', mvp_position: 'qb', exact_combined_final: '47', exact_winning_margin: '6', bold_halftime_call: 'Opening song is a surprise' }, tiebreaker_total: 47, submitted_at: nowIso() },
+      { guest_token: 'seed-1', guest_name: 'Alex', picks: { coin_toss: 'tails', overtime: 'no', mvp_position: 'rb', exact_combined_final: '44', exact_winning_margin: '4', bold_halftime_call: 'Guest verse' }, tiebreaker_total: 44, submitted_at: nowIso() },
     ];
     const existingEntries = board.prop_entries || [];
     seeded.forEach(function (row) {
@@ -648,7 +668,7 @@
     if (board.scores.final) board.status = 'final';
     if (lockProps) {
       board.props_locked_at = nowIso();
-      board.prop_results = Object.assign({}, state.official, { longest_td: 'under_35_5', lead_changes: '3_4', gatorade_color: 'orange', halftime_opener: 'solo', anthem_length: 'over_2', first_score_type: 'touchdown', first_scoring_team: 'team_top' });
+      board.prop_results = Object.assign({}, state.official);
     }
     bump(board);
     save(state);

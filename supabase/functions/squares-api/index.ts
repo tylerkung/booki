@@ -725,8 +725,10 @@ async function handlePropsSubmit(req: Request, slug: string, body: Json): Promis
   if (!checked.ok) return jsonResponse({ error: checked.error }, 400);
 
   let tiebreaker: number | null = null;
-  if (body.tiebreaker_total != null && body.tiebreaker_total !== '') {
-    const n = Number(body.tiebreaker_total);
+  const combinedPick = checked.picks.exact_combined_final;
+  const rawTie = combinedPick != null && combinedPick !== '' ? combinedPick : body.tiebreaker_total;
+  if (rawTie != null && rawTie !== '') {
+    const n = Number(rawTie);
     if (!Number.isInteger(n) || n < 0 || n > 200) return jsonResponse({ error: 'tiebreaker' }, 400);
     tiebreaker = n;
   }
@@ -768,14 +770,23 @@ async function handlePropsGrade(req: Request, slug: string, body: Json): Promise
 
   const results = { ...(gate.board.prop_results || {}) };
   const overrides = { ...(gate.board.prop_manual_overrides || {}) };
-  if (body.clear === true || body.value == null || body.value === '') {
+  if (body.award_guest_token) {
+    const token = String(body.award_guest_token);
+    const awards = { ...((results.bold_halftime_awards as Record<string, boolean>) || {}) };
+    if (body.awarded === false) delete awards[token];
+    else awards[token] = true;
+    results.bold_halftime_awards = awards;
+    results.bold_halftime_call = results.bold_halftime_call || 'graded';
+    overrides.bold_halftime_call = 'graded';
+  } else if (body.clear === true || body.value == null || body.value === '') {
     delete results[propId];
     delete overrides[propId];
+    if (propId === 'bold_halftime_call') delete results.bold_halftime_awards;
   } else {
     const checked = validatePicks({ [propId]: body.value });
     if (!checked.ok) return jsonResponse({ error: checked.error }, 400);
-    results[propId] = String(body.value);
-    overrides[propId] = String(body.value);
+    results[propId] = String(checked.picks[propId] || body.value);
+    overrides[propId] = results[propId];
   }
 
   const supabase = createServiceClient();

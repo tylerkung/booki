@@ -5,30 +5,52 @@
 
 export const PROP_IDS = [
   'coin_toss',
+  'coin_toss_winner',
   'anthem_length',
   'first_score_type',
   'first_scoring_team',
-  'halftime_opener',
+  'first_td_type',
   'longest_td',
+  'turnover_first_half',
+  'missed_kick',
+  'fourth_down_first_half',
   'lead_changes',
   'overtime',
-  'gatorade_color',
+  'exact_combined_final',
+  'surprise_guest',
+  'outfit_changes',
+  'first_song_energy',
+  'bold_halftime_call',
   'mvp_position',
+  'gatorade_color',
+  'exact_winning_margin',
 ] as const;
 
 export type PropId = (typeof PROP_IDS)[number];
 
-export const PROP_OPTIONS: Record<PropId, readonly string[]> = {
+export const PROP_OPTIONS: Partial<Record<PropId, readonly string[]>> = {
   coin_toss: ['heads', 'tails'],
+  coin_toss_winner: ['team_top', 'team_left'],
   anthem_length: ['under_2', 'over_2'],
   first_score_type: ['touchdown', 'fg_safety'],
   first_scoring_team: ['team_top', 'team_left'],
-  halftime_opener: ['solo', 'medley'],
-  longest_td: ['under_35_5', 'over_35_5'],
-  lead_changes: ['0_2', '3_4', '5_plus'],
+  first_td_type: ['passing', 'rushing', 'def_st'],
+  longest_td: ['under_39_5', 'over_39_5'],
+  turnover_first_half: ['yes', 'no'],
+  missed_kick: ['yes', 'no'],
+  fourth_down_first_half: ['yes', 'no'],
+  lead_changes: ['3_or_fewer', '4_or_more'],
   overtime: ['yes', 'no'],
-  gatorade_color: ['orange', 'yellow_lime', 'blue', 'clear'],
-  mvp_position: ['qb', 'wr_rb', 'defense'],
+  surprise_guest: ['yes', 'no'],
+  outfit_changes: ['2_or_fewer', '3_or_more'],
+  first_song_energy: ['upbeat', 'slow'],
+  mvp_position: ['qb', 'wr_te', 'rb', 'defense'],
+  gatorade_color: ['orange', 'blue', 'yellow_lime', 'red', 'clear_water', 'none'],
+};
+
+export const NUMBER_PROP_LIMITS: Partial<Record<PropId, { min: number; max: number }>> = {
+  exact_combined_final: { min: 0, max: 200 },
+  exact_winning_margin: { min: 0, max: 80 },
 };
 
 export const QUARTERS = ['q1', 'half', 'q3', 'final'] as const;
@@ -110,7 +132,23 @@ export function validatePicks(picks: unknown): { ok: true; picks: Record<string,
   for (const id of PROP_IDS) {
     const value = input[id];
     if (value == null || value === '') continue;
-    if (typeof value !== 'string' || !PROP_OPTIONS[id].includes(value)) {
+    if (id === 'bold_halftime_call') {
+      const text = String(value).trim().slice(0, 80);
+      if (!text) continue;
+      out[id] = text;
+      continue;
+    }
+    const limits = NUMBER_PROP_LIMITS[id];
+    if (limits) {
+      const n = Number(value);
+      if (!Number.isInteger(n) || n < limits.min || n > limits.max) {
+        return { ok: false, error: `invalid pick for ${id}` };
+      }
+      out[id] = String(n);
+      continue;
+    }
+    const options = PROP_OPTIONS[id] || [];
+    if (typeof value !== 'string' || !options.includes(value)) {
       return { ok: false, error: `invalid pick for ${id}` };
     }
     out[id] = value;

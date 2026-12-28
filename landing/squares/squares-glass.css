@@ -99,10 +99,17 @@ body.squares-glass .sq-sandbox.glass-panel {
   bottom: auto;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 641px) {
   body.squares-glass .sq-rail.glass-panel {
     position: sticky;
     top: 72px;
+  }
+  body.squares-glass .sq-props-save.glass-panel {
+    position: static;
+    left: auto;
+    right: auto;
+    bottom: auto;
+    margin-top: 16px;
   }
 }
 

@@ -119,7 +119,7 @@
     if (!el) return false;
     const tag = el.tagName;
     if (tag !== 'INPUT' && tag !== 'TEXTAREA') return false;
-    return Boolean(el.closest('#sq-layer, .sq-rail'));
+    return Boolean(el.closest('#sq-layer, .sq-rail, #sq-main'));
   }
 
   function wantsDemoQuery() {
@@ -346,7 +346,7 @@
         '<div><div class="sq-help">Optional Note</div>' +
           '<div class="sq-pills sq-note-presets">' +
             notePreset('Just for fun', 'Just for fun', d.group_note) +
-            notePreset('Office pool', 'Office pool', d.group_note) +
+            notePreset('Office party', 'Office party', d.group_note) +
             notePreset('Family party', 'Family party', d.group_note) +
             notePreset('Settle with host', 'Settle with host', d.group_note) +
           '</div>' +
@@ -496,7 +496,6 @@
       html += '<p class="sq-help">Numbers locked ' + escapeHtml(formatLocal(b.locked_at)) + '</p>';
     }
 
-    html += identityPill();
     html += '<div class="sq-desktop-split"><div>' + renderGrid(b, winner, latestRow) + '</div>';
     html += '<aside class="sq-rail glass-panel">' + renderClaimPanel() + '</aside></div>';
 
@@ -602,8 +601,11 @@
       return '<p>Your square · ' + Logic.coordLabel(state.releaseCell.row, state.releaseCell.col) + '</p>' +
         '<button class="sq-btn sq-btn-danger" data-act="release">Release Square</button>';
     }
-    if (state.checkoutOpen || state.identityEdit) {
+    if (state.checkoutOpen || state.identityEdit || (state.selected.length && window.innerWidth > 640)) {
       return renderCheckoutSheet(opts);
+    }
+    if (window.innerWidth > 640) {
+      return renderGuestRailIdle();
     }
     return '<p class="sq-help">Tap open squares to select them, then confirm from the checkout bar.</p>';
   }
@@ -612,10 +614,16 @@
     return Logic.isGuestIdentityConfirmed(state.guest);
   }
 
-  function identityPill() {
-    if (isHost() || !guestReady()) return '';
-    return '<button type="button" class="sq-identity" data-act="edit-identity">Playing as ' +
-      escapeHtml(state.guest.name) + ' (' + escapeHtml(state.guest.initials) + ') · Edit</button>';
+  function identityFields() {
+    return '<label class="sq-label">Name<input class="sq-guest-name" value="' + escapeHtml(Logic.isPlaceholderGuestName(state.guest.name) ? '' : state.guest.name) + '"></label>' +
+      '<label class="sq-label">Initials<input class="sq-guest-initials" maxlength="3" value="' + escapeHtml(Logic.isPlaceholderGuestName(state.guest.name) ? '' : (state.guest.initials || '')) + '"></label>';
+  }
+
+  function renderGuestRailIdle() {
+    return '<h2>Your squares</h2>' +
+      '<p class="sq-help">Tap open squares to select them, then confirm here.</p>' +
+      identityFields() +
+      '<button class="sq-btn sq-btn-primary" data-act="save-identity">Save name</button>';
   }
 
   function prepareIdentityPrompt() {
@@ -655,13 +663,13 @@
       if (!(opts && opts.hideTitle)) html += '<h2>Confirm your squares</h2>';
       html += '<p class="sq-help">' + escapeHtml(selectedCoordText()) + '</p>';
     }
-    html += '<label class="sq-label">Name<input class="sq-guest-name" value="' + escapeHtml(state.guest.name) + '"></label>' +
-      '<label class="sq-label">Initials<input class="sq-guest-initials" maxlength="3" value="' + escapeHtml(state.guest.initials) + '"></label>';
-    if (state.identityEdit && !state.checkoutOpen) {
+    html += identityFields();
+    if (state.identityEdit && !state.checkoutOpen && !state.selected.length) {
       html += '<button class="sq-btn sq-btn-primary" data-act="save-identity">' +
         (state.pendingAction === 'save-props' ? 'Save Picks' : 'Save') + '</button>';
     } else {
       html += '<button class="sq-btn sq-btn-primary" data-act="claim">Confirm ' + n + ' Square' + (n === 1 ? '' : 's') + '</button>';
+      if (n) html += '<button class="sq-btn sq-checkout-clear" data-act="clear-selection">Clear</button>';
     }
     return html;
   }
@@ -697,6 +705,42 @@
     return html;
   }
 
+  function pickedCount() {
+    return PropsTpl.PROP_IDS.filter(function (id) { return state.propPicks[id]; }).length;
+  }
+
+  function readPropInputs() {
+    document.querySelectorAll('[data-prop-input]').forEach(function (input) {
+      const id = input.getAttribute('data-prop-input');
+      state.propPicks[id] = input.value.trim();
+    });
+  }
+
+  function renderPropCard(prop, grading) {
+    const pick = state.propPicks[prop.id] || '';
+    let html = '<div class="sq-prop sq-card" data-prop-card="' + prop.id + '"><h3>' + escapeHtml(prop.title) + '</h3>';
+    if (prop.kind === 'number') {
+      html += '<input class="sq-input" data-prop-input="' + prop.id + '" type="number" inputmode="numeric" min="' +
+        prop.min + '" max="' + prop.max + '" placeholder="' + escapeHtml(prop.placeholder || '') + '" value="' + escapeHtml(pick) + '">';
+    } else if (prop.kind === 'text') {
+      html += '<input class="sq-input" data-prop-input="' + prop.id + '" type="text" maxlength="80" placeholder="' +
+        escapeHtml(prop.placeholder || '') + '" value="' + escapeHtml(pick) + '">';
+    } else {
+      html += '<div class="sq-pick-tiles ' + PropsTpl.tileClass((prop.options || []).length) + '">';
+      (prop.options || []).forEach(function (opt) {
+        const on = pick === opt.id;
+        html += '<button type="button" class="sq-pick-tile' + (on ? ' is-on' : '') + '" data-prop="' + prop.id + '" data-opt="' + opt.id + '">' +
+          (opt.swatch ? '<span class="sq-swatch" style="background:' + opt.swatch + '"></span>' : '') +
+          '<span>' + escapeHtml(opt.label) + '</span>' +
+          (on ? '<span class="sq-pick-check" aria-hidden="true">✓</span>' : '') +
+          '</button>';
+      });
+      html += '</div>';
+    }
+    html += '</div>';
+    return html;
+  }
+
   function renderProps() {
     const b = board();
     const locked = Boolean(b.props_locked_at);
@@ -707,21 +751,24 @@
   function renderPropsOpen(b) {
     const props = PropsTpl.labeledProps(b.team_top, b.team_left);
     const picked = PropsTpl.PROP_IDS.filter(function (id) { return state.propPicks[id]; }).length;
-    let html = identityPill() + '<div class="sq-card"><p>' +
-      (guestReady() ? ('Playing as ' + escapeHtml(state.guest.name)) : 'Add your name when you save picks') + '</p>' +
-      '<p class="sq-help">Locks at kickoff · ' + guestSubmitLabel(state.payload.prop_entries_count || 0) + '</p></div>';
-    props.forEach(function (prop) {
-      html += '<div class="sq-prop sq-card"><h3>' + escapeHtml(prop.title) + '</h3><div class="sq-pills">';
-      prop.options.forEach(function (opt) {
-        const on = state.propPicks[prop.id] === opt.id;
-        html += '<button type="button" class="sq-pill' + (on ? ' is-on' : '') + '" data-prop="' + prop.id + '" data-opt="' + opt.id + '">' +
-          escapeHtml(opt.label) + '</button>';
+    const pct = Math.round((picked / PropsTpl.PROP_IDS.length) * 100);
+    let html = '<div class="sq-props-head sq-card">' +
+      '<div class="sq-props-progress-row"><strong>' + picked + ' / ' + PropsTpl.PROP_IDS.length + ' picked</strong>' +
+      '<span class="sq-help">Locks at kickoff · ' + guestSubmitLabel(state.payload.prop_entries_count || 0) + '</span></div>' +
+      '<div class="sq-props-progress" role="progressbar" aria-valuenow="' + picked + '" aria-valuemin="0" aria-valuemax="' + PropsTpl.PROP_IDS.length + '"><span style="width:' + pct + '%"></span></div>' +
+      '<div class="sq-props-tabs">' + PropsTpl.SECTIONS.map(function (section) {
+        return '<button type="button" class="sq-props-tab" data-prop-section="' + section.id + '">' + section.label + '</button>';
+      }).join('') + '</div></div>';
+    html += '<div class="sq-card sq-props-identity">' + identityFields() + '</div>';
+    PropsTpl.SECTIONS.forEach(function (section) {
+      html += '<h2 class="sq-props-section" id="sq-prop-' + section.id + '">' + section.label + '</h2>';
+      html += '<div class="sq-props-grid">';
+      props.filter(function (prop) { return prop.section === section.id; }).forEach(function (prop) {
+        html += renderPropCard(prop, false);
       });
-      html += '</div></div>';
+      html += '</div>';
     });
-    html += '<div class="sq-card sq-stack"><h3>Tiebreaker: Total Combined Points</h3>' +
-      '<input class="sq-input" id="sq-tiebreaker" inputmode="numeric" placeholder="47" value="' + escapeHtml(state.tiebreaker) + '"></div>';
-    html += '<div class="sq-sticky-bar glass-panel"><span>' + picked + ' of 10 picked</span>' +
+    html += '<div class="sq-sticky-bar sq-props-save glass-panel"><span>' + picked + ' of ' + PropsTpl.PROP_IDS.length + ' picked</span>' +
       '<button class="sq-btn sq-btn-primary" data-act="save-props">Save Picks</button></div>';
     if (isHost()) {
       html += '<div class="sq-host-bar"><button class="sq-btn" data-act="lock-props">Lock Props</button></div>';
@@ -736,14 +783,15 @@
       || Logic.scoreProps(state.propPicks, b.prop_results || {});
     const graded = Logic.scoreProps(
       (entries.find(function (e) { return e.guest_token === state.guest.token; }) || {}).picks || state.propPicks,
-      b.prop_results || {}
+      b.prop_results || {},
+      { entries: entries, guestToken: state.guest.token }
     );
-    let html = identityPill() + '<div class="sq-card"><h2>Your Score</h2><p>' + graded.correct + ' / 10</p>' +
-      '<p class="sq-help">Rank ' + (mine.rank || '—') + ' · ' + graded.graded + ' of 10 graded</p></div>';
+    let html = '<div class="sq-card"><h2>Your Score</h2><p>' + graded.correct + ' / ' + Logic.PROP_IDS.length + '</p>' +
+      '<p class="sq-help">Rank ' + (mine.rank || '—') + ' · ' + graded.graded + ' of ' + Logic.PROP_IDS.length + ' graded</p></div>';
 
     if (isHost()) {
       const n = Logic.PROP_IDS.filter(function (id) { return b.prop_results && b.prop_results[id]; }).length;
-      html += '<div class="sq-card"><p>Official Super Bowl LXI Results · ' + n + ' of 10 graded · Manual overrides always win</p>' +
+      html += '<div class="sq-card"><p>Official Super Bowl LXI Results · ' + n + ' of ' + Logic.PROP_IDS.length + ' graded · Manual overrides always win</p>' +
         '<div class="sq-host-bar"><button class="sq-btn" data-act="sync-official">Sync Official Results</button></div></div>';
     }
 
@@ -751,29 +799,54 @@
     ranked.forEach(function (row) {
       html += '<div class="sq-leader-row' + (row.guest_token === state.guest.token ? ' is-me' : '') + (row.rank === 1 ? ' is-first' : '') + '">' +
         '<span>' + rankLabel(row.rank) + ' · ' + escapeHtml(row.guest_name) + '</span>' +
-        '<span>' + row.correct + ' / 10' + (row.diff != null ? ' · tiebreak ' + row.diff : '') + '</span></div>';
+        '<span>' + row.correct + ' / ' + Logic.PROP_IDS.length + (row.marginDiff != null ? ' · margin ' + row.marginDiff : '') + '</span></div>';
     });
     html += '</div>';
 
-    html += '<h2>Graded Props</h2>';
+    html += '<h2>Graded Props</h2><div class="sq-props-grid">';
     const props = PropsTpl.labeledProps(b.team_top, b.team_left);
     graded.breakdown.forEach(function (row) {
       const prop = props.find(function (p) { return p.id === row.id; });
       const mark = row.state === 'correct' ? '✓ Correct' : row.state === 'missed' ? '✕ Missed' : 'Pending';
+      const pickLabel = prop.kind === 'choice'
+        ? (PropsTpl.optionLabel(row.id, row.pick, b.team_top, b.team_left) || '—')
+        : (row.pick || '—');
+      const actualLabel = prop.kind === 'choice'
+        ? PropsTpl.optionLabel(row.id, row.actual, b.team_top, b.team_left)
+        : (row.actual || '');
       html += '<div class="sq-card sq-prop"><h3>' + escapeHtml(prop.title) + '</h3>' +
-        '<p>Your pick: ' + escapeHtml(PropsTpl.optionLabel(row.id, row.pick, b.team_top, b.team_left) || '—') + '</p>' +
-        '<p>' + mark + (row.actual ? ' · ' + escapeHtml(PropsTpl.optionLabel(row.id, row.actual, b.team_top, b.team_left)) : '') + '</p>';
-      if (isHost()) {
-        html += '<div class="sq-pills">';
+        '<p>Your pick: ' + escapeHtml(pickLabel) + '</p>' +
+        '<p>' + mark + (actualLabel ? ' · ' + escapeHtml(actualLabel) : '') + '</p>';
+      if (isHost() && prop.kind === 'choice') {
+        html += '<div class="sq-pick-tiles ' + PropsTpl.tileClass(prop.options.length) + '">';
         prop.options.forEach(function (opt) {
           const on = b.prop_results && b.prop_results[row.id] === opt.id;
-          html += '<button type="button" class="sq-pill' + (on ? ' is-on' : '') + '" data-grade="' + row.id + '" data-opt="' + opt.id + '">' +
-            escapeHtml(opt.label) + '</button>';
+          html += '<button type="button" class="sq-pick-tile' + (on ? ' is-on' : '') + '" data-grade="' + row.id + '" data-opt="' + opt.id + '">' +
+            (opt.swatch ? '<span class="sq-swatch" style="background:' + opt.swatch + '"></span>' : '') +
+            '<span>' + escapeHtml(opt.label) + '</span></button>';
+        });
+        html += '</div>';
+      }
+      if (isHost() && prop.kind === 'number') {
+        html += '<input class="sq-input" data-grade-number="' + row.id + '" type="number" inputmode="numeric" min="' +
+          prop.min + '" max="' + prop.max + '" value="' + escapeHtml(row.actual || '') + '">' +
+          '<button class="sq-btn" data-act="grade-number" data-prop="' + row.id + '">Save result</button>';
+      }
+      if (isHost() && prop.kind === 'text') {
+        html += '<div class="sq-bonus-list">';
+        entries.forEach(function (entry) {
+          const call = entry.picks && entry.picks.bold_halftime_call;
+          if (!call) return;
+          const awarded = b.prop_results && b.prop_results.bold_halftime_awards && b.prop_results.bold_halftime_awards[entry.guest_token];
+          html += '<div class="sq-bonus-row"><span>' + escapeHtml(entry.guest_name) + ': ' + escapeHtml(call) + '</span>' +
+            '<button type="button" class="sq-btn' + (awarded ? ' sq-btn-primary' : '') + '" data-award="' + escapeHtml(entry.guest_token) + '">' +
+            (awarded ? 'Bonus awarded' : 'Award bonus') + '</button></div>';
         });
         html += '</div>';
       }
       html += '</div>';
     });
+    html += '</div>';
     html += '<p class="sq-help"><a href="/dashboard/?mode=signup">Track picks all year free on Booki →</a></p>';
     return html;
   }
@@ -782,10 +855,10 @@
     const layer = document.getElementById('sq-layer');
     let html = '';
 
-    const guestCheckout = state.view === 'board' && board() && state.tab === 'squares' && !isHost()
+    const guestCheckout = window.innerWidth <= 640 && state.view === 'board' && board() && state.tab === 'squares' && !isHost()
       && board().status === 'open' && state.selected.length > 0 && !state.checkoutOpen && !state.releaseCell;
     const identityLayer = Boolean(state.checkoutOpen || state.identityEdit);
-    const sheetOpen = window.innerWidth < 900 && state.view === 'board' && board() && (
+    const sheetOpen = window.innerWidth <= 640 && state.view === 'board' && board() && (
       (state.tab === 'squares' && (
         state.hostCell ||
         state.releaseCell ||
@@ -794,7 +867,7 @@
       )) ||
       (state.tab === 'props' && identityLayer)
     );
-    const identityModalOpen = window.innerWidth >= 900 && state.view === 'board' && board() &&
+    const identityModalOpen = window.innerWidth > 640 && state.view === 'board' && board() &&
       state.tab === 'props' && identityLayer;
     document.body.classList.toggle('sq-sheet-open', Boolean(sheetOpen));
     document.body.classList.toggle('sq-checkout-open', Boolean(guestCheckout));
@@ -1016,8 +1089,8 @@
   }
 
   async function savePropsPicks() {
-    const tb = document.getElementById('sq-tiebreaker');
-    state.tiebreaker = tb ? tb.value : state.tiebreaker;
+    readPropInputs();
+    state.tiebreaker = state.propPicks.exact_combined_final || state.tiebreaker;
     const res = await state.runtime.api.submitProps(state.slug, {
       guest_token: state.guest.token,
       guest_name: state.guest.name,
@@ -1210,8 +1283,25 @@
     }
 
     if (propEl) {
+      readPropInputs();
       state.propPicks[propEl.getAttribute('data-prop')] = propEl.getAttribute('data-opt');
       render();
+      return;
+    }
+
+    const sectionEl = event.target.closest('[data-prop-section]');
+    if (sectionEl) {
+      const target = document.getElementById('sq-prop-' + sectionEl.getAttribute('data-prop-section'));
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+
+    const awardEl = event.target.closest('[data-award]');
+    if (awardEl && isHost()) {
+      const token = awardEl.getAttribute('data-award');
+      const awarded = !(board().prop_results && board().prop_results.bold_halftime_awards && board().prop_results.bold_halftime_awards[token]);
+      await state.runtime.api.hostPropsGrade(state.slug, { prop_id: 'bold_halftime_call', award_guest_token: token, awarded: awarded });
+      await refreshBoard();
       return;
     }
 
@@ -1290,6 +1380,7 @@
       if (!(await persistGuestIdentity())) return;
       state.identityEdit = false;
       state.pendingAction = null;
+      toast('Name saved');
       if (pending === 'save-props') {
         await savePropsPicks();
         return;
@@ -1361,13 +1452,20 @@
       render();
     }
     if (act === 'save-props') {
-      const tb = document.getElementById('sq-tiebreaker');
-      state.tiebreaker = tb ? tb.value : state.tiebreaker;
-      if (!guestReady()) {
+      readPropInputs();
+      if (visibleField('.sq-guest-name')) {
+        if (!(await persistGuestIdentity())) return;
+      } else if (!guestReady()) {
         openIdentityPrompt('save-props');
         return;
       }
       await savePropsPicks();
+    }
+    if (act === 'grade-number' && isHost()) {
+      const propId = actEl.getAttribute('data-prop');
+      const input = document.querySelector('[data-grade-number="' + propId + '"]');
+      await state.runtime.api.hostPropsGrade(state.slug, { prop_id: propId, value: input ? input.value : '' });
+      await refreshBoard();
     }
     if (act === 'lock-props') {
       await state.runtime.api.hostPropsLock(state.slug);
@@ -1525,7 +1623,9 @@
       state.guest.initials = Logic.normalizeInitials(event.target.value);
       saveGuest();
     }
-    if (event.target && event.target.id === 'sq-tiebreaker') state.tiebreaker = event.target.value;
+    if (event.target && event.target.getAttribute && event.target.getAttribute('data-prop-input')) {
+      state.propPicks[event.target.getAttribute('data-prop-input')] = event.target.value;
+    }
   });
 
   boot().catch(function (err) {
