@@ -46,6 +46,7 @@ const closest = Logic.scoreProps(
 assert.equal(closest.breakdown.find((row) => row.id === 'exact_combined_final').state, 'correct');
 assert.equal(scored.breakdown.find((row) => row.id === 'overtime').state, 'missed');
 assert.equal(scored.breakdown.find((row) => row.id === 'gatorade_color').state, 'pending');
+assert.equal(Logic.scoreProps({}, { coin_toss: 'heads' }).breakdown.find((row) => row.id === 'coin_toss').state, 'unpicked');
 
 const ranked = Logic.rankPropEntries([
   { guest_token: 'a', guest_name: 'Alex', picks: { coin_toss: 'heads', overtime: 'no' }, tiebreaker_total: 50 },
@@ -183,6 +184,18 @@ assert.match(app, /sq-props-grid/);
 assert.match(app, /sq-pick-tile/);
 assert.match(app, /data-prop-section/);
 assert.match(app, /clear-selection/);
+assert.match(app, /sq-btn-saved/);
+assert.match(app, /Saved/);
+assert.match(app, /No pick · Answer:/);
+assert.match(app, /× Missed/);
+assert.match(app, /showConversion/);
+assert.match(css, /a\.sq-btn:visited/);
+assert.match(css, /\.sq-btn-saved/);
+assert.match(css, /\.sq-grade-badge\.is-correct/);
+assert.match(css, /\.sq-grade-badge\.is-missed/);
+assert.match(css, /\.sq-grade-badge\.is-unpicked/);
+assert.match(css, /\.sq-cell\.is-win \{[\s\S]*#F5A623/);
+assert.match(css, /\.sq-grid-wrap\.is-locked/);
 assert.match(app, /team_top: 'AFC Champ'/);
 assert.match(app, /team_left: 'NFC Champ'/);
 assert.match(app, /sq-team-top/);

@@ -334,6 +334,8 @@
           if (guestToken && awards[guestToken]) {
             correct += 1;
             state = 'correct';
+          } else if (pick == null || pick === '') {
+            state = 'unpicked';
           } else {
             state = 'missed';
           }
@@ -350,12 +352,16 @@
           } else if (!guestToken && pick != null && Number(pick) === Number(actual)) {
             correct += 1;
             state = 'correct';
+          } else if (pick == null || pick === '') {
+            state = 'unpicked';
           } else {
             state = 'missed';
           }
         } else if (pick != null && String(pick) === String(actual)) {
           correct += 1;
           state = 'correct';
+        } else if (pick == null || pick === '') {
+          state = 'unpicked';
         } else {
           state = 'missed';
         }

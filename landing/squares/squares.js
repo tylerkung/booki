@@ -72,10 +72,12 @@
           name: placeholder ? '' : String(raw.name || ''),
           initials: placeholder ? '' : String(raw.initials || ''),
           confirmed: placeholder ? false : raw.confirmed !== false,
+          savedName: placeholder ? '' : String(raw.savedName || raw.name || ''),
+          savedInitials: placeholder ? '' : String(raw.savedInitials || raw.initials || ''),
         };
       }
     } catch (e) { /* ignore */ }
-    const guest = { token: uuid(), name: '', initials: '', confirmed: false };
+    const guest = { token: uuid(), name: '', initials: '', confirmed: false, savedName: '', savedInitials: '' };
     localStorage.setItem(GUEST_KEY, JSON.stringify(guest));
     return guest;
   }
@@ -446,8 +448,11 @@
       html += renderSquares(b, locked, winner, latest, claimed, payouts, latestRow);
     }
 
-    html += '<div class="sq-gateway">Running picks with your group next? Track lines, auto-grading, and balances free on Booki. ' +
-      '<a href="/dashboard/?mode=signup">Try Booki Free →</a></div>';
+    const showConversion = state.tab !== 'props' && (b.status === 'final' || (b.scores && b.scores.final));
+    if (!showConversion) {
+      html += '<div class="sq-gateway">Running picks with your group next? Track lines, auto-grading, and balances free on Booki. ' +
+        '<a href="/dashboard/?mode=signup">Try Booki Free →</a></div>';
+    }
     return html;
   }
 
@@ -523,7 +528,7 @@
       return award.kind === 'reverse' || award.kind === 'both';
     });
     const reverseCell = reverseAward && reverseAward.cell;
-    let html = '<div class="sq-grid-wrap glass-chassis ' + (state.fit ? 'is-fit' : 'is-zoom') + '" data-cols="' + dims.cols + '"><div class="sq-axis-board">' +
+    let html = '<div class="sq-grid-wrap glass-chassis ' + (state.fit ? 'is-fit' : 'is-zoom') + (locked ? ' is-locked' : '') + '" data-cols="' + dims.cols + '"><div class="sq-axis-board">' +
       '<div class="sq-team-top">' + escapeHtml(b.team_top) + '</div>' +
       '<div class="sq-team-left"><span>' + escapeHtml(b.team_left) + '</span></div>' +
       '<div class="sq-grid" data-cols="' + dims.cols + '" data-rows="' + dims.rows + '">';
@@ -557,6 +562,8 @@
           '" data-row="' + r + '" data-col="' + c + '">' +
           escapeHtml(cell.guest_initials || '') +
           (win ? ' ★' : '') +
+          (win && latestRow && latestRow.key ? '<span class="sq-badge-win">' + escapeHtml(Logic.quarterLabel(latestRow.key)) + '</span>' : '') +
+          (win && cell.mine ? '<span class="sq-badge-you">You</span>' : '') +
           (rev || both ? '<span class="sq-badge-rev">REV</span>' : '') +
           '</button>';
       }
@@ -619,11 +626,48 @@
       '<label class="sq-label">Initials<input class="sq-guest-initials" maxlength="3" value="' + escapeHtml(Logic.isPlaceholderGuestName(state.guest.name) ? '' : (state.guest.initials || '')) + '"></label>';
   }
 
+  function identityMatchesSaved() {
+    if (!guestReady()) return false;
+    const name = String(state.guest.name || '').trim();
+    const initials = Logic.normalizeInitials(state.guest.initials || '');
+    const savedName = String(state.guest.savedName || '').trim();
+    const savedInitials = Logic.normalizeInitials(state.guest.savedInitials || '');
+    return Boolean(name && initials && name === savedName && initials === savedInitials);
+  }
+
+  function identityDraftReady() {
+    const name = String(state.guest.name || '').trim();
+    const initials = Logic.normalizeInitials(state.guest.initials || '');
+    return Boolean(name && initials && initials.length >= 2 && !Logic.isPlaceholderGuestName(name));
+  }
+
+  function saveNameButton(label) {
+    const saved = identityMatchesSaved();
+    const ready = identityDraftReady();
+    if (saved) {
+      return '<button class="sq-btn sq-btn-saved" data-act="save-identity" data-save-label="' + escapeHtml(label || 'Save name') + '" disabled>Saved</button>';
+    }
+    return '<button class="sq-btn sq-btn-primary" data-act="save-identity" data-save-label="' + escapeHtml(label || 'Save name') + '"' +
+      (ready ? '' : ' disabled') + '>' + escapeHtml(label || 'Save name') + '</button>';
+  }
+
+  function syncSaveNameButton() {
+    document.querySelectorAll('[data-act="save-identity"]').forEach(function (btn) {
+      if (state.selected.length) return;
+      const saved = identityMatchesSaved();
+      const ready = identityDraftReady();
+      btn.disabled = saved || !ready;
+      btn.classList.toggle('sq-btn-saved', saved);
+      btn.classList.toggle('sq-btn-primary', !saved);
+      btn.textContent = saved ? 'Saved' : (btn.getAttribute('data-save-label') || 'Save name');
+    });
+  }
+
   function renderGuestRailIdle() {
     return '<h2>Your squares</h2>' +
       '<p class="sq-help">Tap open squares to select them, then confirm here.</p>' +
       identityFields() +
-      '<button class="sq-btn sq-btn-primary" data-act="save-identity">Save name</button>';
+      saveNameButton('Save name');
   }
 
   function prepareIdentityPrompt() {
@@ -665,8 +709,7 @@
     }
     html += identityFields();
     if (state.identityEdit && !state.checkoutOpen && !state.selected.length) {
-      html += '<button class="sq-btn sq-btn-primary" data-act="save-identity">' +
-        (state.pendingAction === 'save-props' ? 'Save Picks' : 'Save') + '</button>';
+      html += saveNameButton(state.pendingAction === 'save-props' ? 'Save Picks' : 'Save name');
     } else {
       html += '<button class="sq-btn sq-btn-primary" data-act="claim">Confirm ' + n + ' Square' + (n === 1 ? '' : 's') + '</button>';
       if (n) html += '<button class="sq-btn sq-checkout-clear" data-act="clear-selection">Clear</button>';
@@ -807,16 +850,21 @@
     const props = PropsTpl.labeledProps(b.team_top, b.team_left);
     graded.breakdown.forEach(function (row) {
       const prop = props.find(function (p) { return p.id === row.id; });
-      const mark = row.state === 'correct' ? '✓ Correct' : row.state === 'missed' ? '✕ Missed' : 'Pending';
       const pickLabel = prop.kind === 'choice'
         ? (PropsTpl.optionLabel(row.id, row.pick, b.team_top, b.team_left) || '—')
         : (row.pick || '—');
       const actualLabel = prop.kind === 'choice'
         ? PropsTpl.optionLabel(row.id, row.actual, b.team_top, b.team_left)
         : (row.actual || '');
-      html += '<div class="sq-card sq-prop"><h3>' + escapeHtml(prop.title) + '</h3>' +
+      const unpicked = row.state === 'unpicked' || (!row.pick && row.state !== 'pending' && row.state !== 'correct');
+      const cardState = row.state === 'correct' ? ' is-correct' : unpicked ? ' is-unpicked' : row.state === 'missed' ? ' is-missed' : '';
+      let badge = '<span class="sq-grade-badge">Pending</span>';
+      if (row.state === 'correct') badge = '<span class="sq-grade-badge is-correct">✓ Correct</span>';
+      else if (unpicked) badge = '<span class="sq-grade-badge is-unpicked">No pick · Answer: ' + escapeHtml(actualLabel || '—') + '</span>';
+      else if (row.state === 'missed') badge = '<span class="sq-grade-badge is-missed">× Missed</span>';
+      html += '<div class="sq-card sq-prop' + cardState + '"><h3>' + escapeHtml(prop.title) + '</h3>' +
         '<p>Your pick: ' + escapeHtml(pickLabel) + '</p>' +
-        '<p>' + mark + (actualLabel ? ' · ' + escapeHtml(actualLabel) : '') + '</p>';
+        '<p class="sq-grade-line">' + badge + (row.state === 'correct' || row.state === 'missed' ? (actualLabel ? ' · ' + escapeHtml(actualLabel) : '') : '') + '</p>';
       if (isHost() && prop.kind === 'choice') {
         html += '<div class="sq-pick-tiles ' + PropsTpl.tileClass(prop.options.length) + '">';
         prop.options.forEach(function (opt) {
@@ -1084,6 +1132,8 @@
       }
     }
     state.guest.confirmed = true;
+    state.guest.savedName = state.guest.name;
+    state.guest.savedInitials = state.guest.initials;
     saveGuest();
     return true;
   }
@@ -1617,11 +1667,13 @@
         initials.value = state.guest.initials;
       }
       saveGuest();
+      syncSaveNameButton();
     }
     if (event.target && event.target.classList.contains('sq-guest-initials')) {
       event.target.dataset.auto = '0';
       state.guest.initials = Logic.normalizeInitials(event.target.value);
       saveGuest();
+      syncSaveNameButton();
     }
     if (event.target && event.target.getAttribute && event.target.getAttribute('data-prop-input')) {
       state.propPicks[event.target.getAttribute('data-prop-input')] = event.target.value;

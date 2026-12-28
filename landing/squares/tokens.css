@@ -25,6 +25,6 @@
   --sq-glass-blur: 16px;
   --sq-focus: 0 0 0 2px var(--sq-base), 0 0 0 4px var(--sq-accent);
   --sq-cell-mine: #00F5D4;
-  --sq-cell-win: #00F5D4;
+  --sq-cell-win: #F5A623;
   --sq-header-h: 56px;
 }

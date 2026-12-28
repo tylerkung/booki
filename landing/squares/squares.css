@@ -45,6 +45,21 @@ a { color: var(--sq-accent); }
 .sq-btn-ghost { background: transparent; }
 .sq-btn-danger { color: var(--sq-danger); }
 .sq-btn[disabled] { opacity: 0.5; cursor: not-allowed; }
+a.sq-btn,
+a.sq-btn:hover,
+a.sq-btn:focus,
+a.sq-btn:visited {
+  text-decoration: none;
+}
+.sq-btn-saved,
+.sq-btn-saved:disabled {
+  background: var(--sq-raised);
+  color: var(--sq-text-muted);
+  border-color: var(--sq-border);
+  box-shadow: none;
+  opacity: 0.72;
+  cursor: not-allowed;
+}
 
 .sq-main { flex: 1; width: min(1100px, 100%); margin: 0 auto; padding: 20px 16px 48px; }
 body.sq-sheet-open .sq-main { padding-bottom: 280px; }
@@ -405,12 +420,43 @@ body.sq-checkout-open .sq-main { padding-bottom: 120px; }
   max-width: 100%;
 }
 .sq-cell.is-claimed { background: var(--sq-raised); }
-.sq-cell.is-mine { border-color: var(--sq-cell-mine); box-shadow: inset 0 0 0 1px var(--sq-cell-mine); }
+.sq-cell.is-mine {
+  border-color: rgba(0, 245, 212, 0.72);
+  box-shadow: inset 0 0 0 1px rgba(0, 245, 212, 0.45);
+  background: rgba(0, 245, 212, 0.10);
+}
 .sq-cell.is-selected { background: #00F5D433; border-color: var(--sq-accent); }
 .sq-cell.is-dim { opacity: 0.28; }
-.sq-cell.is-win { outline: 2px solid var(--sq-gold); }
-.sq-cell.is-cross { background: #00F5D422; }
-.sq-axis.is-cross { color: var(--sq-accent); border-color: var(--sq-accent); }
+.sq-cell.is-win {
+  background: linear-gradient(180deg, #FFC857, #F5A623);
+  color: #1a1204;
+  border-color: #FFC857;
+  outline: 2px solid #F5A623;
+  box-shadow: 0 0 18px rgba(245, 166, 35, 0.55), 0 0 36px rgba(255, 200, 87, 0.28);
+  font-weight: 800;
+  z-index: 2;
+}
+.sq-cell.is-win.is-mine {
+  box-shadow: 0 0 18px rgba(245, 166, 35, 0.55), inset 0 0 0 1.5px rgba(0, 245, 212, 0.85);
+}
+.sq-cell.is-cross { background: rgba(245, 166, 35, 0.10); border-color: rgba(245, 166, 35, 0.28); }
+.sq-axis.is-cross { color: #F5A623; border-color: rgba(245, 166, 35, 0.45); }
+.sq-grid-wrap.is-locked .sq-cell.is-claimed:not(.is-mine):not(.is-win):not(.is-rev):not(.is-both) {
+  color: rgba(232, 238, 242, 0.42);
+  border-color: rgba(255, 255, 255, 0.06);
+  background: rgba(17, 19, 29, 0.72);
+}
+.sq-badge-win,
+.sq-badge-you {
+  position: absolute;
+  font-size: 8px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+.sq-badge-win { top: 3px; left: 3px; color: #1a1204; }
+.sq-badge-you { bottom: 3px; right: 3px; color: #0A3D38; }
+.sq-grid[data-cols="10"] .sq-badge-win { display: none; }
 .sq-cell.is-reveal { animation: sq-pop 0.9s ease; }
 @keyframes sq-pop {
   0% { transform: scale(0.8); opacity: 0.2; }
@@ -561,6 +607,46 @@ body.sq-checkout-open .sq-main { padding-bottom: 120px; }
 
 .sq-prop { margin-bottom: 0; }
 .sq-prop h3 { margin: 0 0 10px; font-size: 15px; }
+.sq-prop.is-correct {
+  border-color: rgba(0, 245, 212, 0.45);
+  background: rgba(16, 185, 129, 0.10);
+  box-shadow: inset 0 0 0 1px rgba(0, 245, 212, 0.18);
+}
+.sq-prop.is-missed {
+  border-color: rgba(255, 255, 255, 0.08);
+  background: rgba(17, 19, 29, 0.72);
+  opacity: 0.86;
+}
+.sq-prop.is-unpicked {
+  border-color: rgba(255, 255, 255, 0.06);
+  background: rgba(17, 19, 29, 0.55);
+  opacity: 0.7;
+}
+.sq-grade-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.sq-grade-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 700;
+}
+.sq-grade-badge.is-correct {
+  color: #DCFFF9;
+  background: rgba(0, 245, 212, 0.16);
+  border: 1px solid rgba(0, 245, 212, 0.45);
+}
+.sq-grade-badge.is-missed {
+  color: #FB7185;
+  background: rgba(244, 63, 94, 0.14);
+  border: 1px solid rgba(244, 63, 94, 0.35);
+}
+.sq-grade-badge.is-unpicked {
+  color: var(--sq-text-muted);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.10);
+}
 .sq-props-head { display: grid; gap: 10px; margin-bottom: 12px; }
 .sq-props-progress-row { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
 .sq-props-progress { height: 8px; border-radius: 999px; background: var(--sq-raised); overflow: hidden; }
