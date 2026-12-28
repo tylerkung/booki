@@ -88,15 +88,29 @@
       .replace(/"/g, '&quot;');
   }
 
+  function renderToast() {
+    const root = document.getElementById('sq-toast');
+    if (!root) return;
+    root.innerHTML = state.toast ? '<div class="sq-toast">' + escapeHtml(state.toast) + '</div>' : '';
+  }
+
   function toast(message) {
     state.toast = message;
-    renderLayer();
+    renderToast();
     setTimeout(function () {
       if (state.toast === message) {
         state.toast = '';
-        renderLayer();
+        renderToast();
       }
     }, 2800);
+  }
+
+  function isTypingInBoardUi() {
+    const el = document.activeElement;
+    if (!el) return false;
+    const tag = el.tagName;
+    if (tag !== 'INPUT' && tag !== 'TEXTAREA') return false;
+    return Boolean(el.closest('#sq-layer, .sq-rail'));
   }
 
   function shareUrl(slug) {
@@ -157,6 +171,7 @@
       state.propPicks = Object.assign({}, res.data.prop_entry.picks || {});
       state.tiebreaker = res.data.prop_entry.tiebreaker_total == null ? '' : String(res.data.prop_entry.tiebreaker_total);
     }
+    if (opts.useEtag && isTypingInBoardUi()) return;
     render();
   }
 
@@ -728,7 +743,6 @@
   function renderLayer() {
     const layer = document.getElementById('sq-layer');
     let html = '';
-    if (state.toast) html += '<div class="sq-toast">' + escapeHtml(state.toast) + '</div>';
 
     const guestCheckout = state.view === 'board' && board() && state.tab === 'squares' && !isHost()
       && board().status === 'open' && state.selected.length > 0 && !state.checkoutOpen && !state.releaseCell;
@@ -750,7 +764,7 @@
       '</div>';
     }
     if (sheetOpen) {
-      html += '<div class="sq-overlay sq-sheet-overlay" data-act="close-sheet">' +
+      html += '<div class="sq-overlay sq-sheet-overlay">' +
         '<div class="sq-sheet glass-panel" data-stop="1">' + layerHeader(sheetTitle(), 'close-sheet') +
         renderClaimPanel({ hideTitle: true }) + '</div></div>';
     }
@@ -761,7 +775,7 @@
     if (state.modal === 'login-needed') html += renderLoginNeeded();
 
     if (state.runtime && state.runtime.sandbox && !state.sandboxHidden && state.sandboxOpen) {
-      html += '<div class="sq-overlay sq-sandbox-overlay" data-act="sandbox-toggle"></div>' +
+      html += '<div class="sq-overlay sq-sandbox-overlay"></div>' +
         '<div class="sq-sandbox glass-panel is-open">' +
         layerHeader('Sandbox', 'sandbox-toggle') +
         '<button class="sq-btn" data-act="sandbox-role">' + (state.sandboxGuestMode ? 'Return to Host Mode' : 'Simulate Guest') + '</button>' +
@@ -789,7 +803,7 @@
     const d = state.draft;
     const name = d.host_display_name || 'Host';
     if (state.confirmEmail) {
-      return '<div class="sq-overlay" data-act="close-modal"><div class="sq-modal glass-panel" data-stop="1">' +
+      return '<div class="sq-overlay"><div class="sq-modal glass-panel" data-stop="1">' +
         layerHeader('Check your email', 'close-modal') +
         '<p class="sq-help">Confirm your Booki account — your board draft is saved and will publish automatically when you click the link</p>' +
         '<p class="sq-subhead">' + escapeHtml(state.confirmEmail) + '</p>' +
@@ -798,7 +812,7 @@
         (state.runtime.sandbox ? '<button class="sq-btn" data-act="sandbox-finish-confirm">Simulate email confirm</button>' : '') +
         '</div></div>';
     }
-    return '<div class="sq-overlay" data-act="close-modal"><div class="sq-modal glass-panel" data-stop="1">' +
+    return '<div class="sq-overlay"><div class="sq-modal glass-panel" data-stop="1">' +
       layerHeader('Publish your board', 'close-modal') +
       '<p class="sq-subhead">' + escapeHtml(d.title) + ' · Hosted by ' + escapeHtml(name) + '</p>' +
       '<div class="sq-seg"><button type="button" class="' + (state.publishTab === 'signup' ? 'is-on' : '') + '" data-act="tab-signup">Sign up</button>' +
@@ -812,7 +826,7 @@
   }
 
   function renderBoardsDrawer() {
-    let html = '<div class="sq-overlay" data-act="close-modal"><aside class="sq-drawer glass-panel" data-stop="1">' +
+    let html = '<div class="sq-overlay"><aside class="sq-drawer glass-panel" data-stop="1">' +
       layerHeader('My boards', 'close-modal');
     if (!state.myBoards.length) html += '<p class="sq-help">No boards yet.</p>';
     state.myBoards.forEach(function (row) {
@@ -835,7 +849,7 @@
         '<label class="sq-label">' + label + ' ' + escapeHtml(board().team_left) +
         '<input data-score="' + key + '-left" inputmode="numeric" value="' + (sc.left == null ? '' : sc.left) + '"></label></div>';
     }
-    return '<div class="sq-overlay" data-act="close-modal"><div class="sq-modal glass-panel" data-stop="1">' +
+    return '<div class="sq-overlay"><div class="sq-modal glass-panel" data-stop="1">' +
       layerHeader('Edit scores', 'close-modal') +
       pair('q1', 'Q1') + pair('half', 'Halftime') + pair('q3', 'Q3') + pair('final', 'Final') +
       '<p class="sq-help">Final includes overtime</p>' +
@@ -843,7 +857,7 @@
   }
 
   function renderLoginNeeded() {
-    return '<div class="sq-overlay" data-act="close-modal"><div class="sq-modal glass-panel" data-stop="1">' +
+    return '<div class="sq-overlay"><div class="sq-modal glass-panel" data-stop="1">' +
       layerHeader('Log in to see My boards', 'close-modal') +
       '<button class="sq-btn sq-btn-primary" data-act="open-publish-login">Log in</button></div></div>';
   }
@@ -1054,7 +1068,7 @@
     const copyEl = event.target.closest('[data-copy]');
     const noteEl = event.target.closest('[data-note]');
 
-    if (event.target.classList.contains('sq-overlay') && !stop) {
+    if ((event.target.classList.contains('sq-overlay') || event.target.classList.contains('sq-sandbox-overlay')) && !stop) {
       dismissOpenLayers();
       return;
     }
@@ -1149,6 +1163,7 @@
     }
 
     if (!actEl) return;
+    if (actEl.classList.contains('sq-overlay') && stop) return;
     const act = actEl.getAttribute('data-act');
 
     if (act === 'share') copyText(shareUrl(state.slug || ''));
