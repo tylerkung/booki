@@ -442,7 +442,7 @@ The app is **local-first** with cloud sync:
 - On viewports wider than 640px, square checkout stays in the right rail and the bottom sticky bar is hidden. AFC and NFC labels use the same gap to the digit headers.
 - Guests confirm a real Name and Initials before claiming squares or saving Party Props. Sandbox placeholders such as Guest 53 do not count. Editing Playing as … · Edit updates claimed-square initials and the Party Props leaderboard name immediately, including after lock.
 - Checkout and Quarter Winners show selection counts and percentage shares only. Optional group notes are display text and are never parsed into dollar amounts. On desktop the sticky checkout CTA stays a natural button width; Clear is a distinct secondary control.
-- New boards use a 6-character share code. The public link is `https://bookisports.com/squares/<code>`. Older `?slug=` and `?b=` links still open the board. The Squares page has a 1200×630 Open Graph card at `/squares/og-squares.png`.
+- New boards use a 6-character share code. The public link is `https://bookisports.com/squares/<code>`. Older `?slug=` and `?b=` links still open the board. The Squares page has a 1200×630 Open Graph card at `/squares/og-squares.png`, with a clean 5×5 initials grid and no axis labels.
 - Migration `073_super_bowl_squares.sql` and Edge Function `squares-api` are in the repo and are not applied or deployed. Netlify previews simulate the backend in `localStorage` until those land.
 - Visual tokens live in `landing/squares/tokens.css`. The Phase 2 glass layer is `landing/squares/squares-glass.css`. Modals and sheets use a title plus SVG close header. On phones, the sticky checkout bar stacks into two rows with a single-line CTA.
 
