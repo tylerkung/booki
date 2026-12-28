@@ -131,16 +131,20 @@ export function slugifyTitle(title: string): string {
   return base || 'squares';
 }
 
-const SLUG_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+export const BOARD_CODE_ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz';
 
-export function randomSlugSuffix(length = 6): string {
+export function randomBoardCode(length = 6): string {
   const bytes = new Uint8Array(length);
   crypto.getRandomValues(bytes);
   let out = '';
   for (let i = 0; i < length; i++) {
-    out += SLUG_ALPHABET[bytes[i] % SLUG_ALPHABET.length];
+    out += BOARD_CODE_ALPHABET[bytes[i] % BOARD_CODE_ALPHABET.length];
   }
   return out;
+}
+
+export function randomSlugSuffix(length = 6): string {
+  return randomBoardCode(length);
 }
 
 export function normalizeInitials(value: string): string {

@@ -123,12 +123,19 @@ assert.equal(Logic.isValidEmail('not-an-email'), false);
 assert.equal(Logic.isValidEmail(''), false);
 assert.equal(Logic.isValidEmail('a@b'), false);
 
-assert.equal(Logic.parseSlugFromLocation({ pathname: '/squares/party-ab12', search: '' }), 'party-ab12');
+assert.equal(Logic.parseSlugFromLocation({ pathname: '/squares/k7m4xp', search: '' }), 'k7m4xp');
+assert.equal(Logic.parseSlugFromLocation({ pathname: '/squares/k7m4xp', search: '?demo=1' }), 'k7m4xp');
+assert.equal(Logic.parseSlugFromLocation({ pathname: '/squares/', search: '?slug=k7m4xp' }), 'k7m4xp');
 assert.equal(Logic.parseSlugFromLocation({ pathname: '/squares/', search: '?b=party-ab12' }), 'party-ab12');
+assert.equal(Logic.parseSlugFromLocation({ pathname: '/squares/party-ab12', search: '' }), 'party-ab12');
 assert.equal(Logic.parseSlugFromLocation({ pathname: '/squares/', search: '' }), '');
+assert.equal(Logic.parseSlugFromLocation({ pathname: '/squares/logic.js', search: '' }), '');
+assert.equal(Logic.sharePath('k7m4xp'), '/squares/k7m4xp');
+assert.match(Logic.randomBoardCode(), /^[23456789abcdefghjkmnpqrstuvwxyz]{6}$/);
+assert.equal(/[01ol]/.test(Logic.BOARD_CODE_ALPHABET), false);
 
 const toml = fs.readFileSync(new URL('../landing/netlify.toml', import.meta.url), 'utf8');
-for (const from of ['/squares', '/squares/', '/squares/*']) {
+for (const from of ['/squares', '/squares/', '/squares/:code', '/squares/*']) {
   const block = toml.slice(toml.indexOf(`from = "${from}"`));
   assert.equal(block.startsWith(`from = "${from}"`), true, from);
   assert.match(block.slice(0, 180), /to = "\/squares\/index.html"/);
@@ -189,6 +196,19 @@ assert.equal(app.includes('sq-overlay sq-sheet-overlay" data-act="close-sheet"')
 assert.equal(app.includes('sq-overlay" data-act="close-modal"'), false);
 assert.match(app, /id="sq-toast"|getElementById\('sq-toast'\)/);
 assert.match(page, /id="sq-toast"/);
+assert.match(page, /property="og:type" content="website"/);
+assert.match(page, /property="og:url" content="https:\/\/bookisports.com\/squares\/"/);
+assert.match(page, /property="og:title" content="Super Bowl Squares \+ Party Props — Free \| Booki"/);
+assert.match(page, /property="og:description" content="Spin up a free Super Bowl Squares board and Party Props in 10 seconds. No guest signup required."/);
+assert.match(page, /property="og:image" content="https:\/\/bookisports.com\/squares\/og-squares.png"/);
+assert.match(page, /property="og:image:width" content="1200"/);
+assert.match(page, /property="og:image:height" content="630"/);
+assert.match(page, /name="twitter:card" content="summary_large_image"/);
+assert.match(page, /name="twitter:image" content="https:\/\/bookisports.com\/squares\/og-squares.png"/);
+const ogPng = fs.readFileSync(new URL('../landing/squares/og-squares.png', import.meta.url));
+assert.equal(ogPng.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])), true);
+assert.equal(ogPng.readUInt32BE(16), 1200);
+assert.equal(ogPng.readUInt32BE(20), 630);
 assert.match(app, /isTypingInBoardUi/);
 assert.match(css, /\.sq-label input, \.sq-label textarea, \.sq-input \{[\s\S]*font-size: 16px/);
 assert.equal(app.includes('Simulate Guest / Switch Role'), false);
@@ -453,7 +473,10 @@ const apiFn = fs.readFileSync(new URL('../supabase/functions/squares-api/index.t
 assert.match(apiFn, /handleUpdateGuestIdentity/);
 assert.match(apiFn, /squares_update_guest_identity/);
 assert.match(apiFn, /parts\[2\] === 'guest-identity'/);
+assert.match(apiFn, /randomBoardCode\(\)/);
+assert.equal(apiFn.includes('slugifyTitle'), false);
 assert.match(migration, /squares_update_guest_identity/);
+assert.match(migration, /squares_boards_slug_check CHECK \(slug ~ '\^\[a-z0-9\]\[a-z0-9-\]\{2,62\}\$'\)/);
 assert.match(migration, /UPDATE public.squares_cells/);
 assert.match(migration, /UPDATE public.squares_prop_entries/);
 assert.equal(/squares_update_guest_identity[\s\S]*status !== 'open'/.test(migration), false);
@@ -510,6 +533,7 @@ await adapter.confirmSandboxEmail();
 const created = await adapter.createBoard({ title: 'Identity Party', host_display_name: 'Host' });
 assert.equal(created.status, 201);
 const slug = created.data.slug;
+assert.match(slug, /^[23456789abcdefghjkmnpqrstuvwxyz]{6}$/);
 const placeholderGuest = { token: 'guest-token-53', name: 'Guest 53', initials: 'G53', confirmed: false };
 
 const claimFlow = await completePendingIdentity(

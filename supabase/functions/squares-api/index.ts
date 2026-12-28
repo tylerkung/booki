@@ -17,9 +17,8 @@ import {
   normalizeBoardSize,
   normalizeInitials,
   normalizeUnsoldRule,
-  randomSlugSuffix,
+  randomBoardCode,
   sanitizeName,
-  slugifyTitle,
   validatePicks,
 } from '../_shared/squares_logic.ts';
 
@@ -315,7 +314,7 @@ async function handleCreateBoard(req: Request, body: Json): Promise<Response> {
   const supabase = createServiceClient();
   let slug = '';
   for (let attempt = 0; attempt < 8; attempt++) {
-    slug = `${slugifyTitle(title)}-${randomSlugSuffix()}`;
+    slug = randomBoardCode();
     const { data, error } = await supabase
       .from('squares_boards')
       .insert({

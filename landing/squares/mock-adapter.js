@@ -287,7 +287,15 @@
     const session = loadAuth();
     if (!session || session.pending) return { status: 401, data: { error: 'unauthorized' } };
     const state = load();
-    const slug = (body.title || 'squares').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 18) + '-' + Math.random().toString(36).slice(2, 8);
+    let slug = '';
+    for (let attempt = 0; attempt < 12; attempt++) {
+      const candidate = Logic.randomBoardCode();
+      if (!state.boards[candidate]) {
+        slug = candidate;
+        break;
+      }
+    }
+    if (!slug) return { status: 500, data: { error: 'slug_exhausted' } };
     const board = {
       id: uid(),
       slug: slug,

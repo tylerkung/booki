@@ -122,8 +122,17 @@
     return Boolean(el.closest('#sq-layer, .sq-rail'));
   }
 
+  function wantsDemoQuery() {
+    const params = new URLSearchParams(window.location.search);
+    return params.get('demo') === '1' || Boolean(state.runtime && state.runtime.sandbox);
+  }
+
+  function boardHref(slug) {
+    return Logic.sharePath(slug) + (wantsDemoQuery() ? '?demo=1' : '');
+  }
+
   function shareUrl(slug) {
-    return window.location.origin + Logic.sharePath(slug);
+    return window.location.origin + boardHref(slug);
   }
 
   async function copyText(text) {
@@ -246,7 +255,7 @@
     const created = await publishDraft(draft, display);
     if (created) {
       localStorage.removeItem(DRAFT_KEY);
-      history.replaceState({}, '', Logic.sharePath(created));
+      history.replaceState({}, '', boardHref(created));
       state.slug = created;
       state.view = 'board';
       await refreshBoard();
@@ -875,7 +884,7 @@
       const status = row.status === 'final' ? 'Final' : row.status === 'locked' ? 'Locked' : 'Open';
       html += '<div class="sq-board-item"><strong>' + escapeHtml(row.title) + '</strong>' +
         '<span class="sq-help">' + status + ' · ' + (row.claimed_count || 0) + '/' + Logic.normalizeBoardSize(row.board_size) + '</span>' +
-        '<div class="sq-host-bar"><a class="sq-btn" href="' + Logic.sharePath(row.slug) + '">Open</a>' +
+        '<div class="sq-host-bar"><a class="sq-btn" href="' + boardHref(row.slug) + '">Open</a>' +
         '<button class="sq-btn" data-copy="' + escapeHtml(row.slug) + '">Share Link</button></div></div>';
     });
     html += '<button class="sq-btn" data-act="close-modal">Close</button></aside></div>';
@@ -1068,7 +1077,7 @@
         || 'Host';
       const slug = await publishDraft(state.draft, display);
       if (!slug) return;
-      window.location.href = Logic.sharePath(slug);
+      window.location.href = boardHref(slug);
       return;
     }
     state.modal = 'publish';
@@ -1143,7 +1152,7 @@
     if (!slug) { renderLayer(); return; }
     localStorage.removeItem(DRAFT_KEY);
     state.modal = null;
-    window.location.href = Logic.sharePath(slug);
+    window.location.href = boardHref(slug);
   }
 
   document.addEventListener('click', async function (event) {
@@ -1427,7 +1436,7 @@
     }
     if (act === 'sandbox-seed') {
       const seeded = await state.runtime.api.seedSampleParty(state.slug || null);
-      window.location.href = Logic.sharePath(seeded.slug) + (window.location.search || '?demo=1');
+      window.location.href = boardHref(seeded.slug);
     }
     if (act === 'sandbox-size-50' || act === 'sandbox-size-25') {
       const size = act === 'sandbox-size-25' ? 25 : 50;
@@ -1446,7 +1455,7 @@
         host_display_name: 'Host',
       });
       if (created.status < 400) {
-        window.location.href = Logic.sharePath(created.data.slug) + (window.location.search || '?demo=1');
+        window.location.href = boardHref(created.data.slug);
       }
     }
     if (act === 'host-reverse' && isHost()) {

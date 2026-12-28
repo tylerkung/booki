@@ -43,6 +43,8 @@ CREATE TABLE IF NOT EXISTS public.squares_boards (
     CONSTRAINT squares_boards_max_squares_check CHECK (
         max_squares_per_guest IS NULL OR max_squares_per_guest > 0
     ),
+    -- New boards use a 6-character code from 23456789abcdefghjkmnpqrstuvwxyz.
+    -- The check still accepts older hyphenated slugs so existing rows stay valid.
     CONSTRAINT squares_boards_slug_check CHECK (slug ~ '^[a-z0-9][a-z0-9-]{2,62}$'),
     CONSTRAINT squares_boards_size_check CHECK (board_size IN (25, 50, 100)),
     CONSTRAINT squares_boards_unsold_check CHECK (unsold_rule IN ('rollover', 'host_keeps'))

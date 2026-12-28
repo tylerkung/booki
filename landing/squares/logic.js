@@ -387,17 +387,32 @@
     return 'W/"v' + String(version || 0) + '-p' + String(propsLockedAt || '') + '-s' + String(scope || 'public') + '"';
   }
 
+  const BOARD_CODE_ALPHABET = '23456789abcdefghjkmnpqrstuvwxyz';
+
+  function randomBoardCode(length) {
+    const size = length || 6;
+    let out = '';
+    for (let i = 0; i < size; i++) {
+      out += BOARD_CODE_ALPHABET.charAt(Math.floor(Math.random() * BOARD_CODE_ALPHABET.length));
+    }
+    return out;
+  }
+
+  function isBoardAssetName(value) {
+    return /\.(css|js|png|svg|jpe?g|webp|gif|ico|html|map|txt|woff2?)$/i.test(String(value || ''));
+  }
+
   function parseSlugFromLocation(loc) {
     const path = (loc && loc.pathname) || '';
     const search = (loc && loc.search) || '';
     const params = new URLSearchParams(search);
-    const querySlug = params.get('b');
-    if (querySlug) return querySlug.trim();
     const match = path.match(/\/squares\/([^/?#]+)/i);
-    if (!match) return '';
-    const slug = decodeURIComponent(match[1]);
-    if (!slug || slug === 'index.html') return '';
-    return slug;
+    if (match) {
+      const slug = decodeURIComponent(match[1]).trim();
+      if (slug && slug !== 'index.html' && !isBoardAssetName(slug)) return slug;
+    }
+    const querySlug = (params.get('slug') || params.get('b') || '').trim();
+    return querySlug;
   }
 
   function sharePath(slug) {
@@ -566,6 +581,8 @@
     latestScoredQuarter: latestScoredQuarter,
     fisherYates: fisherYates,
     boardEtag: boardEtag,
+    BOARD_CODE_ALPHABET: BOARD_CODE_ALPHABET,
+    randomBoardCode: randomBoardCode,
     parseSlugFromLocation: parseSlugFromLocation,
     sharePath: sharePath,
     isValidEmail: isValidEmail,
