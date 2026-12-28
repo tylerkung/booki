@@ -390,4 +390,191 @@ assert.match(glass, /@supports not \(\(backdrop-filter: blur\(1px\)\)/);
 assert.equal(/\.square-cell[^{]*\{[^}]*backdrop-filter:\s*blur/.test(glass), false);
 assert.equal(glass.toLowerCase().includes('purple'), false);
 
+assert.equal(Logic.isPlaceholderGuestName(''), true);
+assert.equal(Logic.isPlaceholderGuestName('Guest 53'), true);
+assert.equal(Logic.isPlaceholderGuestName('guest 10'), true);
+assert.equal(Logic.isPlaceholderGuestName('Tyler'), false);
+assert.equal(Logic.isGuestIdentityConfirmed({ name: 'Guest 53', initials: 'G53', confirmed: false }), false);
+assert.equal(Logic.isGuestIdentityConfirmed({ name: '', initials: '', confirmed: false }), false);
+assert.equal(Logic.isGuestIdentityConfirmed({ name: 'Tyler', initials: 'TY', confirmed: true }), true);
+assert.equal(Logic.isGuestIdentityConfirmed({ name: 'Tyler', initials: 'TY' }), true);
+
+const identityBoard = {
+  cells: [
+    { guest_token: 'guest-token-53', guest_name: 'Guest 53', guest_initials: 'G53' },
+    { guest_token: 'guest-token-53', guest_name: 'Guest 53', guest_initials: 'G53' },
+    { guest_token: 'other-guest', guest_name: 'Alex', guest_initials: 'ALE' },
+  ],
+  prop_entries: [
+    { guest_token: 'guest-token-53', guest_name: 'Guest 53' },
+    { guest_token: 'other-guest', guest_name: 'Alex' },
+  ],
+};
+const applied = Logic.applyGuestIdentity(identityBoard, 'guest-token-53', 'Riley Chen', 'RIL');
+assert.equal(applied.cellsUpdated, 2);
+assert.equal(applied.propsUpdated, 1);
+assert.equal(identityBoard.cells[0].guest_initials, 'RIL');
+assert.equal(identityBoard.cells[1].guest_name, 'Riley Chen');
+assert.equal(identityBoard.cells[2].guest_initials, 'ALE');
+assert.equal(identityBoard.prop_entries[0].guest_name, 'Riley Chen');
+assert.equal(identityBoard.prop_entries[1].guest_name, 'Alex');
+
+assert.match(app, /isGuestIdentityConfirmed/);
+assert.match(app, /openIdentityPrompt\('claim'\)/);
+assert.match(app, /openIdentityPrompt\('save-props'\)/);
+assert.match(app, /pendingAction === 'save-props'/);
+assert.match(app, /state\.tab === 'props' && identityLayer/);
+assert.match(app, /identityModalOpen/);
+assert.match(app, /confirmed: false/);
+assert.match(app, /updateGuestIdentity/);
+assert.match(app, /persistGuestIdentity/);
+assert.equal(app.includes("sheetOpen = window.innerWidth < 900 && state.view === 'board' && board() && state.tab === 'squares'"), false);
+
+const apiSrc = fs.readFileSync(new URL('../landing/squares/api.js', import.meta.url), 'utf8');
+assert.match(apiSrc, /updateGuestIdentity/);
+assert.match(apiSrc, /\/guest-identity/);
+assert.match(mock, /updateGuestIdentity/);
+assert.match(mock, /applyGuestIdentity/);
+
+const apiFn = fs.readFileSync(new URL('../supabase/functions/squares-api/index.ts', import.meta.url), 'utf8');
+assert.match(apiFn, /handleUpdateGuestIdentity/);
+assert.match(apiFn, /squares_update_guest_identity/);
+assert.match(apiFn, /parts\[2\] === 'guest-identity'/);
+assert.match(migration, /squares_update_guest_identity/);
+assert.match(migration, /UPDATE public.squares_cells/);
+assert.match(migration, /UPDATE public.squares_prop_entries/);
+assert.equal(/squares_update_guest_identity[\s\S]*status !== 'open'/.test(migration), false);
+
+function memoryStorage() {
+  const store = {};
+  return {
+    getItem(key) { return Object.prototype.hasOwnProperty.call(store, key) ? store[key] : null; },
+    setItem(key, value) { store[key] = String(value); },
+    removeItem(key) { delete store[key]; },
+  };
+}
+
+globalThis.localStorage = memoryStorage();
+globalThis.SquaresLogic = Logic;
+const MockSquaresAdapter = require('../landing/squares/mock-adapter.js');
+
+async function completePendingIdentity(adapter, slug, guest, pending, selected, picks) {
+  let prompted = false;
+  if (!Logic.isGuestIdentityConfirmed(guest)) {
+    prompted = true;
+    guest = { token: guest.token, name: 'Riley Chen', initials: 'RIL', confirmed: true };
+    const renamed = await adapter.updateGuestIdentity(slug, {
+      guest_token: guest.token,
+      guest_name: guest.name,
+      guest_initials: guest.initials,
+    });
+    assert.equal(renamed.status, 200);
+  }
+  if (pending === 'claim') {
+    const claimed = await adapter.claim(slug, {
+      guest_token: guest.token,
+      guest_name: guest.name,
+      guest_initials: guest.initials,
+      cells: selected,
+    });
+    assert.equal(claimed.status, 200);
+  }
+  if (pending === 'save-props') {
+    const saved = await adapter.submitProps(slug, {
+      guest_token: guest.token,
+      guest_name: guest.name,
+      picks: picks,
+      tiebreaker_total: 47,
+    });
+    assert.equal(saved.status, 200);
+  }
+  return { prompted: prompted, guest: guest };
+}
+
+const adapter = new MockSquaresAdapter();
+await adapter.signUp({ email: 'host@example.com', password: 'password1', displayName: 'Host' });
+await adapter.confirmSandboxEmail();
+const created = await adapter.createBoard({ title: 'Identity Party', host_display_name: 'Host' });
+assert.equal(created.status, 201);
+const slug = created.data.slug;
+const placeholderGuest = { token: 'guest-token-53', name: 'Guest 53', initials: 'G53', confirmed: false };
+
+const claimFlow = await completePendingIdentity(
+  adapter,
+  slug,
+  placeholderGuest,
+  'claim',
+  [{ row: 0, col: 0 }, { row: 1, col: 1 }],
+  {},
+);
+assert.equal(claimFlow.prompted, true);
+let live = await adapter.getBoard(slug, { guestToken: placeholderGuest.token });
+const mineCells = live.data.cells.filter(function (cell) { return cell.mine; });
+assert.equal(mineCells.length, 2);
+assert.equal(mineCells[0].guest_initials, 'RIL');
+assert.equal(mineCells[1].guest_name, 'Riley Chen');
+
+const propsGuest = { token: 'guest-token-88', name: 'Guest 88', initials: 'G88', confirmed: false };
+const propsFlow = await completePendingIdentity(
+  adapter,
+  slug,
+  propsGuest,
+  'save-props',
+  [],
+  { coin_toss: 'heads', overtime: 'no', mvp_position: 'qb' },
+);
+assert.equal(propsFlow.prompted, true);
+live = await adapter.getBoard(slug, { guestToken: propsGuest.token });
+assert.equal(live.data.prop_entry.guest_name, 'Riley Chen');
+
+const renamed = await adapter.updateGuestIdentity(slug, {
+  guest_token: placeholderGuest.token,
+  guest_name: 'Tyler Kung',
+  guest_initials: 'TK',
+});
+assert.equal(renamed.status, 200);
+assert.equal(renamed.data.cells_updated, 2);
+live = await adapter.getBoard(slug, { guestToken: placeholderGuest.token });
+assert.equal(live.data.cells.filter(function (cell) { return cell.mine; }).every(function (cell) {
+  return cell.guest_initials === 'TK' && cell.guest_name === 'Tyler Kung';
+}), true);
+
+await adapter.submitProps(slug, {
+  guest_token: placeholderGuest.token,
+  guest_name: 'Tyler Kung',
+  picks: { coin_toss: 'tails' },
+  tiebreaker_total: 41,
+});
+const lockRes = await adapter.hostLock(slug, { randomize: true });
+assert.equal(lockRes.status, 200);
+const lockedRename = await adapter.updateGuestIdentity(slug, {
+  guest_token: placeholderGuest.token,
+  guest_name: 'Casey Ng',
+  guest_initials: 'CNG',
+});
+assert.equal(lockedRename.status, 200);
+live = await adapter.getBoard(slug, { guestToken: placeholderGuest.token });
+assert.equal(live.data.cells.filter(function (cell) { return cell.mine; }).every(function (cell) {
+  return cell.guest_initials === 'CNG';
+}), true);
+
+await adapter.hostPropsLock(slug);
+const boardRename = await adapter.updateGuestIdentity(slug, {
+  guest_token: propsGuest.token,
+  guest_name: 'Morgan Lee',
+  guest_initials: 'MLE',
+});
+assert.equal(boardRename.status, 200);
+assert.equal(boardRename.data.props_updated, 1);
+live = await adapter.getBoard(slug, { guestToken: propsGuest.token });
+const leader = (live.data.prop_entries || []).find(function (row) { return row.guest_token === propsGuest.token; });
+assert.equal(leader.guest_name, 'Morgan Lee');
+
+const badName = await adapter.updateGuestIdentity(slug, {
+  guest_token: placeholderGuest.token,
+  guest_name: '',
+  guest_initials: 'CNG',
+});
+assert.equal(badName.status, 400);
+
 console.log('squares: passed');

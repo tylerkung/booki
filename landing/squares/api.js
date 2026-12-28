@@ -147,6 +147,9 @@
   SupabaseSquaresApi.prototype.submitProps = function (slug, body) {
     return this._request('/boards/' + encodeURIComponent(slug) + '/props/submit', { method: 'POST', body: body, guestToken: body.guest_token });
   };
+  SupabaseSquaresApi.prototype.updateGuestIdentity = function (slug, body) {
+    return this._request('/boards/' + encodeURIComponent(slug) + '/guest-identity', { method: 'POST', body: body, guestToken: body.guest_token });
+  };
   SupabaseSquaresApi.prototype.hostPropsLock = function (slug) {
     return this._request('/boards/' + encodeURIComponent(slug) + '/host/props/lock', { method: 'POST', body: {} });
   };

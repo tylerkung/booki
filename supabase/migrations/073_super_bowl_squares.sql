@@ -410,15 +410,79 @@ BEGIN
 END;
 $$;
 
+-- ----------------------------------------------------------------------------
+-- Guest display identity. Updates every claimed square and the Party Props
+-- row for this guest_token. Allowed after lock: names on existing claims
+-- can still change. Does not create a claim or a props entry.
+-- ----------------------------------------------------------------------------
+
+CREATE OR REPLACE FUNCTION public.squares_update_guest_identity(
+    p_slug text,
+    p_guest_token text,
+    p_guest_name text,
+    p_guest_initials text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+    board public.squares_boards%ROWTYPE;
+    cells_updated integer := 0;
+    props_updated integer := 0;
+    next_version bigint;
+BEGIN
+    IF p_guest_token IS NULL OR length(trim(p_guest_token)) < 8 THEN
+        RETURN jsonb_build_object('error', 'guest_token');
+    END IF;
+    IF p_guest_name IS NULL OR length(trim(p_guest_name)) = 0 THEN
+        RETURN jsonb_build_object('error', 'guest_name');
+    END IF;
+    IF p_guest_initials IS NULL OR length(trim(p_guest_initials)) < 2 THEN
+        RETURN jsonb_build_object('error', 'guest_initials');
+    END IF;
+
+    SELECT * INTO board FROM public.squares_boards WHERE slug = p_slug;
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('error', 'not_found');
+    END IF;
+
+    UPDATE public.squares_cells
+       SET guest_name = trim(p_guest_name),
+           guest_initials = upper(trim(p_guest_initials))
+     WHERE board_id = board.id
+       AND guest_token = p_guest_token;
+    GET DIAGNOSTICS cells_updated = ROW_COUNT;
+
+    UPDATE public.squares_prop_entries
+       SET guest_name = trim(p_guest_name),
+           updated_at = now()
+     WHERE board_id = board.id
+       AND guest_token = p_guest_token;
+    GET DIAGNOSTICS props_updated = ROW_COUNT;
+
+    next_version := public.squares_bump_version(board.id);
+    RETURN jsonb_build_object(
+        'ok', true,
+        'version', next_version,
+        'cells_updated', cells_updated,
+        'props_updated', props_updated
+    );
+END;
+$$;
+
 REVOKE ALL ON FUNCTION public.squares_bump_version(uuid) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.squares_claim_cells(text, text, text, text, jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.squares_unclaim_cell(text, text, integer, integer) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.squares_lock_board(text, uuid, boolean, integer[], integer[]) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.squares_update_guest_identity(text, text, text, text) FROM PUBLIC, anon, authenticated;
 
 GRANT EXECUTE ON FUNCTION public.squares_bump_version(uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.squares_claim_cells(text, text, text, text, jsonb) TO service_role;
 GRANT EXECUTE ON FUNCTION public.squares_unclaim_cell(text, text, integer, integer) TO service_role;
 GRANT EXECUTE ON FUNCTION public.squares_lock_board(text, uuid, boolean, integer[], integer[]) TO service_role;
+GRANT EXECUTE ON FUNCTION public.squares_update_guest_identity(text, text, text, text) TO service_role;
 
 COMMENT ON TABLE public.squares_boards IS
     'Isolated Super Bowl Squares boards. No FK to core Booki tables.';

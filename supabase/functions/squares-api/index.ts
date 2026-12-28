@@ -681,6 +681,36 @@ async function handleSyncScore(req: Request, slug: string): Promise<Response> {
   });
 }
 
+async function handleUpdateGuestIdentity(req: Request, slug: string, body: Json): Promise<Response> {
+  const board = await loadBoardBySlug(slug);
+  if (!board) return jsonResponse({ error: 'not_found' }, 404);
+
+  const guestToken = guestTokenFrom(req, body);
+  const guestName = sanitizeName(body.guest_name);
+  const initials = normalizeInitials(String(body.guest_initials || ''));
+  if (!guestToken || guestToken.length < 8) return jsonResponse({ error: 'guest_token' }, 400);
+  if (!guestName) return jsonResponse({ error: 'guest_name' }, 400);
+  if (initials.length < 2) return jsonResponse({ error: 'guest_initials' }, 400);
+
+  const supabase = createServiceClient();
+  const { data, error } = await supabase.rpc('squares_update_guest_identity', {
+    p_slug: slug,
+    p_guest_token: guestToken,
+    p_guest_name: guestName,
+    p_guest_initials: initials,
+  });
+  if (error) throw error;
+  const result = (data ?? {}) as Json;
+  if (result.error === 'not_found') return jsonResponse({ error: 'not_found' }, 404);
+  if (result.error) return jsonResponse({ error: result.error }, 400);
+  return jsonResponse({
+    ok: true,
+    version: result.version,
+    cells_updated: result.cells_updated ?? 0,
+    props_updated: result.props_updated ?? 0,
+  });
+}
+
 async function handlePropsSubmit(req: Request, slug: string, body: Json): Promise<Response> {
   const board = await loadBoardBySlug(slug);
   if (!board) return jsonResponse({ error: 'not_found' }, 404);
@@ -833,6 +863,9 @@ Deno.serve(async (req) => {
       }
       if (req.method === 'POST' && parts[2] === 'host' && parts[3] === 'sync-score') {
         return await handleSyncScore(req, slug);
+      }
+      if (req.method === 'POST' && parts[2] === 'guest-identity') {
+        return await handleUpdateGuestIdentity(req, slug, body);
       }
       if (req.method === 'POST' && parts[2] === 'props' && parts[3] === 'submit') {
         return await handlePropsSubmit(req, slug, body);

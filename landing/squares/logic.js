@@ -158,6 +158,43 @@
     return raw.slice(0, 3);
   }
 
+  function isPlaceholderGuestName(name) {
+    const value = String(name || '').trim();
+    return !value || /^Guest\s+\d+$/i.test(value);
+  }
+
+  function isGuestIdentityConfirmed(guest) {
+    if (!guest) return false;
+    if (isPlaceholderGuestName(guest.name)) return false;
+    const initials = normalizeInitials(guest.initials);
+    if (initials.length < 2) return false;
+    if (guest.confirmed === false) return false;
+    return true;
+  }
+
+  function applyGuestIdentity(board, token, name, initials) {
+    const guestToken = String(token || '');
+    const guestName = String(name || '').trim();
+    const guestInitials = normalizeInitials(initials);
+    let cellsUpdated = 0;
+    let propsUpdated = 0;
+    if (!board || !guestToken) return { cellsUpdated: cellsUpdated, propsUpdated: propsUpdated };
+    (board.cells || []).forEach(function (cell) {
+      if (cell.guest_token === guestToken) {
+        cell.guest_name = guestName;
+        cell.guest_initials = guestInitials;
+        cellsUpdated += 1;
+      }
+    });
+    (board.prop_entries || []).forEach(function (entry) {
+      if (entry.guest_token === guestToken) {
+        entry.guest_name = guestName;
+        propsUpdated += 1;
+      }
+    });
+    return { cellsUpdated: cellsUpdated, propsUpdated: propsUpdated };
+  }
+
   function normalizeInitials(value) {
     return String(value || '')
       .replace(/[^A-Za-z0-9]/g, '')
@@ -526,6 +563,9 @@
     cellDigitPair: cellDigitPair,
     deriveInitials: deriveInitials,
     normalizeInitials: normalizeInitials,
+    isPlaceholderGuestName: isPlaceholderGuestName,
+    isGuestIdentityConfirmed: isGuestIdentityConfirmed,
+    applyGuestIdentity: applyGuestIdentity,
     claimedCount: claimedCount,
     guestCells: guestCells,
     validateClaim: validateClaim,

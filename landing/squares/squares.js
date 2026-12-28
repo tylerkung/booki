@@ -43,6 +43,7 @@
     checkoutOpen: false,
     releaseCell: null,
     identityEdit: false,
+    pendingAction: null,
     customizeOpen: false,
   };
 
@@ -64,9 +65,17 @@
   function loadGuest() {
     try {
       const raw = JSON.parse(localStorage.getItem(GUEST_KEY) || 'null');
-      if (raw && raw.token) return raw;
+      if (raw && raw.token) {
+        const placeholder = Logic.isPlaceholderGuestName(raw.name);
+        return {
+          token: raw.token,
+          name: placeholder ? '' : String(raw.name || ''),
+          initials: placeholder ? '' : String(raw.initials || ''),
+          confirmed: placeholder ? false : raw.confirmed !== false,
+        };
+      }
     } catch (e) { /* ignore */ }
-    const guest = { token: uuid(), name: '', initials: '' };
+    const guest = { token: uuid(), name: '', initials: '', confirmed: false };
     localStorage.setItem(GUEST_KEY, JSON.stringify(guest));
     return guest;
   }
@@ -480,10 +489,7 @@
       html += '<p class="sq-help">Numbers locked ' + escapeHtml(formatLocal(b.locked_at)) + '</p>';
     }
 
-    if (!isHost() && state.guest.name && state.guest.initials) {
-      html += '<button type="button" class="sq-identity" data-act="edit-identity">Playing as ' +
-        escapeHtml(state.guest.name) + ' (' + escapeHtml(state.guest.initials) + ') · Edit</button>';
-    }
+    html += identityPill();
     html += '<div class="sq-desktop-split"><div>' + renderGrid(b, winner, latestRow) + '</div>';
     html += '<aside class="sq-rail glass-panel">' + renderClaimPanel() + '</aside></div>';
 
@@ -578,6 +584,9 @@
     if (kind === 'host-idle') {
       return '<p class="sq-help">Host Mode · tap a square to edit or assign</p>';
     }
+    if (state.identityEdit && !state.checkoutOpen && !state.hostCell && !state.releaseCell) {
+      return renderCheckoutSheet(opts);
+    }
     if (kind === 'frozen') {
       return '<p class="sq-help">Claims are frozen.</p>' +
         (myClaimed().length ? '<p>You hold ' + myClaimed().length + ' squares.</p>' : '');
@@ -593,7 +602,35 @@
   }
 
   function guestReady() {
-    return Boolean(state.guest.name && state.guest.initials && state.guest.initials.length >= 2);
+    return Logic.isGuestIdentityConfirmed(state.guest);
+  }
+
+  function identityPill() {
+    if (isHost() || !guestReady()) return '';
+    return '<button type="button" class="sq-identity" data-act="edit-identity">Playing as ' +
+      escapeHtml(state.guest.name) + ' (' + escapeHtml(state.guest.initials) + ') · Edit</button>';
+  }
+
+  function prepareIdentityPrompt() {
+    if (Logic.isPlaceholderGuestName(state.guest.name) || state.guest.confirmed === false) {
+      if (Logic.isPlaceholderGuestName(state.guest.name)) {
+        state.guest.name = '';
+        state.guest.initials = '';
+      }
+    }
+  }
+
+  function openIdentityPrompt(action) {
+    prepareIdentityPrompt();
+    state.pendingAction = action || null;
+    if (action === 'claim') {
+      state.checkoutOpen = true;
+      state.identityEdit = false;
+    } else {
+      state.identityEdit = true;
+      state.checkoutOpen = false;
+    }
+    render();
   }
 
   function selectedCoordText() {
@@ -606,7 +643,7 @@
     const n = state.selected.length;
     let html = '';
     if (state.identityEdit && !state.checkoutOpen) {
-      if (!(opts && opts.hideTitle)) html += '<h2>Edit your name</h2>';
+      if (!(opts && opts.hideTitle)) html += '<h2>' + (state.pendingAction === 'save-props' ? 'Your name' : 'Edit your name') + '</h2>';
     } else {
       if (!(opts && opts.hideTitle)) html += '<h2>Confirm your squares</h2>';
       html += '<p class="sq-help">' + escapeHtml(selectedCoordText()) + '</p>';
@@ -614,7 +651,8 @@
     html += '<label class="sq-label">Name<input class="sq-guest-name" value="' + escapeHtml(state.guest.name) + '"></label>' +
       '<label class="sq-label">Initials<input class="sq-guest-initials" maxlength="3" value="' + escapeHtml(state.guest.initials) + '"></label>';
     if (state.identityEdit && !state.checkoutOpen) {
-      html += '<button class="sq-btn sq-btn-primary" data-act="save-identity">Save</button>';
+      html += '<button class="sq-btn sq-btn-primary" data-act="save-identity">' +
+        (state.pendingAction === 'save-props' ? 'Save Picks' : 'Save') + '</button>';
     } else {
       html += '<button class="sq-btn sq-btn-primary" data-act="claim">Confirm ' + n + ' Square' + (n === 1 ? '' : 's') + '</button>';
     }
@@ -657,11 +695,6 @@
 
   function renderProps() {
     const b = board();
-    if (!state.guest.name) {
-      return '<div class="sq-card sq-stack"><h2>Join Party Props</h2>' +
-        '<label class="sq-label">Display name<input class="sq-guest-name" value=""></label>' +
-        '<button class="sq-btn sq-btn-primary" data-act="save-guest">Continue</button></div>';
-    }
     const locked = Boolean(b.props_locked_at);
     if (!locked) return renderPropsOpen(b);
     return renderPropsLive(b);
@@ -670,7 +703,8 @@
   function renderPropsOpen(b) {
     const props = PropsTpl.labeledProps(b.team_top, b.team_left);
     const picked = PropsTpl.PROP_IDS.filter(function (id) { return state.propPicks[id]; }).length;
-    let html = '<div class="sq-card"><p>Playing as ' + escapeHtml(state.guest.name) + '</p>' +
+    let html = identityPill() + '<div class="sq-card"><p>' +
+      (guestReady() ? ('Playing as ' + escapeHtml(state.guest.name)) : 'Add your name when you save picks') + '</p>' +
       '<p class="sq-help">Locks at kickoff · ' + guestSubmitLabel(state.payload.prop_entries_count || 0) + '</p></div>';
     props.forEach(function (prop) {
       html += '<div class="sq-prop sq-card"><h3>' + escapeHtml(prop.title) + '</h3><div class="sq-pills">';
@@ -700,7 +734,7 @@
       (entries.find(function (e) { return e.guest_token === state.guest.token; }) || {}).picks || state.propPicks,
       b.prop_results || {}
     );
-    let html = '<div class="sq-card"><h2>Your Score</h2><p>' + graded.correct + ' / 10</p>' +
+    let html = identityPill() + '<div class="sq-card"><h2>Your Score</h2><p>' + graded.correct + ' / 10</p>' +
       '<p class="sq-help">Rank ' + (mine.rank || '—') + ' · ' + graded.graded + ' of 10 graded</p></div>';
 
     if (isHost()) {
@@ -746,12 +780,18 @@
 
     const guestCheckout = state.view === 'board' && board() && state.tab === 'squares' && !isHost()
       && board().status === 'open' && state.selected.length > 0 && !state.checkoutOpen && !state.releaseCell;
-    const sheetOpen = window.innerWidth < 900 && state.view === 'board' && board() && state.tab === 'squares' && (
-      state.hostCell ||
-      state.releaseCell ||
-      state.checkoutOpen ||
-      state.identityEdit
+    const identityLayer = Boolean(state.checkoutOpen || state.identityEdit);
+    const sheetOpen = window.innerWidth < 900 && state.view === 'board' && board() && (
+      (state.tab === 'squares' && (
+        state.hostCell ||
+        state.releaseCell ||
+        state.checkoutOpen ||
+        state.identityEdit
+      )) ||
+      (state.tab === 'props' && identityLayer)
     );
+    const identityModalOpen = window.innerWidth >= 900 && state.view === 'board' && board() &&
+      state.tab === 'props' && identityLayer;
     document.body.classList.toggle('sq-sheet-open', Boolean(sheetOpen));
     document.body.classList.toggle('sq-checkout-open', Boolean(guestCheckout));
     if (guestCheckout) {
@@ -767,6 +807,11 @@
       html += '<div class="sq-overlay sq-sheet-overlay">' +
         '<div class="sq-sheet glass-panel" data-stop="1">' + layerHeader(sheetTitle(), 'close-sheet') +
         renderClaimPanel({ hideTitle: true }) + '</div></div>';
+    }
+    if (identityModalOpen) {
+      html += '<div class="sq-overlay">' +
+        '<div class="sq-modal glass-panel" data-stop="1">' + layerHeader(sheetTitle(), 'close-modal') +
+        renderCheckoutSheet({ hideTitle: true }) + '</div></div>';
     }
 
     if (state.modal === 'publish') html += renderPublishModal();
@@ -875,7 +920,9 @@
   }
 
   function sheetTitle() {
-    if (state.identityEdit && !state.checkoutOpen) return 'Edit your name';
+    if (state.identityEdit && !state.checkoutOpen) {
+      return state.pendingAction === 'save-props' ? 'Your name' : 'Edit your name';
+    }
     if (state.checkoutOpen) return 'Confirm your squares';
     if (state.hostCell) return 'Edit square';
     if (state.releaseCell) return 'Your square';
@@ -893,6 +940,7 @@
       state.releaseCell = null;
       state.checkoutOpen = false;
       state.identityEdit = false;
+      state.pendingAction = null;
       changed = true;
     }
     if (state.sandboxOpen) {
@@ -930,15 +978,60 @@
     if (form.group_note) state.draft.group_note = form.group_note.value.trim();
   }
 
-  async function onClaim() {
-    if (isHost()) return;
+  function readGuestIdentityFields() {
     const nameInput = visibleField('.sq-guest-name');
     const initInput = visibleField('.sq-guest-initials');
     if (nameInput) state.guest.name = nameInput.value.trim();
     if (initInput) state.guest.initials = Logic.normalizeInitials(initInput.value) || Logic.deriveInitials(state.guest.name);
-    if (!state.guest.name) { toast('Enter your name'); return; }
-    if (state.guest.initials.length < 2) { toast('Initials need 2–3 characters'); return; }
+    if (Logic.isPlaceholderGuestName(state.guest.name)) return false;
+    if (!state.guest.initials || state.guest.initials.length < 2) return false;
+    return true;
+  }
+
+  async function persistGuestIdentity() {
+    if (!readGuestIdentityFields()) {
+      toast('Enter your name and 2–3 initials');
+      return false;
+    }
+    if (state.slug && state.runtime && state.runtime.api && state.runtime.api.updateGuestIdentity) {
+      const res = await state.runtime.api.updateGuestIdentity(state.slug, {
+        guest_token: state.guest.token,
+        guest_name: state.guest.name,
+        guest_initials: state.guest.initials,
+      });
+      if (res.status >= 400) {
+        toast((res.data && (res.data.message || res.data.error)) || 'Could not update your name');
+        return false;
+      }
+    }
+    state.guest.confirmed = true;
     saveGuest();
+    return true;
+  }
+
+  async function savePropsPicks() {
+    const tb = document.getElementById('sq-tiebreaker');
+    state.tiebreaker = tb ? tb.value : state.tiebreaker;
+    const res = await state.runtime.api.submitProps(state.slug, {
+      guest_token: state.guest.token,
+      guest_name: state.guest.name,
+      picks: state.propPicks,
+      tiebreaker_total: state.tiebreaker,
+    });
+    if (res.status >= 400) toast((res.data && res.data.error) || 'Could not save picks');
+    else toast('Picks saved');
+    await refreshBoard();
+  }
+
+  async function onClaim() {
+    if (isHost()) return;
+    if (!guestReady()) {
+      if (!(await persistGuestIdentity())) return;
+    } else {
+      readGuestIdentityFields();
+      if (!guestReady()) { toast('Enter your name and 2–3 initials'); return; }
+      saveGuest();
+    }
     const res = await state.runtime.api.claim(state.slug, {
       guest_token: state.guest.token,
       guest_name: state.guest.name,
@@ -963,6 +1056,7 @@
     }
     state.selected = [];
     state.checkoutOpen = false;
+    state.pendingAction = null;
     toast('Squares claimed');
     await refreshBoard();
   }
@@ -1182,18 +1276,19 @@
     if (act === 'clear-selection') { state.selected = []; render(); }
     if (act === 'checkout') {
       if (guestReady()) onClaim();
-      else { state.checkoutOpen = true; render(); }
+      else openIdentityPrompt('claim');
     }
-    if (act === 'edit-identity') { state.identityEdit = true; render(); }
+    if (act === 'edit-identity') { state.identityEdit = true; state.pendingAction = null; render(); }
     if (act === 'save-identity') {
-      const nameInput = visibleField('.sq-guest-name');
-      const initInput = visibleField('.sq-guest-initials');
-      if (nameInput) state.guest.name = nameInput.value.trim();
-      if (initInput) state.guest.initials = Logic.normalizeInitials(initInput.value) || Logic.deriveInitials(state.guest.name);
-      if (!guestReady()) { toast('Enter your name and 2–3 initials'); return; }
-      saveGuest();
+      const pending = state.pendingAction;
+      if (!(await persistGuestIdentity())) return;
       state.identityEdit = false;
-      render();
+      state.pendingAction = null;
+      if (pending === 'save-props') {
+        await savePropsPicks();
+        return;
+      }
+      await refreshBoard();
     }
     if (act === 'release') {
       const sel = state.releaseCell;
@@ -1256,24 +1351,17 @@
       await refreshBoard();
     }
     if (act === 'save-guest') {
-      const input = visibleField('.sq-guest-name');
-      state.guest.name = (input && input.value.trim()) || '';
-      state.guest.initials = Logic.deriveInitials(state.guest.name);
-      saveGuest();
+      if (!(await persistGuestIdentity())) return;
       render();
     }
     if (act === 'save-props') {
       const tb = document.getElementById('sq-tiebreaker');
       state.tiebreaker = tb ? tb.value : state.tiebreaker;
-      const res = await state.runtime.api.submitProps(state.slug, {
-        guest_token: state.guest.token,
-        guest_name: state.guest.name,
-        picks: state.propPicks,
-        tiebreaker_total: state.tiebreaker,
-      });
-      if (res.status >= 400) toast((res.data && res.data.error) || 'Could not save picks');
-      else toast('Picks saved');
-      await refreshBoard();
+      if (!guestReady()) {
+        openIdentityPrompt('save-props');
+        return;
+      }
+      await savePropsPicks();
     }
     if (act === 'lock-props') {
       await state.runtime.api.hostPropsLock(state.slug);
@@ -1322,8 +1410,13 @@
         toast('Returned to Host Mode');
       } else {
         if (state.runtime.auth.stashHostSession) await state.runtime.auth.stashHostSession();
-        state.guest = { token: uuid(), name: 'Guest ' + Math.floor(Math.random() * 90 + 10), initials: '' };
-        state.guest.initials = Logic.deriveInitials(state.guest.name);
+        const placeholderNum = Math.floor(Math.random() * 90 + 10);
+        state.guest = {
+          token: uuid(),
+          name: 'Guest ' + placeholderNum,
+          initials: 'G' + String(placeholderNum).slice(-2),
+          confirmed: false,
+        };
         saveGuest();
         await state.runtime.auth.clearSession();
         state.session = null;

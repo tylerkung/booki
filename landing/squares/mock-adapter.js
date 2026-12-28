@@ -473,6 +473,30 @@
     return { status: 200, data: { ok: true, suggested_scores: state.liveScore.suggested_scores, event_name: state.liveScore.event_name } };
   };
 
+  MockSquaresAdapter.prototype.updateGuestIdentity = async function (slug, body) {
+    const state = load();
+    const board = state.boards[slug];
+    if (!board) return { status: 404, data: { error: 'not_found' } };
+    const guestToken = String((body && body.guest_token) || '').trim();
+    const guestName = String((body && body.guest_name) || '').trim().slice(0, 40);
+    const initials = Logic.normalizeInitials(body && body.guest_initials);
+    if (!guestToken || guestToken.length < 8) return { status: 400, data: { error: 'guest_token' } };
+    if (!guestName) return { status: 400, data: { error: 'guest_name' } };
+    if (initials.length < 2) return { status: 400, data: { error: 'guest_initials' } };
+    const updated = Logic.applyGuestIdentity(board, guestToken, guestName, initials);
+    bump(board);
+    save(state);
+    return {
+      status: 200,
+      data: {
+        ok: true,
+        version: board.version,
+        cells_updated: updated.cellsUpdated,
+        props_updated: updated.propsUpdated,
+      },
+    };
+  };
+
   MockSquaresAdapter.prototype.submitProps = async function (slug, body) {
     const state = load();
     const board = state.boards[slug];
