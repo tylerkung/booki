@@ -425,13 +425,6 @@
     return list.join(', ') + ' were just claimed — board refreshed';
   }
 
-  function parsePerSquareAmount(note) {
-    const match = String(note || '').match(/\$(\d+(?:\.\d+)?)/);
-    if (!match) return null;
-    const amount = Number(match[1]);
-    return Number.isFinite(amount) ? amount : null;
-  }
-
   function remainingAllowance(maxSquares, alreadyClaimed) {
     if (maxSquares == null || maxSquares === '' || Number(maxSquares) <= 0) return Infinity;
     return Math.max(0, Number(maxSquares) - Number(alreadyClaimed || 0));
@@ -442,8 +435,6 @@
     const cells = (opts && opts.cells) || [];
     const reverse = Boolean(opts && opts.reverseEnabled);
     const unsold = (opts && opts.unsoldRule) === 'host_keeps' ? 'host_keeps' : 'rollover';
-    const stake = Number(opts && opts.stake);
-    const hasStake = Number.isFinite(stake) && stake > 0;
     const size = normalizeBoardSize(opts && opts.boardSize);
     const topDigits = opts && opts.topDigits;
     const leftDigits = opts && opts.leftDigits;
@@ -478,7 +469,6 @@
           cell: cell,
           share: share,
           claimed: claimed,
-          amount: hasStake ? stake * size * share : null,
         });
       }
       if (!reverse) {
@@ -582,7 +572,6 @@
     claimPanelKind: claimPanelKind,
     coordLabel: coordLabel,
     conflictMessage: conflictMessage,
-    parsePerSquareAmount: parsePerSquareAmount,
     remainingAllowance: remainingAllowance,
   };
 

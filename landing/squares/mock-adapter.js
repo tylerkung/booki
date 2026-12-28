@@ -580,7 +580,7 @@
         host_display_name: 'Tyler',
         team_top: 'AFC Champ',
         team_left: 'NFC Champ',
-        group_note: '$5/square — settle with host',
+        group_note: 'Settle with host',
         include_party_props: true,
       });
       slug = created.data.slug;

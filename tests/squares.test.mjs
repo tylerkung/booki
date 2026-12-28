@@ -73,7 +73,7 @@ const multiConflict = Logic.validateClaim({
 assert.equal(multiConflict.taken.length, 2);
 assert.match(multiConflict.message, /R1·C1, R2·C2 were just claimed/);
 
-assert.equal(Logic.parsePerSquareAmount('$5/square — settle with host'), 5);
+assert.equal(typeof Logic.parsePerSquareAmount, 'undefined');
 assert.equal(Logic.remainingAllowance(2, 1), 1);
 assert.equal(Logic.coordLabel(3, 6), 'R4·C7');
 
@@ -177,6 +177,14 @@ assert.equal(app.includes('>×</button>'), false);
 assert.match(css, /\.sq-close \{[\s\S]*display: grid; place-items: center/);
 assert.match(css, /\.sq-checkout-cta \{[\s\S]*white-space: nowrap/);
 assert.match(css, /@media \(max-width: 640px\)[\s\S]*\.sq-checkout-bar \{[\s\S]*flex-direction: column/);
+assert.match(css, /@media \(min-width: 641px\)[\s\S]*\.sq-checkout-inner \{[\s\S]*max-width: 1040px/);
+assert.match(css, /@media \(min-width: 641px\)[\s\S]*\.sq-checkout-cta \{[\s\S]*min-width: 150px/);
+assert.match(css, /@media \(min-width: 641px\)[\s\S]*\.sq-checkout-cta \{[\s\S]*width: auto/);
+assert.match(css, /\.sq-checkout-clear \{[\s\S]*background: var\(--sq-raised\)/);
+assert.match(css, /\.sq-checkout-count \{[\s\S]*color: var\(--sq-text-secondary\)/);
+assert.match(app, /sq-checkout-inner/);
+assert.match(app, /sq-checkout-actions/);
+assert.match(app, /sq-checkout-count/);
 assert.equal(app.includes('sq-overlay sq-sheet-overlay" data-act="close-sheet"'), false);
 assert.equal(app.includes('sq-overlay" data-act="close-modal"'), false);
 assert.match(app, /id="sq-toast"|getElementById\('sq-toast'\)/);
@@ -271,10 +279,11 @@ const reverseSplit = Logic.quarterPayouts({
   boardSize: 100,
   topDigits: topDigits,
   leftDigits: leftDigits,
-  stake: 5,
 });
 assert.equal(reverseSplit[0].awards[0].share, 0.1875);
 assert.equal(reverseSplit[0].awards[1].share, 0.0625);
+assert.equal(reverseSplit[0].awards[0].amount, undefined);
+assert.equal(reverseSplit[0].awards[1].amount, undefined);
 assert.equal(reverseSplit[0].awards[0].status, 'Normal');
 assert.equal(reverseSplit[0].awards[1].status, 'Reverse');
 
@@ -304,7 +313,6 @@ const consecutive = Logic.quarterPayouts({
   boardSize: 100,
   topDigits: topDigits,
   leftDigits: leftDigits,
-  stake: 5,
 });
 assert.equal(consecutive[0].awards[0].status, 'Unclaimed — rolls over');
 assert.equal(consecutive[1].pot, 0.5);
@@ -358,7 +366,12 @@ assert.match(app, /sizeBtn\(100/);
 assert.match(app, /Reverse Squares/);
 assert.match(app, /Customize rules/);
 assert.match(app, /Just for fun/);
-assert.match(app, /\$5\/sq/);
+assert.match(app, /Office pool/);
+assert.match(app, /Settle with host/);
+assert.equal(app.includes('$5/sq'), false);
+assert.equal(app.includes('parsePerSquareAmount'), false);
+assert.equal(app.includes('award.amount'), false);
+assert.equal(app.includes("' · $'"), false);
 assert.match(app, /toggle-customize/);
 assert.match(app, /sq-switch/);
 assert.equal(app.includes('Off by default.'), false);
@@ -576,5 +589,21 @@ const badName = await adapter.updateGuestIdentity(slug, {
   guest_initials: 'CNG',
 });
 assert.equal(badName.status, 400);
+
+assert.equal(Math.round(0.25 * 1000) / 10, 25);
+assert.equal(Math.round(0.1875 * 1000) / 10, 18.8);
+assert.equal(Math.round(0.0625 * 1000) / 10, 6.3);
+assert.match(app, /share \+ '%'/);
+assert.equal(app.includes('checkoutSummary') && app.includes(' · $'), false);
+
+const moneyNeedles = ['parsePerSquareAmount', 'award.amount', '$5/sq', '$10/sq', '$20/sq', '$5/square', ' · $'];
+for (const name of fs.readdirSync(squaresDir)) {
+  const text = fs.readFileSync(new URL(name, squaresDir), 'utf8');
+  for (const needle of moneyNeedles) {
+    assert.equal(text.includes(needle), false, `${name} contains ${needle}`);
+  }
+}
+assert.equal(apiFn.includes('parsePerSquareAmount'), false);
+assert.equal(mock.includes('$5/square'), false);
 
 console.log('squares: passed');

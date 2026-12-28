@@ -337,9 +337,9 @@
         '<div><div class="sq-help">Optional Note</div>' +
           '<div class="sq-pills sq-note-presets">' +
             notePreset('Just for fun', 'Just for fun', d.group_note) +
-            notePreset('$5/sq', '$5/sq', d.group_note) +
-            notePreset('$10/sq', '$10/sq', d.group_note) +
-            notePreset('$20/sq', '$20/sq', d.group_note) +
+            notePreset('Office pool', 'Office pool', d.group_note) +
+            notePreset('Family party', 'Family party', d.group_note) +
+            notePreset('Settle with host', 'Settle with host', d.group_note) +
           '</div>' +
           '<input name="group_note" maxlength="140" placeholder="Custom note" value="' + escapeHtml(d.group_note) + '">' +
           '<span class="sq-help">Display only · Booki never handles money</span>' +
@@ -408,7 +408,6 @@
       boardSize: size,
       topDigits: b.top_digits,
       leftDigits: b.left_digits,
-      stake: Logic.parsePerSquareAmount(b.group_note),
     });
     const latestRow = latest ? payouts.find(function (row) { return row.key === latest; }) : null;
     const winner = latestRow && latestRow.awards[0] ? latestRow.awards[0].cell : null;
@@ -447,10 +446,9 @@
     if (!award) return '—';
     const cell = award.cell ? cells().find(function (c) { return c.row_idx === award.cell.row && c.col_idx === award.cell.col; }) : null;
     const share = Math.round(award.share * 1000) / 10;
-    const money = award.amount != null ? ' · $' + (Math.round(award.amount * 100) / 100) : '';
-    if (!award.claimed) return (award.status || 'Unclaimed') + ' · ' + share + '%' + money;
+    if (!award.claimed) return (award.status || 'Unclaimed') + ' · ' + share + '%';
     const who = cell && cell.guest_initials ? cell.guest_initials : 'Claimed';
-    return who + ' · ' + award.status + ' · ' + share + '%' + money;
+    return who + ' · ' + award.status + ' · ' + share + '%';
   }
 
   function renderSquares(b, locked, winner, latest, claimed, payouts, latestRow) {
@@ -667,10 +665,7 @@
 
   function checkoutSummary() {
     const n = state.selected.length;
-    let text = n + ' square' + (n === 1 ? '' : 's') + ' selected';
-    const amount = board() ? Logic.parsePerSquareAmount(board().group_note) : null;
-    if (amount != null) text += ' · $' + (amount * n);
-    return text;
+    return n + ' square' + (n === 1 ? '' : 's') + ' selected';
   }
 
   function renderHostControls(b) {
@@ -796,11 +791,13 @@
     document.body.classList.toggle('sq-checkout-open', Boolean(guestCheckout));
     if (guestCheckout) {
       html += '<div class="sq-sticky-bar sq-checkout-bar glass-panel--cyan">' +
-        '<div class="sq-checkout-top">' +
-          '<span>' + escapeHtml(checkoutSummary()) + '</span>' +
-          '<button class="sq-btn sq-btn-ghost sq-checkout-clear" data-act="clear-selection">Clear</button>' +
+        '<div class="sq-checkout-inner">' +
+          '<span class="sq-checkout-count">' + escapeHtml(checkoutSummary()) + '</span>' +
+          '<div class="sq-checkout-actions">' +
+            '<button class="sq-btn sq-checkout-clear" data-act="clear-selection">Clear</button>' +
+            '<button class="sq-btn sq-btn-primary sq-checkout-cta" data-act="checkout">' + escapeHtml(checkoutLabel()) + '</button>' +
+          '</div>' +
         '</div>' +
-        '<button class="sq-btn sq-btn-primary sq-checkout-cta" data-act="checkout">' + escapeHtml(checkoutLabel()) + '</button>' +
       '</div>';
     }
     if (sheetOpen) {
