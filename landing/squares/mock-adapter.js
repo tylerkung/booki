@@ -463,6 +463,9 @@
     if (body && body.board_size != null && Logic.normalizeBoardSize(body.board_size) !== Logic.normalizeBoardSize(board.board_size)) {
       return { status: 409, data: { error: 'board_size_locked' } };
     }
+    if (board.status !== 'open' && ((body && body.reverse_enabled != null) || (body && body.unsold_rule != null))) {
+      return { status: 409, data: { error: 'locked', message: 'Payout rules stay as set when the board locked.' } };
+    }
     if (body && body.reverse_enabled != null) board.reverse_enabled = body.reverse_enabled === true;
     if (body && body.unsold_rule != null) board.unsold_rule = body.unsold_rule === 'host_keeps' ? 'host_keeps' : 'rollover';
     bump(board);
@@ -608,7 +611,7 @@
         host_display_name: 'Tyler',
         team_top: 'AFC Champ',
         team_left: 'NFC Champ',
-        group_note: 'Settle with host',
+        group_note: 'Casual group',
         include_party_props: true,
       });
       slug = created.data.slug;

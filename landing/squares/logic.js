@@ -618,6 +618,28 @@
     return bits.join(' · ');
   }
 
+  function propAnswerLabel(id, actual) {
+    if (id === 'bold_halftime_call' && String(actual || '') === 'graded') return 'Host graded';
+    if (actual == null || actual === '') return '';
+    return String(actual);
+  }
+
+  function boardStatusKind(board) {
+    const scores = (board && board.scores) || {};
+    if ((board && board.status === 'final') || scores.final) return 'final';
+    if (scores.q1 || scores.half || scores.q3) return 'live';
+    if (board && board.status && board.status !== 'open') return 'locked';
+    return 'open';
+  }
+
+  function boardStatusLabel(board) {
+    const kind = boardStatusKind(board);
+    if (kind === 'final') return 'Final';
+    if (kind === 'live') return '● Live';
+    if (kind === 'locked') return 'Digits locked';
+    return 'Open for claims';
+  }
+
   function claimPanelKind(opts) {
     const isHost = Boolean(opts && opts.isHost);
     const status = (opts && opts.status) || 'open';
@@ -672,6 +694,9 @@
     quarterLabel: quarterLabel,
     quarterPayouts: quarterPayouts,
     rulesBarText: rulesBarText,
+    propAnswerLabel: propAnswerLabel,
+    boardStatusKind: boardStatusKind,
+    boardStatusLabel: boardStatusLabel,
     cellDigitPairs: cellDigitPairs,
     lastDigit: lastDigit,
     quarterWinner: quarterWinner,

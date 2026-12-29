@@ -516,6 +516,10 @@ async function handleHostSettings(req: Request, slug: string, body: Json): Promi
     return jsonResponse({ error: 'board_size_locked' }, 409);
   }
 
+  if (gate.board.status !== 'open' && (body.reverse_enabled != null || body.unsold_rule != null)) {
+    return jsonResponse({ error: 'locked', message: 'Payout rules stay as set when the board locked.' }, 409);
+  }
+
   if (!Object.keys(patch).length) return jsonResponse({ error: 'empty' }, 400);
 
   const supabase = createServiceClient();

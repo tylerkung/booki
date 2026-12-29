@@ -8,6 +8,7 @@
   const PropsTpl = window.SquaresPropsTemplate;
   const GUEST_KEY = 'booki_squares_guest';
   const DRAFT_KEY = 'booki_squares_pending_draft';
+  const PENDING_SEL_PREFIX = 'booki_squares_pending_sel_';
   const POLL_MS = 6000;
 
   const state = {
@@ -191,8 +192,66 @@
       state.propPicks = Object.assign({}, res.data.prop_entry.picks || {});
       state.tiebreaker = res.data.prop_entry.tiebreaker_total == null ? '' : String(res.data.prop_entry.tiebreaker_total);
     }
+    if (!opts.useEtag) restorePendingSelection();
+    else prunePendingSelection();
     if (opts.useEtag && isTypingInBoardUi()) return;
     render();
+  }
+
+  function pendingSelectionKey() {
+    return PENDING_SEL_PREFIX + (state.slug || '');
+  }
+
+  function persistPendingSelection() {
+    if (!state.slug) return;
+    try {
+      if (!state.selected.length || isHost()) sessionStorage.removeItem(pendingSelectionKey());
+      else sessionStorage.setItem(pendingSelectionKey(), JSON.stringify(state.selected));
+    } catch (e) { /* ignore */ }
+  }
+
+  function readStoredPendingSelection() {
+    try {
+      const raw = JSON.parse(sessionStorage.getItem(pendingSelectionKey()) || '[]');
+      if (!Array.isArray(raw)) return [];
+      return raw.map(function (item) {
+        return { row: Number(item.row), col: Number(item.col) };
+      }).filter(function (item) {
+        return Number.isInteger(item.row) && Number.isInteger(item.col);
+      });
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function validPendingSelection(list) {
+    if (!board() || board().status !== 'open' || isHost()) return [];
+    return (list || []).filter(function (item) {
+      const cell = cells().find(function (c) { return c.row_idx === item.row && c.col_idx === item.col; });
+      return cell && !cell.claimed;
+    });
+  }
+
+  function restorePendingSelection() {
+    if (state.selected.length) {
+      prunePendingSelection();
+      return;
+    }
+    state.selected = validPendingSelection(readStoredPendingSelection());
+    persistPendingSelection();
+  }
+
+  function prunePendingSelection() {
+    if (!state.selected.length) return;
+    state.selected = validPendingSelection(state.selected);
+    persistPendingSelection();
+  }
+
+  function renderBoardKeepingScroll() {
+    const x = window.scrollX;
+    const y = window.scrollY;
+    render();
+    window.scrollTo(x, y);
   }
 
   function startPoll() {
@@ -350,7 +409,7 @@
             notePreset('Just for fun', 'Just for fun', d.group_note) +
             notePreset('Office party', 'Office party', d.group_note) +
             notePreset('Family party', 'Family party', d.group_note) +
-            notePreset('Settle with host', 'Settle with host', d.group_note) +
+            notePreset('Casual group', 'Casual group', d.group_note) +
           '</div>' +
           '<input name="group_note" maxlength="140" placeholder="Custom note" value="' + escapeHtml(d.group_note) + '">' +
           '<span class="sq-help">Display only · Booki never handles money</span>' +
@@ -427,7 +486,7 @@
       '<h1>' + escapeHtml(b.title) + '</h1>' +
       '<div class="sq-meta">Hosted by ' + escapeHtml(b.host_display_name) +
         (b.group_note ? ' · ' + escapeHtml(b.group_note) : '') + '</div>' +
-      '<div class="sq-meta-line">' + openCount() + '/' + size + ' open · <span class="sq-live">● Live</span></div>' +
+      '<div class="sq-meta-line">' + openCount() + '/' + size + ' open · ' + boardStatusHtml(b) + '</div>' +
       '<div class="sq-status">' +
         '<button class="sq-btn" data-act="fit">' + (state.fit ? 'Zoom' : 'Fit') + '</button>' +
         '<button class="sq-btn" data-act="spotlight">My Squares (' + myClaimed().length + ')</button>' +
@@ -454,6 +513,13 @@
         '<a href="/dashboard/?mode=signup">Try Booki Free →</a></div>';
     }
     return html;
+  }
+
+  function boardStatusHtml(b) {
+    const kind = Logic.boardStatusKind(b);
+    const label = Logic.boardStatusLabel(b);
+    const cls = kind === 'live' ? 'sq-live' : ('sq-status-' + kind);
+    return '<span class="' + cls + '">' + escapeHtml(label) + '</span>';
   }
 
   function awardSummary(award) {
@@ -591,7 +657,7 @@
         '<p class="sq-help">Host Mode · edit or assign this square</p>' +
         '<label class="sq-label">Name<input class="sq-host-name" value="' + escapeHtml(cell.guest_name || '') + '"></label>' +
         '<label class="sq-label">Initials<input class="sq-host-initials" maxlength="3" value="' + escapeHtml(cell.guest_initials || '') + '"></label>' +
-        '<div class="sq-host-bar"><button class="sq-btn sq-btn-primary" data-act="host-edit">Edit</button>' +
+        '<div class="sq-host-bar"><button class="sq-btn sq-btn-primary" data-act="host-edit">Save</button>' +
         '<button class="sq-btn sq-btn-danger" data-act="host-clear">Clear Square</button></div>';
     }
     if (kind === 'host-idle') {
@@ -704,17 +770,27 @@
     if (state.identityEdit && !state.checkoutOpen) {
       if (!(opts && opts.hideTitle)) html += '<h2>' + (state.pendingAction === 'save-props' ? 'Your name' : 'Edit your name') + '</h2>';
     } else {
-      if (!(opts && opts.hideTitle)) html += '<h2>Confirm your squares</h2>';
+      if (!(opts && opts.hideTitle)) {
+        html += '<div class="sq-layer-head"><h2>Confirm your squares</h2>' + closeButton('clear-selection') + '</div>';
+      }
       html += '<p class="sq-help">' + escapeHtml(selectedCoordText()) + '</p>';
     }
     html += identityFields();
     if (state.identityEdit && !state.checkoutOpen && !state.selected.length) {
       html += saveNameButton(state.pendingAction === 'save-props' ? 'Save Picks' : 'Save name');
     } else {
-      html += '<button class="sq-btn sq-btn-primary" data-act="claim">Confirm ' + n + ' Square' + (n === 1 ? '' : 's') + '</button>';
+      const ready = identityDraftReady();
+      html += '<button class="sq-btn sq-btn-primary" data-act="claim"' + (ready ? '' : ' disabled') + '>Confirm ' + n + ' Square' + (n === 1 ? '' : 's') + '</button>';
       if (n) html += '<button class="sq-btn sq-checkout-clear" data-act="clear-selection">Clear</button>';
     }
     return html;
+  }
+
+  function syncConfirmButton() {
+    const ready = identityDraftReady();
+    document.querySelectorAll('[data-act="claim"]').forEach(function (btn) {
+      btn.disabled = !ready;
+    });
   }
 
   function checkoutLabel() {
@@ -739,12 +815,15 @@
     html += '<button class="sq-btn" data-act="sync-score">Sync Live Score</button>';
     html += '</div>';
     html += '<p class="sq-help">Board size: ' + Logic.normalizeBoardSize(b.board_size) + ' squares · locked after publish</p>';
+    const rulesLocked = b.status !== 'open';
     html += '<label class="sq-toggle"><span><strong>Reverse Squares</strong><span class="sq-help">75% Normal / 25% Reverse</span></span>' +
-      '<input type="checkbox" data-act="host-reverse"' + (b.reverse_enabled ? ' checked' : '') + '></label>';
+      '<input type="checkbox" data-act="host-reverse"' + (b.reverse_enabled ? ' checked' : '') + (rulesLocked ? ' disabled' : '') + '></label>';
     html += '<div><div class="sq-help">Unsold-Square Rule</div><div class="sq-seg">' +
-      '<button type="button" class="' + (b.unsold_rule !== 'host_keeps' ? 'is-on' : '') + '" data-act="host-unsold" data-unsold="rollover">Rollover to next quarter</button>' +
-      '<button type="button" class="' + (b.unsold_rule === 'host_keeps' ? 'is-on' : '') + '" data-act="host-unsold" data-unsold="host_keeps">Unclaimed (Host keeps)</button>' +
-      '</div></div></div>';
+      '<button type="button" class="' + (b.unsold_rule !== 'host_keeps' ? 'is-on' : '') + '" data-act="host-unsold" data-unsold="rollover"' + (rulesLocked ? ' disabled' : '') + '>Rollover to next quarter</button>' +
+      '<button type="button" class="' + (b.unsold_rule === 'host_keeps' ? 'is-on' : '') + '" data-act="host-unsold" data-unsold="host_keeps"' + (rulesLocked ? ' disabled' : '') + '>Unclaimed (Host keeps)</button>' +
+      '</div></div>';
+    if (rulesLocked) html += '<p class="sq-help">Payout rules stay as set when the board locked.</p>';
+    html += '</div>';
     return html;
   }
 
@@ -795,8 +874,9 @@
     const props = PropsTpl.labeledProps(b.team_top, b.team_left);
     const picked = PropsTpl.PROP_IDS.filter(function (id) { return state.propPicks[id]; }).length;
     const pct = Math.round((picked / PropsTpl.PROP_IDS.length) * 100);
+    const pickCountLabel = (isHost() ? 'Picks on this sheet: ' : 'Your picks: ') + picked + ' / ' + PropsTpl.PROP_IDS.length;
     let html = '<div class="sq-props-head sq-card">' +
-      '<div class="sq-props-progress-row"><strong>' + picked + ' / ' + PropsTpl.PROP_IDS.length + ' picked</strong>' +
+      '<div class="sq-props-progress-row"><strong>' + pickCountLabel + '</strong>' +
       '<span class="sq-help">Locks at kickoff · ' + guestSubmitLabel(state.payload.prop_entries_count || 0) + '</span></div>' +
       '<div class="sq-props-progress" role="progressbar" aria-valuenow="' + picked + '" aria-valuemin="0" aria-valuemax="' + PropsTpl.PROP_IDS.length + '"><span style="width:' + pct + '%"></span></div>' +
       '<div class="sq-props-tabs">' + PropsTpl.SECTIONS.map(function (section) {
@@ -811,7 +891,7 @@
       });
       html += '</div>';
     });
-    html += '<div class="sq-sticky-bar sq-props-save glass-panel"><span>' + picked + ' of ' + PropsTpl.PROP_IDS.length + ' picked</span>' +
+    html += '<div class="sq-sticky-bar sq-props-save glass-panel"><span>' + (isHost() ? 'Picks on this sheet: ' : 'Your picks: ') + picked + ' of ' + PropsTpl.PROP_IDS.length + '</span>' +
       '<button class="sq-btn sq-btn-primary" data-act="save-props">Save Picks</button></div>';
     if (isHost()) {
       html += '<div class="sq-host-bar"><button class="sq-btn" data-act="lock-props">Lock Props</button></div>';
@@ -855,7 +935,7 @@
         : (row.pick || '—');
       const actualLabel = prop.kind === 'choice'
         ? PropsTpl.optionLabel(row.id, row.actual, b.team_top, b.team_left)
-        : (row.actual || '');
+        : Logic.propAnswerLabel(row.id, row.actual);
       const unpicked = row.state === 'unpicked' || (!row.pick && row.state !== 'pending' && row.state !== 'correct');
       const cardState = row.state === 'correct' ? ' is-correct' : unpicked ? ' is-unpicked' : row.state === 'missed' ? ' is-missed' : '';
       let badge = '<span class="sq-grade-badge">Pending</span>';
@@ -895,7 +975,6 @@
       html += '</div>';
     });
     html += '</div>';
-    html += '<p class="sq-help"><a href="/dashboard/?mode=signup">Track picks all year free on Booki →</a></p>';
     return html;
   }
 
@@ -1176,6 +1255,7 @@
           return !taken.some(function (hit) { return Number(hit.row) === item.row && Number(hit.col) === item.col; });
         });
       }
+      persistPendingSelection();
       state.checkoutOpen = false;
       await refreshBoard();
       return;
@@ -1185,6 +1265,7 @@
       return;
     }
     state.selected = [];
+    persistPendingSelection();
     state.checkoutOpen = false;
     state.pendingAction = null;
     toast('Squares claimed');
@@ -1377,7 +1458,7 @@
       if (isHost() && board().status === 'open') {
         state.hostCell = { row: row, col: col };
         state.selected = [{ row: row, col: col }];
-        render();
+        renderBoardKeepingScroll();
         return;
       }
       if (board().status !== 'open') return;
@@ -1386,7 +1467,8 @@
         state.releaseCell = nextMine.releaseCell;
         state.selected = nextMine.selected;
         state.checkoutOpen = false;
-        render();
+        persistPendingSelection();
+        renderBoardKeepingScroll();
         return;
       }
       if (cell.claimed) return;
@@ -1402,7 +1484,8 @@
       state.releaseCell = nextOpen.releaseCell;
       state.selected = nextOpen.selected;
       state.checkoutOpen = false;
-      render();
+      persistPendingSelection();
+      renderBoardKeepingScroll();
       return;
     }
 
@@ -1423,7 +1506,7 @@
     }
     if (act === 'close-modal' || act === 'close-sheet') { dismissOpenLayers(); return; }
     if (act === 'claim') onClaim();
-    if (act === 'clear-selection') { state.selected = []; state.releaseCell = null; render(); }
+    if (act === 'clear-selection') { state.selected = []; state.releaseCell = null; persistPendingSelection(); render(); }
     if (act === 'checkout') {
       if (guestReady()) onClaim();
       else openIdentityPrompt('claim');
@@ -1559,6 +1642,7 @@
     if (act === 'sandbox-hide') { state.sandboxHidden = true; state.sandboxOpen = false; render(); }
     if (act === 'sandbox-role') {
       state.selected = [];
+      persistPendingSelection();
       state.hostCell = null;
       if (state.sandboxGuestMode) {
         if (state.runtime.auth.restoreHostSession) await state.runtime.auth.restoreHostSession();
@@ -1611,10 +1695,12 @@
       }
     }
     if (act === 'host-reverse' && isHost()) {
+      if (board().status !== 'open') return;
       await state.runtime.api.hostSettings(state.slug, { reverse_enabled: !board().reverse_enabled });
       await refreshBoard();
     }
     if (act === 'host-unsold' && isHost()) {
+      if (board().status !== 'open') return;
       const rule = (event.target.closest('[data-unsold]') || {}).getAttribute
         ? event.target.closest('[data-unsold]').getAttribute('data-unsold')
         : 'rollover';
@@ -1672,12 +1758,14 @@
       }
       saveGuest();
       syncSaveNameButton();
+      syncConfirmButton();
     }
     if (event.target && event.target.classList.contains('sq-guest-initials')) {
       event.target.dataset.auto = '0';
       state.guest.initials = Logic.normalizeInitials(event.target.value);
       saveGuest();
       syncSaveNameButton();
+      syncConfirmButton();
     }
     if (event.target && event.target.getAttribute && event.target.getAttribute('data-prop-input')) {
       state.propPicks[event.target.getAttribute('data-prop-input')] = event.target.value;

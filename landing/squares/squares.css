@@ -227,6 +227,9 @@ body.sq-checkout-open .sq-main { padding-bottom: 120px; }
   display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
 }
 .sq-live { color: var(--sq-accent-emerald); font-weight: 700; font-size: 13px; }
+.sq-status-open, .sq-status-locked, .sq-status-final {
+  color: var(--sq-text-secondary); font-weight: 700; font-size: 13px;
+}
 .sq-chip {
   font-size: 12px; border: var(--sq-hairline); border-radius: 999px; padding: 4px 8px;
   color: var(--sq-text-secondary);
@@ -539,6 +542,12 @@ body.sq-checkout-open .sq-main { padding-bottom: 120px; }
   position: fixed; left: 50%; bottom: 88px; transform: translateX(-50%);
   background: var(--sq-raised); border: var(--sq-hairline); border-radius: 999px;
   padding: 10px 14px; z-index: 50; max-width: min(92vw, 420px); text-align: center;
+  pointer-events: none;
+}
+body.sq-sheet-open .sq-toast,
+body.sq-checkout-open .sq-toast {
+  top: calc(var(--sq-header-h) + 12px);
+  bottom: auto;
 }
 .sq-modal > *,
 .sq-sheet > *,
@@ -599,6 +608,7 @@ body.sq-checkout-open .sq-main { padding-bottom: 120px; }
 .sq-close svg { display: block; }
 .sq-modal .sq-close,
 .sq-sheet .sq-close,
+.sq-rail .sq-close,
 .sq-drawer .sq-close,
 .sq-sandbox .sq-close {
   width: 44px;
@@ -696,6 +706,11 @@ body.sq-checkout-open .sq-main { padding-bottom: 120px; }
 .sq-seg { display: flex; background: var(--sq-raised); border-radius: var(--sq-radius-sm); padding: 4px; }
 .sq-seg button { flex: 1; border: 0; background: transparent; min-height: 40px; border-radius: 6px; }
 .sq-seg button.is-on { background: var(--sq-card); color: var(--sq-accent); }
+.sq-seg button[disabled],
+.sq-toggle input[disabled] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
 
 @media (min-width: 641px) {
   .sq-checkout-bar { display: none !important; }
@@ -709,6 +724,9 @@ body.sq-checkout-open .sq-main { padding-bottom: 120px; }
   }
   .sq-desktop-split {
     display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start;
+  }
+  .sq-desktop-split .sq-grid-wrap.is-fit {
+    width: min(100%, calc(100dvh - 22rem));
   }
   .sq-rail {
     display: flex; position: sticky; top: 72px; border-radius: var(--sq-radius); padding: 16px;

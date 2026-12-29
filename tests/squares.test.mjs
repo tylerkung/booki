@@ -263,6 +263,21 @@ assert.match(mock, /SAMPLE_OFFICIAL/);
 assert.match(mock, /stashHostSession/);
 assert.match(mock, /restoreHostSession/);
 assert.match(mock, /coin_toss: 'heads'/);
+assert.equal(mock.includes('Settle with host'), false);
+assert.match(mock, /Payout rules stay as set when the board locked/);
+assert.match(app, /boardStatusLabel/);
+assert.match(app, /Picks on this sheet/);
+assert.match(app, /propAnswerLabel/);
+const logicSrc = fs.readFileSync(new URL('../landing/squares/logic.js', import.meta.url), 'utf8');
+assert.match(logicSrc, /Open for claims/);
+assert.match(app, /data-act="host-edit">Save/);
+assert.match(app, /closeButton\('clear-selection'\)/);
+assert.match(app, /sessionStorage/);
+assert.match(app, /booki_squares_pending_sel_/);
+assert.equal(app.includes('Track picks all year free on Booki'), false);
+assert.match(app, /Try Booki Free/);
+assert.match(css, /body\.sq-sheet-open \.sq-toast/);
+assert.match(css, /calc\(100dvh - 22rem\)/);
 
 const forbidden = [
   'pool',
@@ -423,6 +438,12 @@ assert.equal(Object.values(Logic.QUARTER_LABELS).includes('Q4'), false);
 assert.match(Logic.rulesBarText({ board_size: 100, reverse_enabled: false, unsold_rule: 'rollover' }), /100 sq/);
 assert.match(Logic.rulesBarText({ board_size: 50, reverse_enabled: true, unsold_rule: 'host_keeps' }), /Reverse: On \(75\/25\)/);
 assert.match(Logic.rulesBarText({ board_size: 25, unsold_rule: 'rollover' }), /Final includes overtime/);
+assert.equal(Logic.propAnswerLabel('bold_halftime_call', 'graded'), 'Host graded');
+assert.equal(Logic.propAnswerLabel('bold_halftime_call', 'Opening song'), 'Opening song');
+assert.equal(Logic.boardStatusLabel({ status: 'open' }), 'Open for claims');
+assert.equal(Logic.boardStatusLabel({ status: 'locked' }), 'Digits locked');
+assert.equal(Logic.boardStatusLabel({ status: 'locked', scores: { q1: { top: 7, left: 3 } } }), '● Live');
+assert.equal(Logic.boardStatusLabel({ status: 'final', scores: { final: { top: 24, left: 21 } } }), 'Final');
 
 assert.match(app, /Halftime/);
 assert.match(app, /Final includes overtime/);
@@ -433,7 +454,8 @@ assert.match(app, /Reverse Squares/);
 assert.match(app, /Customize rules/);
 assert.match(app, /Just for fun/);
 assert.match(app, /Office party/);
-assert.match(app, /Settle with host/);
+assert.match(app, /Casual group/);
+assert.equal(app.includes('Settle with host'), false);
 assert.equal(app.includes('$5/sq'), false);
 assert.equal(app.includes('parsePerSquareAmount'), false);
 assert.equal(app.includes('award.amount'), false);
@@ -630,6 +652,13 @@ await adapter.submitProps(slug, {
 });
 const lockRes = await adapter.hostLock(slug, { randomize: true });
 assert.equal(lockRes.status, 200);
+const lockedReverse = await adapter.hostSettings(slug, { reverse_enabled: true });
+assert.equal(lockedReverse.status, 409);
+const lockedUnsold = await adapter.hostSettings(slug, { unsold_rule: 'host_keeps' });
+assert.equal(lockedUnsold.status, 409);
+live = await adapter.getBoard(slug, { guestToken: placeholderGuest.token });
+assert.equal(live.data.board.reverse_enabled, false);
+assert.equal(live.data.board.unsold_rule, 'rollover');
 const lockedRename = await adapter.updateGuestIdentity(slug, {
   guest_token: placeholderGuest.token,
   guest_name: 'Casey Ng',
