@@ -555,6 +555,19 @@
         return;
       }
       carry = 0;
+      if (!digitsCoverZeroToNine(topDigits) || !digitsCoverZeroToNine(leftDigits)) {
+        rows.push({
+          key: key,
+          label: quarterLabel(key),
+          pending: false,
+          pot: pot,
+          rolledIn: 0,
+          awards: [],
+          rolledOut: 0,
+          note: 'Randomize digits to pick a winner',
+        });
+        return;
+      }
       const normal = quarterWinner(score.top, score.left, topDigits, leftDigits, size);
       const reverseCell = reverse ? reverseWinner(score.top, score.left, topDigits, leftDigits, size) : null;
       const combined = reverse && sameCell(normal, reverseCell);
@@ -632,11 +645,15 @@
     return 'open';
   }
 
+  function boardHasDigits(board) {
+    return digitsCoverZeroToNine(board && board.top_digits) && digitsCoverZeroToNine(board && board.left_digits);
+  }
+
   function boardStatusLabel(board) {
     const kind = boardStatusKind(board);
     if (kind === 'final') return 'Final';
     if (kind === 'live') return '● Live';
-    if (kind === 'locked') return 'Digits locked';
+    if (kind === 'locked') return boardHasDigits(board) ? 'Digits locked' : 'Claims frozen';
     return 'Open for claims';
   }
 
@@ -696,6 +713,7 @@
     rulesBarText: rulesBarText,
     propAnswerLabel: propAnswerLabel,
     boardStatusKind: boardStatusKind,
+    boardHasDigits: boardHasDigits,
     boardStatusLabel: boardStatusLabel,
     cellDigitPairs: cellDigitPairs,
     lastDigit: lastDigit,

@@ -301,6 +301,10 @@ const migration = fs.readFileSync(new URL('../supabase/migrations/073_super_bowl
 assert.match(migration, /CREATE TABLE IF NOT EXISTS public.squares_boards/);
 assert.equal(/REFERENCES public\.(bookies|players|bets|events|ledger_entries)/.test(migration), false);
 assert.match(migration, /squares_claim_cells/);
+assert.match(migration, /board.top_digits IS NULL AND board.left_digits IS NULL/);
+assert.match(app, /Randomize 0–9/);
+assert.match(app, /Claims frozen/);
+assert.match(app, /boardHasDigits/);
 assert.match(migration, /ENABLE ROW LEVEL SECURITY/);
 assert.match(migration, /board_size integer NOT NULL DEFAULT 100/);
 assert.match(migration, /reverse_enabled boolean NOT NULL DEFAULT false/);
@@ -431,6 +435,19 @@ const hostKeeps = Logic.quarterPayouts({
 assert.equal(hostKeeps[0].awards[0].status, 'Unclaimed — Host keeps');
 assert.equal(hostKeeps[1].pot, 0.25);
 
+const missingDigits = Logic.quarterPayouts({
+  scores: { q1: { top: 7, left: 3 } },
+  cells: [],
+  reverseEnabled: false,
+  unsoldRule: 'rollover',
+  boardSize: 100,
+  topDigits: null,
+  leftDigits: null,
+});
+assert.equal(missingDigits[0].awards.length, 0);
+assert.equal(JSON.stringify(missingDigits).includes('Unclaimed'), false);
+assert.match(missingDigits[0].note, /Randomize digits/);
+
 assert.equal(Logic.quarterLabel('half'), 'Halftime');
 assert.equal(Logic.quarterLabel('final'), 'Final');
 assert.equal(Logic.QUARTER_LABELS.final, 'Final');
@@ -441,7 +458,8 @@ assert.match(Logic.rulesBarText({ board_size: 25, unsold_rule: 'rollover' }), /F
 assert.equal(Logic.propAnswerLabel('bold_halftime_call', 'graded'), 'Host graded');
 assert.equal(Logic.propAnswerLabel('bold_halftime_call', 'Opening song'), 'Opening song');
 assert.equal(Logic.boardStatusLabel({ status: 'open' }), 'Open for claims');
-assert.equal(Logic.boardStatusLabel({ status: 'locked' }), 'Digits locked');
+assert.equal(Logic.boardStatusLabel({ status: 'locked' }), 'Claims frozen');
+assert.equal(Logic.boardStatusLabel({ status: 'locked', top_digits: topDigits, left_digits: leftDigits }), 'Digits locked');
 assert.equal(Logic.boardStatusLabel({ status: 'locked', scores: { q1: { top: 7, left: 3 } } }), '● Live');
 assert.equal(Logic.boardStatusLabel({ status: 'final', scores: { final: { top: 24, left: 21 } } }), 'Final');
 
@@ -650,6 +668,58 @@ await adapter.submitProps(slug, {
   picks: { coin_toss: 'tails' },
   tiebreaker_total: 41,
 });
+const lockOnlyBoard = await adapter.createBoard({ title: 'Lock Only Party', host_display_name: 'Host' });
+assert.equal(lockOnlyBoard.status, 201);
+const lockOnlySlug = lockOnlyBoard.data.slug;
+const lockOnlyRes = await adapter.hostLock(lockOnlySlug, { randomize: false });
+assert.equal(lockOnlyRes.status, 200);
+let lockOnlyLive = await adapter.getBoard(lockOnlySlug, {});
+assert.equal(lockOnlyLive.data.board.status, 'locked');
+assert.equal(lockOnlyLive.data.board.top_digits, null);
+assert.equal(lockOnlyLive.data.board.left_digits, null);
+assert.ok(lockOnlyLive.data.board.locked_at);
+const lockOnlyAgain = await adapter.hostLock(lockOnlySlug, { randomize: false });
+assert.equal(lockOnlyAgain.status, 409);
+await adapter.hostScores(lockOnlySlug, { scores: { q1: { top: 7, left: 3 } } });
+lockOnlyLive = await adapter.getBoard(lockOnlySlug, {});
+const missingDigitPayouts = Logic.quarterPayouts({
+  scores: lockOnlyLive.data.board.scores,
+  cells: lockOnlyLive.data.cells,
+  reverseEnabled: false,
+  unsoldRule: 'rollover',
+  boardSize: 100,
+  topDigits: lockOnlyLive.data.board.top_digits,
+  leftDigits: lockOnlyLive.data.board.left_digits,
+});
+assert.equal(missingDigitPayouts[0].awards.length, 0);
+assert.equal(JSON.stringify(missingDigitPayouts).includes('Unclaimed'), false);
+const laterRandomize = await adapter.hostLock(lockOnlySlug, { randomize: true });
+assert.equal(laterRandomize.status, 200);
+lockOnlyLive = await adapter.getBoard(lockOnlySlug, {});
+assert.equal(Logic.digitsCoverZeroToNine(lockOnlyLive.data.board.top_digits), true);
+assert.equal(Logic.digitsCoverZeroToNine(lockOnlyLive.data.board.left_digits), true);
+const assignedPayouts = Logic.quarterPayouts({
+  scores: lockOnlyLive.data.board.scores,
+  cells: lockOnlyLive.data.cells,
+  reverseEnabled: false,
+  unsoldRule: 'rollover',
+  boardSize: 100,
+  topDigits: lockOnlyLive.data.board.top_digits,
+  leftDigits: lockOnlyLive.data.board.left_digits,
+});
+assert.equal(assignedPayouts[0].awards.length, 1);
+assert.equal(assignedPayouts[0].awards[0].status, 'Unclaimed — rolls over');
+const randomizeAgain = await adapter.hostLock(lockOnlySlug, { randomize: true });
+assert.equal(randomizeAgain.status, 409);
+
+const lockRandBoard = await adapter.createBoard({ title: 'Lock Randomize Party', host_display_name: 'Host' });
+const lockRandRes = await adapter.hostLock(lockRandBoard.data.slug, { randomize: true });
+assert.equal(lockRandRes.status, 200);
+const lockRandLive = await adapter.getBoard(lockRandBoard.data.slug, {});
+assert.equal(lockRandLive.data.board.status, 'locked');
+assert.equal(Logic.digitsCoverZeroToNine(lockRandLive.data.board.top_digits), true);
+assert.equal(Logic.digitsCoverZeroToNine(lockRandLive.data.board.left_digits), true);
+
 const lockRes = await adapter.hostLock(slug, { randomize: true });
 assert.equal(lockRes.status, 200);
 const lockedReverse = await adapter.hostSettings(slug, { reverse_enabled: true });

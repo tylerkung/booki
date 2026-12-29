@@ -443,12 +443,20 @@
     const board = state.boards[slug];
     const denied = requireHost(board);
     if (denied) return denied;
-    if (board.status !== 'open') return { status: 409, data: { error: 'already_locked' } };
-    board.status = 'locked';
-    board.locked_at = nowIso();
-    if (body && body.randomize) {
+    const randomize = Boolean(body && body.randomize);
+    const hasDigits = Logic.boardHasDigits(board);
+    if (board.status === 'open') {
+      board.status = 'locked';
+      board.locked_at = nowIso();
+      if (randomize) {
+        board.top_digits = Logic.fisherYates([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        board.left_digits = Logic.fisherYates([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+      }
+    } else if (randomize && !hasDigits) {
       board.top_digits = Logic.fisherYates([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
       board.left_digits = Logic.fisherYates([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    } else {
+      return { status: 409, data: { error: 'already_locked' } };
     }
     bump(board);
     save(state);

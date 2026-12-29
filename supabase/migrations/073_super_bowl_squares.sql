@@ -385,6 +385,21 @@ BEGIN
         RETURN jsonb_build_object('ok', false, 'error', 'forbidden');
     END IF;
     IF board.status <> 'open' THEN
+        -- Lock Only freezes claims without digits. A later randomize can
+        -- still assign them. Digits that are already set stay frozen.
+        IF p_randomize AND board.top_digits IS NULL AND board.left_digits IS NULL THEN
+            IF p_top_digits IS NULL OR p_left_digits IS NULL
+               OR array_length(p_top_digits, 1) <> 10
+               OR array_length(p_left_digits, 1) <> 10 THEN
+                RETURN jsonb_build_object('ok', false, 'error', 'digits');
+            END IF;
+            UPDATE public.squares_boards
+               SET top_digits = p_top_digits,
+                   left_digits = p_left_digits
+             WHERE id = board.id;
+            next_version := public.squares_bump_version(board.id);
+            RETURN jsonb_build_object('ok', true, 'version', next_version);
+        END IF;
         RETURN jsonb_build_object('ok', false, 'error', 'already_locked');
     END IF;
 

@@ -563,7 +563,7 @@
       html += '</div>';
     }
 
-    if (b.locked_at) {
+    if (b.locked_at && Logic.boardHasDigits(b)) {
       html += '<p class="sq-help">Numbers locked ' + escapeHtml(formatLocal(b.locked_at)) + '</p>';
     }
 
@@ -635,7 +635,7 @@
       }
     }
     html += '</div></div></div>';
-    html += '<p class="sq-help">' + (locked ? 'Digits locked' : 'Numbers randomize on lock') + '</p>';
+    html += '<p class="sq-help">' + (locked ? 'Digits locked' : (b.status !== 'open' ? 'Claims frozen · digits not assigned yet' : 'Numbers randomize on lock')) + '</p>';
     return html;
   }
 
@@ -810,6 +810,9 @@
       html += '<button class="sq-btn" data-act="lock-only">Lock Only</button>';
       html += '<button class="sq-btn sq-btn-primary" data-act="lock-rand">Lock &amp; Randomize 0–9</button>';
       html += '<p class="sq-help">Freezes claims &amp; stamps draw time for all guests</p>';
+    } else if (!Logic.boardHasDigits(b)) {
+      html += '<button class="sq-btn sq-btn-primary" data-act="lock-rand">Randomize 0–9</button>';
+      html += '<p class="sq-help">Claims are frozen. Randomize the digits so scores can pick a winning square.</p>';
     }
     html += '<button class="sq-btn" data-act="edit-scores">Edit Scores</button>';
     html += '<button class="sq-btn" data-act="sync-score">Sync Live Score</button>';
@@ -1533,8 +1536,8 @@
     }
     if (act === 'lock-only' || act === 'lock-rand') {
       const res = await state.runtime.api.hostLock(state.slug, { randomize: act === 'lock-rand' });
-      if (res.status >= 400) toast((res.data && res.data.error) || 'Could not lock');
-      state.reveal = act === 'lock-rand';
+      if (res.status >= 400) toast((res.data && (res.data.message || res.data.error)) || 'Could not lock');
+      state.reveal = act === 'lock-rand' && res.status < 400;
       await refreshBoard();
       setTimeout(function () { state.reveal = false; render(); }, 1000);
     }
