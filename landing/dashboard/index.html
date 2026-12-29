@@ -770,12 +770,12 @@
                                                 <template x-if="mkt.type === 'h2h' || mkt.type === 'moneyline'">
                                                     <div style="display:flex;gap:var(--s-lg);">
                                                         <div class="market-odds-cell">
-                                                            <span class="t-caption" x-text="mkt.side_a || eventDetail.away_team || 'Away'"></span>
-                                                            <span class="odds-mono" x-text="formatOdds(mkt.odds_a)"></span>
+                                                            <span class="t-caption" x-text="moneylinePick(eventDetail, mkt, 'away').fighter"></span>
+                                                            <span class="odds-mono" x-text="formatOdds(moneylinePick(eventDetail, mkt, 'away').odds)"></span>
                                                         </div>
                                                         <div class="market-odds-cell">
-                                                            <span class="t-caption" x-text="mkt.side_b || eventDetail.home_team || 'Home'"></span>
-                                                            <span class="odds-mono" x-text="formatOdds(mkt.odds_b)"></span>
+                                                            <span class="t-caption" x-text="moneylinePick(eventDetail, mkt, 'home').fighter"></span>
+                                                            <span class="odds-mono" x-text="formatOdds(moneylinePick(eventDetail, mkt, 'home').odds)"></span>
                                                         </div>
                                                     </div>
                                                 </template>
@@ -2746,8 +2746,37 @@
                                     <p class="gd-off-board">Off the board</p>
                                 </template>
 
-                                <!-- Pair: a market with one line per side -->
-                                <template x-if="section.kind === 'pair'">
+                                <!-- Winner: first-listed fighter on the left
+                                     (on top on a phone), second-listed on the
+                                     right. Price and side letter stay with
+                                     the fighter named on that button. -->
+                                <template x-if="section.kind === 'pair' && section.key === 'moneyline'">
+                                    <div class="gd-lines">
+                                        <template x-for="mkt in section.markets" :key="mkt.id">
+                                            <div class="gd-line">
+                                                <button class="pg-odds-btn gd-side"
+                                                    :class="{ 'pg-odds-active': isSelectionActive(gameDetail.id, mkt.id, moneylinePick(gameDetail, mkt, 'away').indicator), 'pg-odds-locked': isEventLocked(gameDetail) }"
+                                                    :disabled="isEventLocked(gameDetail) || moneylinePick(gameDetail, mkt, 'away').odds === null"
+                                                    @click="toggleDetailMoneyline(gameDetail, mkt, 'away')">
+                                                    <span class="gd-side-label" x-text="moneylinePick(gameDetail, mkt, 'away').fighter"></span>
+                                                    <span class="pg-odds-val" x-text="moneylinePick(gameDetail, mkt, 'away').odds === null ? '—' : formatOdds(moneylinePick(gameDetail, mkt, 'away').odds)"></span>
+                                                </button>
+                                                <button class="pg-odds-btn gd-side"
+                                                    :class="{ 'pg-odds-active': isSelectionActive(gameDetail.id, mkt.id, moneylinePick(gameDetail, mkt, 'home').indicator), 'pg-odds-locked': isEventLocked(gameDetail) }"
+                                                    :disabled="isEventLocked(gameDetail) || moneylinePick(gameDetail, mkt, 'home').odds === null"
+                                                    @click="toggleDetailMoneyline(gameDetail, mkt, 'home')">
+                                                    <span class="gd-side-label" x-text="moneylinePick(gameDetail, mkt, 'home').fighter"></span>
+                                                    <span class="pg-odds-val" x-text="moneylinePick(gameDetail, mkt, 'home').odds === null ? '—' : formatOdds(moneylinePick(gameDetail, mkt, 'home').odds)"></span>
+                                                </button>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <!-- Pair: a market with one line per side.
+                                     Odd/even and futures keep side_a then
+                                     side_b. Totals are a ladder, not this. -->
+                                <template x-if="section.kind === 'pair' && section.key !== 'moneyline'">
                                     <div class="gd-lines">
                                         <template x-for="mkt in section.markets" :key="mkt.id">
                                             <div class="gd-line">

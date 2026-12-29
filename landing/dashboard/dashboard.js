@@ -3444,6 +3444,27 @@ function dashboardApp() {
             this.toggleSelection(event, market, pick.indicator, pick.label, pick.odds);
         },
 
+        /**
+         * One moneyline button for a named fighter on this event. Detail and
+         * the organizer card pass the market row itself, because those pages
+         * do not read the board's playerMarkets map.
+         */
+        moneylinePick(event, market, which) {
+            return boardMoneylineForTeam(event, market, which);
+        },
+
+        orderedMoneylineSides(event, market) {
+            return orderedMoneylineSides(event, market);
+        },
+
+        toggleDetailMoneyline(event, market, which) {
+            const pick = boardMoneylineForTeam(event, market, which);
+            if (!market || !pick) return;
+            // Detail labels the button with the fighter name, same as the
+            // side_a / side_b buttons did. The letter is the mapped side.
+            this.toggleSelection(event, market, pick.indicator, pick.side, pick.odds);
+        },
+
         formatSpreadLine(line) {
             if (line == null) return '';
             const n = Number(line);

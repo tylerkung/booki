@@ -209,6 +209,22 @@ function boardMoneylineForTeam(event, market, which) {
 }
 
 /**
+ * Moneyline buttons in the event's listed order.
+ *
+ * The first name on the event (away_team) is first and, on a wide screen,
+ * on the left. The second name (home_team) is second and on the right.
+ * Each entry still carries the price and side letter that belong to that
+ * fighter, so swapping positions does not swap prices. Totals are not
+ * ordered here: Over and Under are not fighter names.
+ */
+function orderedMoneylineSides(event, market) {
+    return [
+        boardMoneylineForTeam(event, market, 'away'),
+        boardMoneylineForTeam(event, market, 'home'),
+    ];
+}
+
+/**
  * The number in the league header. Games only.
  *
  * leagueGroup.events also holds the championship outright, which made NFL,
@@ -439,6 +455,7 @@ if (typeof module !== 'undefined' && module.exports) {
         foldMoneylineName: foldMoneylineName,
         moneylineNamesMatch: moneylineNamesMatch,
         boardMoneylineForTeam: boardMoneylineForTeam,
+        orderedMoneylineSides: orderedMoneylineSides,
         leagueHeaderCount: leagueHeaderCount,
         BOARD_SEARCH_DEBOUNCE_MS: BOARD_SEARCH_DEBOUNCE_MS,
         BOARD_MARKET_FETCH_PASSES: BOARD_MARKET_FETCH_PASSES,

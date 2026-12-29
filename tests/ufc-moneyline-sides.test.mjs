@@ -85,6 +85,22 @@ assert.equal(awayPickAwayA.indicator, 'a', 'matching bout still submits a for th
 assert.equal(homePickAwayA.odds, 280, 'matching bout keeps odds_b on the home row');
 assert.equal(homePickAwayA.indicator, 'b', 'matching bout still submits b for the home fighter');
 
+// Detail and the organizer card list the first-listed fighter first.
+// side_a being the second-listed fighter must not put that fighter on the left.
+const homeSideAOrder = board.orderedMoneylineSides(homeSideAEvent, homeSideAMarket);
+assert.deepEqual(homeSideAOrder.map((p) => p.fighter), ['Ivan Buchinger', 'Gokhan Aksu']);
+assert.deepEqual(homeSideAOrder.map((p) => p.odds), [-135, 115]);
+assert.deepEqual(homeSideAOrder.map((p) => p.indicator), ['b', 'a']);
+assert.equal(homeSideAOrder[0].side, 'Ivan Buchinger');
+assert.equal(homeSideAOrder[1].side, 'Gokhan Aksu');
+
+const awaySideAOrder = board.orderedMoneylineSides(awaySideAEvent, awaySideAMarket);
+assert.deepEqual(awaySideAOrder.map((p) => p.fighter), ['Josef Hala', 'Vladimír Lengál']);
+assert.deepEqual(awaySideAOrder.map((p) => p.odds), [-310, 280]);
+assert.deepEqual(awaySideAOrder.map((p) => p.indicator), ['a', 'b']);
+assert.equal(awaySideAOrder[0].side, 'Josef Hala');
+assert.equal(awaySideAOrder[1].side, 'Vladimír Lengál');
+
 // Accent fold: event home name without the accent still maps to side_b.
 assert.equal(
   board.boardMoneylineForTeam(
@@ -176,8 +192,15 @@ assert.doesNotMatch(
   html,
   /toggleSelection\(ev, getMarketForEvent\(ev\.id, 'h2h'\), 'a', \(ev\.away_team \|\| 'Away'\) \+ ' ML'/,
 );
-assert.match(html, /x-text="mkt\.side_a \|\| eventDetail\.away_team \|\| 'Away'"/);
-assert.match(html, /x-text="mkt\.side_b \|\| eventDetail\.home_team \|\| 'Home'"/);
+assert.match(html, /moneylinePick\(eventDetail, mkt, 'away'\)\.fighter/);
+assert.match(html, /moneylinePick\(eventDetail, mkt, 'home'\)\.fighter/);
+assert.match(html, /toggleDetailMoneyline\(gameDetail, mkt, 'away'\)/);
+assert.match(html, /toggleDetailMoneyline\(gameDetail, mkt, 'home'\)/);
+assert.match(html, /section\.kind === 'pair' && section\.key === 'moneyline'/);
+assert.match(html, /section\.kind === 'pair' && section\.key !== 'moneyline'/);
+assert.match(html, /mkt\.type === 'totals' \|\| mkt\.type === 'total'/);
+assert.match(html, /x-text="mkt\.side_a \|\| 'Over'"/);
+assert.match(html, /x-text="mkt\.side_b \|\| 'Under'"/);
 
 // End to end on the dashboard object: tapping each row writes the mapped
 // letter, price, and slip label.
@@ -220,4 +243,42 @@ app.toggleBoardMoneyline(awaySideAEvent, 'home');
 assert.equal(app.betSlipSelections[0].side_indicator, 'b');
 assert.equal(app.betSlipSelections[0].odds, 280);
 
-console.log('ufc-moneyline-sides: both orientations map price and side letter');
+// Player detail Winner buttons: listed order, price with the name, letter
+// for the tapped fighter. Same map the organizer card uses.
+app.gameDetail = homeSideAEvent;
+app.gameDetailMarkets = [homeSideAMarket];
+const homeDetail = app.orderedMoneylineSides(homeSideAEvent, homeSideAMarket);
+assert.equal(homeDetail[0].fighter, 'Ivan Buchinger');
+assert.equal(homeDetail[0].odds, -135);
+assert.equal(homeDetail[1].fighter, 'Gokhan Aksu');
+assert.equal(homeDetail[1].odds, 115);
+app.betSlipSelections = [];
+app.toggleDetailMoneyline(homeSideAEvent, homeSideAMarket, 'away');
+assert.equal(app.betSlipSelections[0].side_indicator, 'b');
+assert.equal(app.betSlipSelections[0].odds, -135);
+assert.equal(app.betSlipSelections[0].side, 'Ivan Buchinger');
+app.betSlipSelections = [];
+app.toggleDetailMoneyline(homeSideAEvent, homeSideAMarket, 'home');
+assert.equal(app.betSlipSelections[0].side_indicator, 'a');
+assert.equal(app.betSlipSelections[0].odds, 115);
+assert.equal(app.betSlipSelections[0].side, 'Gokhan Aksu');
+
+app.gameDetail = awaySideAEvent;
+app.gameDetailMarkets = [awaySideAMarket];
+const awayDetail = app.orderedMoneylineSides(awaySideAEvent, awaySideAMarket);
+assert.equal(awayDetail[0].fighter, 'Josef Hala');
+assert.equal(awayDetail[0].odds, -310);
+assert.equal(awayDetail[1].fighter, 'Vladimír Lengál');
+assert.equal(awayDetail[1].odds, 280);
+app.betSlipSelections = [];
+app.toggleDetailMoneyline(awaySideAEvent, awaySideAMarket, 'away');
+assert.equal(app.betSlipSelections[0].side_indicator, 'a');
+assert.equal(app.betSlipSelections[0].odds, -310);
+assert.equal(app.betSlipSelections[0].side, 'Josef Hala');
+app.betSlipSelections = [];
+app.toggleDetailMoneyline(awaySideAEvent, awaySideAMarket, 'home');
+assert.equal(app.betSlipSelections[0].side_indicator, 'b');
+assert.equal(app.betSlipSelections[0].odds, 280);
+assert.equal(app.betSlipSelections[0].side, 'Vladimír Lengál');
+
+console.log('ufc-moneyline-sides: both orientations map price, order, and side letter');
