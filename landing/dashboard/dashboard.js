@@ -3426,6 +3426,24 @@ function dashboardApp() {
             return market;
         },
 
+        /**
+         * Moneyline cell for the away or home row. Price and side letter come
+         * from whichever of side_a / side_b names that fighter, so a UFC row
+         * with the home fighter in side_a shows the same price the detail
+         * page shows and submits the same letter.
+         */
+        boardMoneyline(event, which) {
+            const market = event ? this.getMarketForEvent(event.id, 'h2h') : null;
+            return boardMoneylineForTeam(event, market, which);
+        },
+
+        toggleBoardMoneyline(event, which) {
+            const market = event ? this.getMarketForEvent(event.id, 'h2h') : null;
+            const pick = boardMoneylineForTeam(event, market, which);
+            if (!market || !pick) return;
+            this.toggleSelection(event, market, pick.indicator, pick.label, pick.odds);
+        },
+
         formatSpreadLine(line) {
             if (line == null) return '';
             const n = Number(line);
