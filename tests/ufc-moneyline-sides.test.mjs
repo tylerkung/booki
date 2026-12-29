@@ -256,12 +256,12 @@ app.betSlipSelections = [];
 app.toggleDetailMoneyline(homeSideAEvent, homeSideAMarket, 'away');
 assert.equal(app.betSlipSelections[0].side_indicator, 'b');
 assert.equal(app.betSlipSelections[0].odds, -135);
-assert.equal(app.betSlipSelections[0].side, 'Ivan Buchinger');
+assert.equal(app.betSlipSelections[0].side, 'Ivan Buchinger ML');
 app.betSlipSelections = [];
 app.toggleDetailMoneyline(homeSideAEvent, homeSideAMarket, 'home');
 assert.equal(app.betSlipSelections[0].side_indicator, 'a');
 assert.equal(app.betSlipSelections[0].odds, 115);
-assert.equal(app.betSlipSelections[0].side, 'Gokhan Aksu');
+assert.equal(app.betSlipSelections[0].side, 'Gokhan Aksu ML');
 
 app.gameDetail = awaySideAEvent;
 app.gameDetailMarkets = [awaySideAMarket];
@@ -274,11 +274,14 @@ app.betSlipSelections = [];
 app.toggleDetailMoneyline(awaySideAEvent, awaySideAMarket, 'away');
 assert.equal(app.betSlipSelections[0].side_indicator, 'a');
 assert.equal(app.betSlipSelections[0].odds, -310);
-assert.equal(app.betSlipSelections[0].side, 'Josef Hala');
+assert.equal(app.betSlipSelections[0].side, 'Josef Hala ML');
 app.betSlipSelections = [];
 app.toggleDetailMoneyline(awaySideAEvent, awaySideAMarket, 'home');
 assert.equal(app.betSlipSelections[0].side_indicator, 'b');
 assert.equal(app.betSlipSelections[0].odds, 280);
-assert.equal(app.betSlipSelections[0].side, 'Vladimír Lengál');
+assert.equal(app.betSlipSelections[0].side, 'Vladimír Lengál ML');
+
+assert.equal((html.match(/>Pick Slip</g) || []).length, 2, 'desktop and mobile slip titles both say Pick Slip');
+assert.doesNotMatch(html, />Pick Entry</);
 
 console.log('ufc-moneyline-sides: both orientations map price, order, and side letter');

@@ -3460,9 +3460,9 @@ function dashboardApp() {
         toggleDetailMoneyline(event, market, which) {
             const pick = boardMoneylineForTeam(event, market, which);
             if (!market || !pick) return;
-            // Detail labels the button with the fighter name, same as the
-            // side_a / side_b buttons did. The letter is the mapped side.
-            this.toggleSelection(event, market, pick.indicator, pick.side, pick.odds);
+            // Slip label matches the board: "<fighter> ML". The letter is
+            // still the mapped side, and the button itself stays the name.
+            this.toggleSelection(event, market, pick.indicator, pick.label, pick.odds);
         },
 
         formatSpreadLine(line) {
