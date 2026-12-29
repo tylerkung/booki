@@ -145,14 +145,48 @@
         labels.push(digitPairLabel(teamTop, teamLeft, topDigit, leftDigit));
       });
     });
+    const topLabel = String(teamTop || 'Top') + ' ' + topOwned.join(' or ');
+    const leftLabel = String(teamLeft || 'Left') + ' ' + leftOwned.join(' or ');
     return {
       topDigit: topOwned[0],
       leftDigit: leftOwned[0],
       topDigits: topOwned,
       leftDigits: leftOwned,
-      label: labels.join(' · '),
+      label: topLabel + ' · ' + leftLabel,
       labels: labels,
     };
+  }
+
+  function periodTag(key) {
+    if (key === 'half') return 'H';
+    if (key === 'final') return 'F';
+    if (key === 'q1') return 'Q1';
+    if (key === 'q3') return 'Q3';
+    return quarterLabel(key);
+  }
+
+  function rankOrdinal(rank) {
+    const n = Number(rank);
+    if (!Number.isFinite(n) || n < 1) return '—';
+    const mod100 = n % 100;
+    if (mod100 >= 11 && mod100 <= 13) return n + 'th';
+    if (n % 10 === 1) return n + 'st';
+    if (n % 10 === 2) return n + 'nd';
+    if (n % 10 === 3) return n + 'rd';
+    return n + 'th';
+  }
+
+  function holdSquaresCopy(count) {
+    const n = Number(count) || 0;
+    return 'You hold ' + n + ' square' + (n === 1 ? '' : 's') + '.';
+  }
+
+  function claimLimitCopy(maxSquares) {
+    if (maxSquares == null || maxSquares === '' || Number(maxSquares) <= 0) {
+      return 'You can claim as many open squares as you want.';
+    }
+    const n = Number(maxSquares);
+    return 'You can claim up to ' + n + ' square' + (n === 1 ? '' : 's') + '.';
   }
 
   function deriveInitials(name) {
@@ -510,7 +544,7 @@
    * guest Claim form, including after Edit or Clear Square.
    */
   function coordLabel(row, col) {
-    return 'R' + (Number(row) + 1) + '·C' + (Number(col) + 1);
+    return 'Row ' + (Number(row) + 1) + ', Column ' + (Number(col) + 1);
   }
 
   function conflictMessage(taken) {
@@ -519,7 +553,7 @@
     });
     if (!list.length) return 'A square was just claimed — board refreshed';
     if (list.length === 1) return list[0] + ' was just claimed — board refreshed';
-    return list.join(', ') + ' were just claimed — board refreshed';
+    return list.join(' · ') + ' were just claimed — board refreshed';
   }
 
   function remainingAllowance(maxSquares, alreadyClaimed) {
@@ -596,12 +630,8 @@
           award.status = award.kind === 'both' ? 'Normal + Reverse' : (award.kind === 'reverse' ? 'Reverse' : 'Normal');
           return;
         }
-        if (unsold === 'host_keeps') {
-          award.status = 'Unclaimed — Host keeps';
-          return;
-        }
-        if (key === 'final') {
-          award.status = 'Unclaimed / House';
+        if (unsold === 'host_keeps' || key === 'final') {
+          award.status = 'Unclaimed — host keeps';
           return;
         }
         award.status = 'Unclaimed — rolls over';
@@ -748,6 +778,10 @@
     coordLabel: coordLabel,
     conflictMessage: conflictMessage,
     remainingAllowance: remainingAllowance,
+    periodTag: periodTag,
+    rankOrdinal: rankOrdinal,
+    holdSquaresCopy: holdSquaresCopy,
+    claimLimitCopy: claimLimitCopy,
   };
 
   root.SquaresLogic = api;

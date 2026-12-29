@@ -75,7 +75,7 @@ const conflict = Logic.validateClaim({
 assert.equal(conflict.ok, false);
 assert.equal(conflict.error, 'conflict');
 assert.equal(conflict.status, 409);
-assert.match(conflict.message, /R1·C1 was just claimed/);
+assert.match(conflict.message, /Row 1, Column 1 was just claimed/);
 assert.deepEqual(conflict.taken, [{ row: 0, col: 0 }]);
 
 openCells[11].guest_token = 'other-guest';
@@ -86,11 +86,21 @@ const multiConflict = Logic.validateClaim({
   status: 'open',
 });
 assert.equal(multiConflict.taken.length, 2);
-assert.match(multiConflict.message, /R1·C1, R2·C2 were just claimed/);
+assert.match(multiConflict.message, /Row 1, Column 1 · Row 2, Column 2 were just claimed/);
 
 assert.equal(typeof Logic.parsePerSquareAmount, 'undefined');
 assert.equal(Logic.remainingAllowance(2, 1), 1);
-assert.equal(Logic.coordLabel(3, 6), 'R4·C7');
+assert.equal(Logic.coordLabel(3, 6), 'Row 4, Column 7');
+assert.equal(Logic.holdSquaresCopy(1), 'You hold 1 square.');
+assert.equal(Logic.holdSquaresCopy(2), 'You hold 2 squares.');
+assert.equal(Logic.claimLimitCopy(5), 'You can claim up to 5 squares.');
+assert.equal(Logic.claimLimitCopy(null), 'You can claim as many open squares as you want.');
+assert.equal(Logic.rankOrdinal(2), '2nd');
+assert.equal(Logic.periodTag('half'), 'H');
+assert.equal(Logic.periodTag('final'), 'F');
+
+const twentyFive = Logic.cellDigitPairs(0, 0, topDigits, leftDigits, 'AFC Champ', 'NFC Champ', 25);
+assert.equal(twentyFive.label, 'AFC Champ 7 or 0 · NFC Champ 3 or 4');
 
 const twoOwned = openCells.map((cell) => Object.assign({}, cell));
 twoOwned[1].guest_token = 'me';
@@ -189,7 +199,8 @@ assert.match(app, /claimPanelKind/);
 assert.match(app, /Host Mode · tap a square to edit or assign/);
 assert.match(app, /Return to Host Mode/);
 assert.match(app, /Enter a valid email address/);
-assert.match(app, /aria-label="Close"/);
+assert.match(app, /label \|\| 'Close'/);
+assert.match(app, /Clear selection/);
 assert.match(app, /Confirm ' \+ n \+ ' Square/);
 assert.equal(app.includes('Playing as '), false);
 assert.match(app, /PropsTpl.PROP_IDS.length/);
@@ -212,11 +223,13 @@ assert.match(css, /\.sq-grid-wrap\.is-locked/);
 assert.match(app, /team_top: 'AFC Champ'/);
 assert.match(app, /team_left: 'NFC Champ'/);
 assert.match(app, /sq-team-top/);
-assert.match(app, /sq-team-left/);
-assert.match(css, /\.sq-team-left span \{[\s\S]*writing-mode: vertical-rl/);
-assert.match(css, /\.sq-team-top,\s*\.sq-team-left span \{[\s\S]*font-weight: 800;[\s\S]*font-size: 13px;[\s\S]*letter-spacing: 0.04em;/);
-assert.equal(/\.sq-team-left span \{[^}]*writing-mode: vertical-rl;[^}]*font-size:/.test(css), false);
-assert.match(app, /event.key === 'Escape'/);
+assert.match(app, /sq-axis-corner/);
+assert.match(app, /teamShort\(b\.team_left\)/);
+assert.equal(app.includes('sq-team-left'), false);
+assert.equal(css.includes('writing-mode: vertical-rl'), false);
+assert.match(css, /\.sq-team-top \{[\s\S]*font-weight: 800;[\s\S]*font-size: 13px;[\s\S]*letter-spacing: 0.04em;/);
+assert.match(app, /event.key !== 'Escape'/);
+assert.match(app, /state.selected.length/);
 assert.match(css, /\.sq-close \{[\s\S]*min-width: 44px/);
 assert.match(css, /min-height: 44px/);
 assert.match(app, /<svg width="18" height="18" viewBox="0 0 18 18"/);
@@ -271,7 +284,7 @@ assert.match(app, /propAnswerLabel/);
 const logicSrc = fs.readFileSync(new URL('../landing/squares/logic.js', import.meta.url), 'utf8');
 assert.match(logicSrc, /Open for claims/);
 assert.match(app, /data-act="host-edit">Save/);
-assert.match(app, /closeButton\('clear-selection'\)/);
+assert.match(app, /closeButton\('clear-selection', 'Clear selection'\)/);
 assert.match(app, /sessionStorage/);
 assert.match(app, /booki_squares_pending_sel_/);
 assert.equal(app.includes('Track picks all year free on Booki'), false);
@@ -403,7 +416,7 @@ assert.equal(consecutive[0].awards[0].status, 'Unclaimed — rolls over');
 assert.equal(consecutive[1].pot, 0.5);
 assert.equal(consecutive[2].pot, 0.75);
 assert.equal(consecutive[3].pot, 1);
-assert.equal(consecutive[3].awards[0].status, 'Unclaimed / House');
+assert.equal(consecutive[3].awards[0].status, 'Unclaimed — host keeps');
 assert.equal(consecutive[3].label, 'Final');
 
 const partialReverse = Logic.quarterPayouts({
@@ -432,7 +445,7 @@ const hostKeeps = Logic.quarterPayouts({
   topDigits: topDigits,
   leftDigits: leftDigits,
 });
-assert.equal(hostKeeps[0].awards[0].status, 'Unclaimed — Host keeps');
+assert.equal(hostKeeps[0].awards[0].status, 'Unclaimed — host keeps');
 assert.equal(hostKeeps[1].pot, 0.25);
 
 const missingDigits = Logic.quarterPayouts({
@@ -482,7 +495,7 @@ assert.match(app, /toggle-customize/);
 assert.match(app, /sq-switch/);
 assert.equal(app.includes('Off by default.'), false);
 assert.match(app, /Rollover to next quarter/);
-assert.match(css, /\.sq-header-actions \{[^}]*flex-wrap: nowrap/);
+assert.match(css, /\.sq-header-actions \{[^}]*flex-wrap: wrap/);
 assert.match(css, /\.sq-team-top \{[\s\S]*border: 0/);
 assert.match(css, /\.sq-axis \{[\s\S]*border-color: transparent/);
 assert.match(css, /\.sq-rules \{[\s\S]*border: 0/);
@@ -503,7 +516,7 @@ assert.match(css, /@media \(max-width: 640px\)[\s\S]*\.sq-quarters \{ grid-templ
 assert.equal(app.includes("(rev || both) ? ''"), false);
 assert.match(app, /escapeHtml\(cell\.guest_initials \|\| ''\)/);
 assert.match(css, /\.sq-cell\.is-rev[\s\S]*flex-direction: column/);
-assert.match(app, /if \(!award\.claimed\) return/);
+assert.match(app, /if \(!award\.claimed\) return award\.status/);
 assert.match(glass, /prefers-reduced-transparency: reduce/);
 assert.match(glass, /@supports not \(\(backdrop-filter: blur\(1px\)\)/);
 assert.equal(/\.square-cell[^{]*\{[^}]*backdrop-filter:\s*blur/.test(glass), false);
@@ -762,7 +775,7 @@ assert.equal(badName.status, 400);
 assert.equal(Math.round(0.25 * 1000) / 10, 25);
 assert.equal(Math.round(0.1875 * 1000) / 10, 18.8);
 assert.equal(Math.round(0.0625 * 1000) / 10, 6.3);
-assert.match(app, /share \+ '%'/);
+assert.match(app, /share \+ '% of pot'/);
 assert.equal(app.includes('checkoutSummary') && app.includes(' · $'), false);
 
 const moneyNeedles = ['parsePerSquareAmount', 'award.amount', '$5/sq', '$10/sq', '$20/sq', '$5/square', ' · $'];
