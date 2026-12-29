@@ -1,0 +1,30 @@
+/* Super Bowl Squares visual tokens. Craig's Phase 2 pass should edit this
+   file only. Layout and component rules live in squares.css. */
+:root {
+  --sq-base: #0A0A12;
+  --sq-card: #11131D;
+  --sq-raised: #1A1C29;
+  --sq-accent: #00F5D4;
+  --sq-accent-emerald: #10B981;
+  --sq-gold: #F59E0B;
+  --sq-danger: #FF5C7A;
+  --sq-text: #FFFFFF;
+  --sq-text-secondary: #BABABD;
+  --sq-text-muted: #939397;
+  --sq-text-on-accent: #0A0A12;
+  --sq-border: #FFFFFF1A;
+  --sq-border-strong: #FFFFFF3D;
+  --sq-hairline: 1px solid var(--sq-border);
+  --sq-radius-sm: 8px;
+  --sq-radius: 12px;
+  --sq-radius-lg: 16px;
+  --sq-elev: 0 12px 40px rgba(0, 0, 0, 0.35);
+  --sq-font-display: "Space Grotesk", sans-serif;
+  --sq-font-body: Inter, sans-serif;
+  --sq-glass: rgba(17, 19, 29, 0.72);
+  --sq-glass-blur: 16px;
+  --sq-focus: 0 0 0 2px var(--sq-base), 0 0 0 4px var(--sq-accent);
+  --sq-cell-mine: #00F5D4;
+  --sq-cell-win: #F5A623;
+  --sq-header-h: 56px;
+}

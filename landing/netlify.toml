@@ -6,6 +6,30 @@
   to = "/invite.html"
   status = 200
 
+# Super Bowl Squares. Existing files under /squares/ (CSS, JS, PNG, SVG)
+# are served first because these rewrites are not forced. /squares/<code>
+# has no file, so the SPA rewrite serves index.html. /squares/?demo=1 and
+# /squares/?slug=<code> stay on the same page.
+[[redirects]]
+  from = "/squares"
+  to = "/squares/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/squares/"
+  to = "/squares/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/squares/:code"
+  to = "/squares/index.html"
+  status = 200
+
+[[redirects]]
+  from = "/squares/*"
+  to = "/squares/index.html"
+  status = 200
+
 # Old blog URLs for the comparison pages. The canonical pages live under /vs/.
 [[redirects]]
   from = "/blog/booki-vs-perhead-cr"
