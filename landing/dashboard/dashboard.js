@@ -3426,6 +3426,45 @@ function dashboardApp() {
             return market;
         },
 
+        /**
+         * Moneyline cell for the away or home row. Price and side letter come
+         * from whichever of side_a / side_b names that fighter, so a UFC row
+         * with the home fighter in side_a shows the same price the detail
+         * page shows and submits the same letter.
+         */
+        boardMoneyline(event, which) {
+            const market = event ? this.getMarketForEvent(event.id, 'h2h') : null;
+            return boardMoneylineForTeam(event, market, which);
+        },
+
+        toggleBoardMoneyline(event, which) {
+            const market = event ? this.getMarketForEvent(event.id, 'h2h') : null;
+            const pick = boardMoneylineForTeam(event, market, which);
+            if (!market || !pick) return;
+            this.toggleSelection(event, market, pick.indicator, pick.label, pick.odds);
+        },
+
+        /**
+         * One moneyline button for a named fighter on this event. Detail and
+         * the organizer card pass the market row itself, because those pages
+         * do not read the board's playerMarkets map.
+         */
+        moneylinePick(event, market, which) {
+            return boardMoneylineForTeam(event, market, which);
+        },
+
+        orderedMoneylineSides(event, market) {
+            return orderedMoneylineSides(event, market);
+        },
+
+        toggleDetailMoneyline(event, market, which) {
+            const pick = boardMoneylineForTeam(event, market, which);
+            if (!market || !pick) return;
+            // Slip label matches the board: "<fighter> ML". The letter is
+            // still the mapped side, and the button itself stays the name.
+            this.toggleSelection(event, market, pick.indicator, pick.label, pick.odds);
+        },
+
         formatSpreadLine(line) {
             if (line == null) return '';
             const n = Number(line);

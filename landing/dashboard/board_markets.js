@@ -133,6 +133,98 @@ function moneylineMarketOnBoard(market, nowMs) {
 }
 
 /**
+ * Fold a fighter or team name so "Vladimír Lengál" and "Vladimir Lengal"
+ * compare as the same person. Accents are the only difference that should
+ * disappear: a different spelling is a different fighter.
+ */
+function foldMoneylineName(raw) {
+    return String(raw || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, ' ')
+        .trim();
+}
+
+function moneylineNamesMatch(a, b) {
+    var left = foldMoneylineName(a);
+    var right = foldMoneylineName(b);
+    return !!(left && right && left === right);
+}
+
+/**
+ * The moneyline price and side letter that belong to one fighter.
+ *
+ * The board used to put odds_a on the away row and submit 'a' for that tap.
+ * That is only right when markets.side_a is the away fighter. UFC rows exist
+ * with the home fighter in side_a (Gokhan Aksu at +115 while Ivan Buchinger
+ * is the away name), so the away row showed the home price and a tap stored
+ * the other fighter. Detail already labels side_a / side_b, which is why the
+ * two pages disagreed.
+ *
+ * Match the fighter to side_a or side_b and return that side's price and
+ * letter. When neither name matches, keep the old away='a' / home='b' map
+ * so a bout whose sides already follow away/home still displays as today.
+ */
+function boardMoneylineForTeam(event, market, which) {
+    var home = which === 'home';
+    var fighter = home
+        ? ((event && event.home_team) || 'Home')
+        : ((event && event.away_team) || 'Away');
+    var fallbackIndicator = home ? 'b' : 'a';
+    var fallbackOdds = market ? (home ? market.odds_b : market.odds_a) : null;
+    var fallbackSide = market
+        ? ((home ? market.side_b : market.side_a) || fighter)
+        : fighter;
+    var fallback = {
+        indicator: fallbackIndicator,
+        odds: fallbackOdds,
+        side: fallbackSide,
+        label: fighter + ' ML',
+        fighter: fighter,
+    };
+    if (!market) return fallback;
+
+    var aHits = moneylineNamesMatch(market.side_a, fighter);
+    var bHits = moneylineNamesMatch(market.side_b, fighter);
+    if (aHits && !bHits) {
+        return {
+            indicator: 'a',
+            odds: market.odds_a,
+            side: market.side_a,
+            label: fighter + ' ML',
+            fighter: fighter,
+        };
+    }
+    if (bHits && !aHits) {
+        return {
+            indicator: 'b',
+            odds: market.odds_b,
+            side: market.side_b,
+            label: fighter + ' ML',
+            fighter: fighter,
+        };
+    }
+    return fallback;
+}
+
+/**
+ * Moneyline buttons in the event's listed order.
+ *
+ * The first name on the event (away_team) is first and, on a wide screen,
+ * on the left. The second name (home_team) is second and on the right.
+ * Each entry still carries the price and side letter that belong to that
+ * fighter, so swapping positions does not swap prices. Totals are not
+ * ordered here: Over and Under are not fighter names.
+ */
+function orderedMoneylineSides(event, market) {
+    return [
+        boardMoneylineForTeam(event, market, 'away'),
+        boardMoneylineForTeam(event, market, 'home'),
+    ];
+}
+
+/**
  * The number in the league header. Games only.
  *
  * leagueGroup.events also holds the championship outright, which made NFL,
@@ -360,6 +452,10 @@ if (typeof module !== 'undefined' && module.exports) {
         OFF_BOARD_LABEL: OFF_BOARD_LABEL,
         moneylinePriceOffBoard: moneylinePriceOffBoard,
         moneylineMarketOnBoard: moneylineMarketOnBoard,
+        foldMoneylineName: foldMoneylineName,
+        moneylineNamesMatch: moneylineNamesMatch,
+        boardMoneylineForTeam: boardMoneylineForTeam,
+        orderedMoneylineSides: orderedMoneylineSides,
         leagueHeaderCount: leagueHeaderCount,
         BOARD_SEARCH_DEBOUNCE_MS: BOARD_SEARCH_DEBOUNCE_MS,
         BOARD_MARKET_FETCH_PASSES: BOARD_MARKET_FETCH_PASSES,
