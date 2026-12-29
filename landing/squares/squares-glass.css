@@ -173,6 +173,9 @@ body.squares-glass .sq-grid-wrap.glass-chassis {
   padding: 10px;
   box-shadow: var(--glass-shadow), var(--cyan-glow-panel);
 }
+body.squares-glass .sq-grid-wrap.is-zoom.glass-chassis {
+  padding: 0;
+}
 
 body.squares-glass .sq-card,
 body.squares-glass .sq-rail,

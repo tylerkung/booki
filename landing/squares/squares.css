@@ -334,6 +334,10 @@ button.sq-q { cursor: pointer; }
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
   border: var(--sq-hairline); border-radius: var(--sq-radius-sm);
+  padding: 0;
+}
+.sq-grid-wrap.is-zoom .sq-axis-board {
+  padding: 10px;
 }
 .sq-grid {
   display: grid;
@@ -407,6 +411,7 @@ button.sq-q { cursor: pointer; }
 .sq-grid-wrap.is-zoom .sq-axis-top { position: sticky; top: 0; z-index: 3; background: #11131D; }
 .sq-grid-wrap.is-zoom .sq-axis-left { position: sticky; left: 0; z-index: 3; background: #11131D; }
 .sq-grid-wrap.is-zoom .sq-axis-corner { position: sticky; left: 0; top: 0; z-index: 4; background: #11131D; }
+.sq-grid-wrap.is-zoom .sq-team-top { position: sticky; top: 0; z-index: 2; background: #11131D; }
 .sq-cell { min-width: 0; position: relative; overflow: hidden; padding: 0; color: #F2F2F4; }
 .sq-cell-initials { display: block; line-height: 1.1; }
 .sq-cell-tags {
