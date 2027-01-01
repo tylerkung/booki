@@ -1039,6 +1039,9 @@ function dashboardApp() {
         selectedGameId: null,
         gameDetail: null,
         gameDetailMarkets: [],
+        // Bumped on every loadGameDetail call. A response whose number is no
+        // longer current belongs to a game the member has already left.
+        _gameDetailSeq: 0,
         ladderOffsets: {},
         propSearch: '',
         propTeamFilter: 'all',
@@ -3087,8 +3090,25 @@ function dashboardApp() {
          * game carries ~160 market rows and nobody needs them until they ask
          * for this screen.
          */
+        gameIdsMatch(a, b) {
+            return !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
+        },
+
+        // True only when the loaded game is the one named in the URL.
+        // Postgres returns lowercase ids; the hash may not.
+        get gameDetailOnRoute() {
+            return !!(this.gameDetail && this.gameIdsMatch(this.gameDetail.id, this.selectedGameId));
+        },
+
+        gameDetailRequestIsCurrent(seq, eventId) {
+            return seq === this._gameDetailSeq
+                && this.gameIdsMatch(eventId, this.selectedGameId)
+                && this.route === 'player-game';
+        },
+
         async loadGameDetail(eventId) {
             if (!eventId) return;
+            const seq = ++this._gameDetailSeq;
             this.isLoadingGameDetail = true;
             this.gameDetail = null;
             this.gameDetailMarkets = [];
@@ -3111,14 +3131,18 @@ function dashboardApp() {
                         .limit(1000),
                     this.supabase.rpc('get_event_player_props', { p_event_id: eventId }),
                 ]);
+                // A slower earlier game must not replace the game now on screen,
+                // and must not end that game's loading state either.
+                if (!this.gameDetailRequestIsCurrent(seq, eventId)) return;
                 if (!ev) { this.toast('Game not found', 'error'); return; }
                 this.gameDetail = ev;
                 this.gameDetailMarkets = [...(mk || []), ...(hidden || [])];
             } catch (err) {
+                if (!this.gameDetailRequestIsCurrent(seq, eventId)) return;
                 console.error('loadGameDetail failed:', err);
                 this.toast('Could not load this game', 'error');
             } finally {
-                this.isLoadingGameDetail = false;
+                if (seq === this._gameDetailSeq) this.isLoadingGameDetail = false;
             }
         },
 
@@ -3458,6 +3482,7 @@ function dashboardApp() {
         },
 
         toggleDetailMoneyline(event, market, which) {
+            if (this.route === 'player-game' && !this.gameDetailOnRoute) return;
             const pick = boardMoneylineForTeam(event, market, which);
             if (!market || !pick) return;
             // Slip label matches the board: "<fighter> ML". The letter is
@@ -3498,6 +3523,9 @@ function dashboardApp() {
 
         toggleSelection(event, market, sideIndicator, side, odds) {
             if (!market || !odds) return;
+            // Detail buttons pass gameDetail. Ignore the tap when that object
+            // is not the game in the URL. Board picks run on other routes.
+            if (this.route === 'player-game' && !this.gameDetailOnRoute) return;
             if (this.isEventLocked(event)) return;
             if ((market.type === 'moneyline' || market.type === 'h2h') &&
                 !moneylineMarketOnBoard(market, Date.now())) return;
