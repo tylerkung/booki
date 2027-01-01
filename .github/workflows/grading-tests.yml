@@ -36,6 +36,7 @@ jobs:
           node tests/local-sign-out.test.mjs
           node tests/board-search-markets.test.mjs
           node --experimental-strip-types tests/ufc-moneyline-sides.test.mjs
+          node tests/game-detail-race.test.mjs
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
